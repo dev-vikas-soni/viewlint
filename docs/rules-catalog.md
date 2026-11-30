@@ -1,4 +1,4 @@
-# Viewlint Rules Catalog (FF001 – FF010)
+# Viewlint Rules Catalog (FF001 – FF011)
 
 Viewlint rules are organized into three primary categories: Manifest Rules, XML Layout Rules, and Compose Rules.
 
@@ -10,17 +10,25 @@ Viewlint rules are organized into three primary categories: Manifest Rules, XML 
 - **Problem Addressed**: Explicit activity orientation locking (`screenOrientation`) prevents apps from adapting when users rotate devices, fold/unfold foldables, or resize windows in multi-window mode.
 - **Analyzed Constructs**: `<activity>` elements in `AndroidManifest.xml`.
 - **Detection Conditions**: Activity specifies `android:screenOrientation` set to a restricted value (`portrait`, `landscape`, `reversePortrait`, `reverseLandscape`, `sensorPortrait`, `sensorLandscape`, `locked`).
-- **Severity**: `WARNING`
-- **Confidence**: `MEDIUM`
-- **Remediation**: Review whether orientation restrictions are necessary. Allow orientation changes and resizing. Note that for apps targeting Android 16 (API 36), orientation restrictions are ignored on form factors with smallest width >= 600dp.
+- **Severity**: `WARNING` (effective) / `INFO` (ignored by OS on large displays in API 36+)
+- **Confidence**: `MEDIUM` / `HIGH`
+- **Remediation**: Allow orientation changes and resizing. Note that for apps targeting Android 16 (API 36+), orientation restrictions are ignored on form factors with smallest width $\ge 600\text{dp}$.
 
 ### FF002 — Activity aspect ratio is restricted
 - **Problem Addressed**: Fixed aspect ratio constraints (`maxAspectRatio` or `minAspectRatio`) cause letterboxing or pillarboxing on wider tablets and foldables.
 - **Analyzed Constructs**: `<activity>` elements in `AndroidManifest.xml`.
-- **Detection Conditions**: Activity specifies `maxAspectRatio` or `minAspectRatio` while effective `resizeableActivity` is `false` (resolved via explicit activity attribute > explicit application attribute > target SDK platform default: `true` for `targetSdkVersion` $\ge 24$, `false` for `targetSdkVersion` $< 24$ or omitted).
-- **Severity**: `WARNING`
-- **Confidence**: `MEDIUM`
-- **Remediation**: Remove fixed aspect ratio constraints or ensure `resizeableActivity="true"` is explicitly configured. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens.
+- **Detection Conditions**: Activity specifies `maxAspectRatio` or `minAspectRatio` while effective `resizeableActivity` is `false`.
+- **Severity**: `WARNING` (effective) / `INFO` (ignored by OS on large displays in API 36+)
+- **Confidence**: `MEDIUM` / `HIGH`
+- **Remediation**: Remove fixed aspect ratio constraints or ensure `resizeableActivity="true"` is explicitly configured.
+
+### FF011 — Activity window resizability is disabled
+- **Problem Addressed**: Explicitly disabling window resizability (`resizeableActivity="false"`) prevents multi-window, split-screen, and desktop windowing functionality.
+- **Analyzed Constructs**: `<application>` and `<activity>` elements in `AndroidManifest.xml`.
+- **Detection Conditions**: Activity or application explicitly sets `android:resizeableActivity="false"`.
+- **Severity**: `WARNING` (effective) / `INFO` (ignored by OS on large displays in API 36+)
+- **Confidence**: `HIGH`
+- **Remediation**: Set `android:resizeableActivity="true"` or remove the attribute to allow activity resizability across all form factors.
 
 ---
 

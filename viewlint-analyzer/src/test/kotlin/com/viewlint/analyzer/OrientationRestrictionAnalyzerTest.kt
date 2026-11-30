@@ -1,5 +1,6 @@
 package com.viewlint.analyzer
 
+import com.viewlint.core.Confidence
 import com.viewlint.core.Severity
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -37,6 +38,92 @@ class OrientationRestrictionAnalyzerTest {
             assertTrue(findings.all { it.ruleId == "FF001" })
         } finally {
             manifest.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reports INFO finding when targeting API 36 without opt-out`() {
+        val directory = Files.createTempDirectory("viewlint-test-api36").toFile()
+        val manifest = File(directory, "AndroidManifest.xml")
+        manifest.writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-sdk android:targetSdkVersion="36" />
+                <application>
+                    <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+
+            assertEquals(1, findings.size)
+            assertEquals("FF001", findings.first().ruleId)
+            assertEquals(Severity.INFO, findings.first().severity)
+            assertEquals(Confidence.HIGH, findings.first().confidence)
+            assertTrue(findings.first().title.contains("ignored on large displays"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reports WARNING finding when targeting API 36 with opt-out`() {
+        val directory = Files.createTempDirectory("viewlint-test-api36-optout").toFile()
+        val manifest = File(directory, "AndroidManifest.xml")
+        manifest.writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-sdk android:targetSdkVersion="36" />
+                <application>
+                    <property
+                        android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                        android:value="true" />
+                    <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+
+            assertEquals(1, findings.size)
+            assertEquals("FF001", findings.first().ruleId)
+            assertEquals(Severity.WARNING, findings.first().severity)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reports INFO finding when targeting API 37 even if opt-out property exists`() {
+        val directory = Files.createTempDirectory("viewlint-test-api37").toFile()
+        val manifest = File(directory, "AndroidManifest.xml")
+        manifest.writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-sdk android:targetSdkVersion="37" />
+                <application>
+                    <property
+                        android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                        android:value="true" />
+                    <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+
+            assertEquals(1, findings.size)
+            assertEquals("FF001", findings.first().ruleId)
+            assertEquals(Severity.INFO, findings.first().severity)
+        } finally {
+            directory.deleteRecursively()
         }
     }
 
@@ -87,6 +174,69 @@ class OrientationRestrictionAnalyzerTest {
             assertEquals(1, findings.size)
             assertEquals(Severity.ERROR, findings.first().severity)
             assertEquals("FF001", findings.first().ruleId)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `handles activity level opt out override independently on API 36`() {
+        val directory = Files.createTempDirectory("viewlint-test-act-opt").toFile()
+        val manifest = File(directory, "AndroidManifest.xml")
+        manifest.writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-sdk android:targetSdkVersion="36" />
+                <application>
+                    <property
+                        android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                        android:value="true" />
+                    <activity android:name=".OptOutActivity" android:screenOrientation="portrait" />
+                    <activity android:name=".NoOptOutActivity" android:screenOrientation="portrait">
+                        <property
+                            android:name="android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY"
+                            android:value="false" />
+                    </activity>
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+            assertEquals(2, findings.size)
+
+            val optOutFinding = findings.first { it.message.contains("OptOutActivity") }
+            val noOptOutFinding = findings.first { it.message.contains("NoOptOutActivity") }
+
+            // OptOutActivity inherits global opt-out true -> WARNING
+            assertEquals(Severity.WARNING, optOutFinding.severity)
+            // NoOptOutActivity explicitly overrides opt-out false -> INFO
+            assertEquals(Severity.INFO, noOptOutFinding.severity)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `reports WARNING for games on API 36`() {
+        val directory = Files.createTempDirectory("viewlint-test-game").toFile()
+        val manifest = File(directory, "AndroidManifest.xml")
+        manifest.writeText(
+            """
+            <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                <uses-sdk android:targetSdkVersion="36" />
+                <application android:appCategory="game">
+                    <activity android:name=".GameActivity" android:screenOrientation="landscape" />
+                </application>
+            </manifest>
+            """.trimIndent()
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+            assertEquals(1, findings.size)
+            assertEquals(Severity.WARNING, findings.first().severity)
         } finally {
             directory.deleteRecursively()
         }

@@ -6,91 +6,14 @@
 
 > **Evidence-backed adaptive UI diagnostics for Android XML and Jetpack Compose.**
 
-ViewLint is a static analysis engine and Gradle plugin for Android that detects layout, dimension, orientation, and responsiveness risks across phones, foldables, tablets, split-screen windows, and desktop environments.
+ViewLint is a static analysis tool for Android adaptive UI. It helps teams identify layout and platform compatibility risks across phones, tablets, foldables, and resizable windows before they become production problems.
 
 ---
 
-## 📱 The Android Adaptive UI Challenge
+## 📱 Visual Introduction & Execution Example
 
-Android devices range from compact outer screens on foldables ($300\text{dp}$) to expanded inner displays ($600-840\text{dp}$), tablets, Chromebooks, and freeform resizable multi-window environments. 
-
-Traditional layout code often contains subtle rigid assumptions:
-- Hardcoded dp dimensions locking component bounds on wide displays.
-- Activity orientation locks causing letterboxing on foldables.
-- Fixed aspect-ratio constraints triggering pillarboxing.
-- Required size modifiers overriding parent layout constraints.
-
-ViewLint audits your project manifests, XML layouts, and Jetpack Compose codebases automatically during builds to catch these issues before they reach production.
-
----
-
-## 🔍 What ViewLint Detects
-
-ViewLint features **10 rules** (FF001 – FF010) covering Manifest, XML Layout, and Jetpack Compose analysis:
-
-| Rule ID | Name | Target | Default Severity | Confidence | Description |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| [**FF001**](docs/rules/FF001.md) | Activity orientation is restricted | Manifest | `WARNING` | `MEDIUM` | Detects `android:screenOrientation` locks on activities. |
-| [**FF002**](docs/rules/FF002.md) | Activity aspect ratio is restricted | Manifest | `WARNING` | `MEDIUM` | Detects `maxAspectRatio` or `minAspectRatio` bounds. |
-| [**FF003**](docs/rules/FF003.md) | Root layout has fixed width | XML | `WARNING` | `MEDIUM` | Root view specifies hardcoded dp width without adaptive variants. |
-| [**FF004**](docs/rules/FF004.md) | Fixed large inner dimensions | XML | `INFO` | `LOW` | Non-scroll inner view specifies fixed width & height $\ge 300\text{dp}$. |
-| [**FF005**](docs/rules/FF005.md) | Complex layout lacks adaptive variants | XML | `INFO` | `LOW` | Complex XML layout (>15 nodes) lacking `-w600dp` or `-sw600dp` variants. |
-| [**FF006**](docs/rules/FF006.md) | AbsoluteLayout or absolute coordinates | XML | `WARNING` | `HIGH` / `MEDIUM` | Deprecated `<AbsoluteLayout>` or `layout_x`/`layout_y` attributes. |
-| [**FF007**](docs/rules/FF007.md) | Composable uses hardcoded dimensions | Compose | `WARNING` | `HIGH` / `MEDIUM` | Fixed `.width()`, `.height()`, or `.size()` dp modifiers on composables. |
-| [**FF008**](docs/rules/FF008.md) | Composable uses restrictive required size | Compose | `WARNING` / `INFO` | `HIGH` / `LOW` | `.requiredWidth()`, `.requiredHeight()`, or `.requiredSize()` calls. |
-| [**FF009**](docs/rules/FF009.md) | Missing adaptive layout handling | Compose | `INFO` | `LOW` | Screen composable without `WindowSizeClass` or `BoxWithConstraints`. |
-| [**FF010**](docs/rules/FF010.md) | Restrictive modifier chain combination | Compose | `WARNING` | `HIGH` / `MEDIUM` | Modifier chain locking both width and height simultaneously. |
-
----
-
-## ⚡ Key Capabilities
-
-- **Jetpack Compose & XML Support**: Analyzes both modern Compose source code (`.kt`) and legacy XML layouts (`res/layout*`) plus `AndroidManifest.xml`.
-- **Semantic Heuristic Engine**: Differentiates content containers, input surfaces (OTP cells/fields), and leaf graphic elements.
-- **Evidence-Driven Findings**: Every finding specifies exact file paths, line numbers, evidence snippets, confidence levels, and remediation advice.
-- **4 Output Formats**: Console output, interactive light/dark HTML report, structured JSON, and OASIS SARIF 2.1.0 for GitHub Code Scanning.
-- **Baseline Support**: Record existing project findings into a baseline file to prevent build breaks while fixing technical debt.
-- **Quality Gates**: Enforce build failure thresholds (`NEVER`, `ERROR`, `WARNING`, `NEW`) in CI pipelines.
-- **Configuration Cache Compliant**: Fully compatible with Gradle configuration cache and multi-module builds.
-
----
-
-## 🛠️ Installation & Setup
-
-Apply the plugin in your root or module `build.gradle.kts`:
-
-```kotlin
-plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.0.0"
-}
-```
-
-### Minimal Configuration Example
-
-```kotlin
-viewlint {
-    // Fail build if WARNING or ERROR severity findings exist (Options: NEVER, ERROR, WARNING, NEW)
-    failOn = "WARNING"
-
-    // Enable reports (Options: console, json, html, sarif)
-    reportFormats = listOf("console", "json", "html", "sarif")
-
-    // Optional baseline file
-    baselineFile = file("viewlint-baseline.txt")
-}
-```
-
-Run the audit task:
-
-```bash
-./gradlew viewlint
-```
-
----
-
-## 📊 Sample Finding & Report Output
-
-### Terminal Console Output
+> [!NOTE]
+> ViewLint generates machine-readable JSON, OASIS SARIF 2.1.0 for GitHub Code Scanning, and interactive light/dark HTML diagnostic reports in `build/reports/viewlint/`. Below is a representative terminal execution and visual report summary.
 
 ```
 Viewlint — Android Adaptive Quality Auditor
@@ -108,78 +31,164 @@ Analysis complete. Findings: 1
 --------------------------------------------
 ```
 
-### Generated Reports
-Reports are saved in `build/reports/viewlint/`:
-- `viewlint-report.html` — Interactive offline visual report with search, filtering, and theme toggle.
-- `viewlint-report.json` — Machine-readable summary and findings array.
-- `viewlint-report.sarif` — Native SARIF format for GitHub Security Code Scanning upload.
+---
+
+## 🎯 Why ViewLint Exists
+
+Modern Android applications run across a vast continuum of form factors — from compact foldable outer screens ($300\text{dp}$) to expanded inner displays ($600-840\text{dp}$), tablets, Chromebooks, and freeform multi-window environments.
+
+Traditional layout code often contains subtle rigid assumptions:
+- **Hardcoded Dimensions**: Rigid dp widths or heights locking component boundaries on wide displays.
+- **Orientation Restrictions**: Fixed screen orientation locks causing unnecessary letterboxing on foldables.
+- **Aspect Ratio Bounds**: Pillarboxing triggered by rigid aspect ratio constraints.
+- **Non-Resizable Activities**: Activities explicitly disabling window resizability (`resizeableActivity="false"`).
+- **Modifier Chains**: Compose modifier combinations locking both width and height simultaneously.
+- **Missing Adaptive Layouts**: Complex screens lacking `WindowSizeClass` or `BoxWithConstraints` handling.
+- **CI Visibility**: Lack of automated regression detection for adaptive UI risks during builds.
 
 ---
 
-## 🛡️ Baseline & Quality Gate Usage
+## ⚡ Feature Overview
 
-To adopt ViewLint incrementally on an existing codebase without failing CI:
+- **Platform Compatibility Analysis**: Intelligent evaluation of Android 16 (API 36) and Android 17 (API 37) large-screen behavior rules ($sw \ge 600\text{dp}$).
+- **XML & Compose Static Analysis**: Audits legacy XML layouts (`res/layout*`), manifest configurations (`AndroidManifest.xml`), and modern Jetpack Compose code (`.kt`).
+- **Semantic Heuristic Engine**: Differentiates content containers, input surfaces (OTP cells/fields), and leaf graphic elements to eliminate false positives.
+- **Custom Rule SPI**: Extensible architecture allowing teams to write custom organization rules using the public `viewlint-api` library and Java `ServiceLoader`.
+- **Quality Gates & Baselines**: Enforce build failure thresholds (`NEVER`, `ERROR`, `WARNING`, `NEW`) and suppress legacy technical debt using baseline files.
+- **Multi-Format Reporting**: Export reports in Console, JSON (`viewlint-report.json`), HTML (`viewlint-report.html`), and OASIS SARIF 2.1.0 (`viewlint-report.sarif`).
+- **Source-Set Flexibility**: Configurable control over production vs. test, sample, and benchmark source inclusion.
+- **Configuration Cache Compliant**: Fully compatible with Gradle configuration cache and multi-module builds.
 
+---
+
+## 📋 Supported Rules (FF001 – FF011)
+
+| Rule ID | Name | Category | Default Severity | Confidence | Target Constructs |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| [**FF001**](docs/rules/FF001.md) | Activity orientation is restricted | Manifest | `WARNING` / `INFO` | `MEDIUM` / `HIGH` | `<activity android:screenOrientation>` |
+| [**FF002**](docs/rules/FF002.md) | Activity aspect ratio is restricted | Manifest | `WARNING` / `INFO` | `MEDIUM` / `HIGH` | `<activity android:maxAspectRatio / minAspectRatio>` |
+| [**FF003**](docs/rules/FF003.md) | Root layout has fixed width | XML Layout | `WARNING` | `MEDIUM` | Root `<View android:layout_width="...dp">` |
+| [**FF004**](docs/rules/FF004.md) | Fixed large inner dimensions | XML Layout | `INFO` | `LOW` | Inner `<View android:layout_width/height=">=300dp">` |
+| [**FF005**](docs/rules/FF005.md) | Complex layout lacks adaptive variants | XML Layout | `INFO` | `LOW` | Complex XML layout (>15 nodes) without `-w600dp` / `-sw600dp` |
+| [**FF006**](docs/rules/FF006.md) | AbsoluteLayout or absolute coordinates | XML Layout | `WARNING` | `HIGH` / `MEDIUM` | `<AbsoluteLayout>` or `layout_x`/`layout_y` |
+| [**FF007**](docs/rules/FF007.md) | Composable uses hardcoded dimensions | Compose | `WARNING` | `HIGH` / `MEDIUM` | `Modifier.width(...)`, `.height(...)`, `.size(...)` |
+| [**FF008**](docs/rules/FF008.md) | Composable uses restrictive required size | Compose | `WARNING` / `INFO` | `HIGH` / `LOW` | `Modifier.requiredWidth(...)`, `.requiredHeight(...)` |
+| [**FF009**](docs/rules/FF009.md) | Missing adaptive layout handling | Compose | `INFO` | `LOW` | Screen composable without `WindowSizeClass` or `BoxWithConstraints` |
+| [**FF010**](docs/rules/FF010.md) | Restrictive modifier chain combination | Compose | `WARNING` | `HIGH` / `MEDIUM` | Modifier chain combining fixed width & height |
+| [**FF011**](docs/rules/FF011.md) | Activity window resizability is disabled | Manifest | `WARNING` / `INFO` | `HIGH` | `<activity android:resizeableActivity="false">` |
+
+---
+
+## 📦 Installation & Setup
+
+Apply the plugin in your root or module `build.gradle.kts`:
+
+### Kotlin DSL
 ```kotlin
-viewlint {
-    failOn = "NEW"
-    baselineFile = file("config/viewlint-baseline.txt")
+plugins {
+    id("io.github.dev-vikas-soni.viewlint") version "1.1.0"
 }
 ```
 
-1. On the first run, ViewLint creates `config/viewlint-baseline.txt` and records all existing findings.
-2. Subsequent runs filter out baselined findings and only fail if **new adaptive risks** are introduced.
-
----
-
-## 📋 Compatibility Matrix
-
-| Component | Minimum Version | Tested Version |
-| :--- | :--- | :--- |
-| **Gradle** | 8.0+ | 8.5, 9.5.0 |
-| **Java / JDK** | JDK 17+ | OpenJDK 21 |
-| **Kotlin** | 1.9.0+ | 2.0.21, 2.3.20 |
-| **Android AGP** | 8.0+ | 8.2 – 9.0 |
-
----
-
-## ⚠️ Limitations & False-Positive Scenarios
-
-- **Calculated Modifiers**: Sizing calculations performed via custom helper methods outside standard `Modifier.width(x.dp)` syntax may not be statically extracted.
-- **External Adaptive Logic**: If adaptive layout switching occurs in a parent composable in another file, ViewLint evaluates the child composable with `Confidence.LOW` / `Confidence.MEDIUM`.
-- **Specialized UI**: Fixed-size canvas elements, map view containers, and custom OTP input cells are exempted where recognized, but unusual custom widgets may require baseline suppression.
-
----
-
-## 🧪 Testing & Contributions
-
-Run all project tests and benchmarks:
-
-```bash
-# Run unit tests and plugin tests
-./gradlew test
-
-# Run the 45-fixture evidence accuracy benchmark suite
-./gradlew :viewlint-analyzer:test --tests com.viewlint.analyzer.benchmark.AccuracyBenchmarkTest
-
-# Run performance benchmark suite
-./benchmarks/run_performance_benchmark.sh
+### Groovy DSL
+```groovy
+plugins {
+    id 'io.github.dev-vikas-soni.viewlint' version '1.1.0'
+}
 ```
 
-Contributions are welcome! Please review [CONTRIBUTING.md](CONTRIBUTING.md) and [docs/contributing/contribution-guidelines.md](docs/contributing/contribution-guidelines.md).
+---
+
+## ⚙️ Basic Configuration
+
+Add the extension block to configure thresholds, report formats, baselines, and source sets:
+
+```kotlin
+viewlint {
+    // Enable or disable plugin execution
+    enabled.set(true)
+
+    // Automatically wire into ./gradlew check verification lifecycle
+    runOnCheck.set(true)
+
+    // Build failure threshold (Options: NEVER, ERROR, WARNING, NEW)
+    failOn.set("WARNING")
+
+    // Output report formats (Options: console, json, html, sarif)
+    reportFormats.set(listOf("console", "json", "html", "sarif"))
+
+    // Optional baseline file for suppressing existing findings
+    baselineFile.set(file("config/viewlint-baseline.txt"))
+
+    // Source set controls
+    sourceSets {
+        includeTests.set(false)
+    }
+}
+```
+
+Run the audit task directly:
+```bash
+./gradlew viewlint
+```
 
 ---
 
-## 📚 Documentation Links
+## 📊 Reports & Baseline Management
 
-- [Getting Started Guide](docs/getting-started/quickstart.md)
-- [Rule Catalog & Details](docs/rules/README.md)
-- [Configuration Reference](docs/getting-started/configuration.md)
-- [Baseline Guide](docs/guides/baseline.md)
-- [CI/CD Integration](docs/guides/ci-integration.md)
-- [Architecture & Engine Design](docs/engineering/architecture.md)
-- [Changelog](CHANGELOG.md)
-- [Issue Tracker](https://github.com/dev-vikas-soni/viewlint/issues)
+### Generated Reports
+ViewLint outputs reports to `build/reports/viewlint/`:
+- **HTML Report (`viewlint-report.html`)**: Interactive visual dashboard featuring search, filtering, severity/confidence badges, and Top Adaptive Risks ranking.
+- **JSON Report (`viewlint-report.json`)**: Structured machine-readable schema for custom CI tooling.
+- **SARIF Report (`viewlint-report.sarif`)**: OASIS SARIF 2.1.0 format natively accepted by GitHub Code Scanning.
+
+### Baseline Adoption
+To adopt ViewLint on an existing codebase without immediate build failures:
+```kotlin
+viewlint {
+    failOn.set("NEW")
+    baselineFile.set(file("viewlint-baseline.txt"))
+}
+```
+Run `./gradlew viewlint` to generate the initial baseline recording existing debt. Subsequent builds only fail when **new** adaptive risks are introduced.
+
+---
+
+## 🏛️ Architecture Overview
+
+ViewLint is structured as a modular multi-project Gradle build:
+- [`viewlint-api`](docs/architecture/README.md#public-rule-api-viewlint-api): Public SPI contract (`ViewlintRule`, `ViewlintRuleProvider`, `ViewlintRuleContext`).
+- [`viewlint-core`](docs/architecture/README.md#core-architecture-viewlint-core): Core data models, execution engine, custom rule loader, and reporting writers.
+- [`viewlint-analyzer`](docs/architecture/README.md#analyzer-architecture-viewlint-analyzer): Manifest resolvers, XML layout parser, and Jetpack Compose analyzers.
+- [`viewlint-gradle-plugin`](docs/architecture/README.md#gradle-plugin-task-execution-viewlint-gradle-plugin): Gradle extension, task implementation, discovery, and configuration cache compliance.
+
+For detailed subsystem documentation, see [Architecture Documentation Hub](docs/architecture/README.md).
+
+---
+
+## 🤝 Contribution & Community
+
+We welcome contributions from Android developers, Kotlin engineers, Gradle plugin authors, and technical writers!
+
+- **Contributing Guide**: Read [CONTRIBUTING.md](CONTRIBUTING.md) and [Contributor Onboarding](docs/CONTRIBUTOR_ONBOARDING.md).
+- **Development Setup**: Follow instructions in [Development Setup](docs/contributing/development-setup.md).
+- **Code of Conduct**: Please review [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md).
+- **Security Policy**: Report vulnerabilities privately as outlined in [SECURITY.md](SECURITY.md).
+- **Issue Tracker**: Open bug reports or feature requests via [GitHub Issues](https://github.com/dev-vikas-soni/viewlint/issues).
+
+---
+
+## 🗺️ Roadmap
+
+- **Implemented (v1.1.0)**:
+  - FF001–FF011 rule coverage.
+  - Android 16 & 17 platform intelligence (`PlatformContext`).
+  - Custom Rule SPI & service loader.
+  - HTML, JSON, SARIF reports & baselines.
+- **In Progress / Planned**:
+  - Additional Compose modifier combination heuristics.
+  - Advanced multi-module aggregation reports.
+  - Enhanced IDE lint inspection integration.
 
 ---
 

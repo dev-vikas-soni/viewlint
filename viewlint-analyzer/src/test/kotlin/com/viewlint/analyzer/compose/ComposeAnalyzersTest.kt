@@ -419,4 +419,265 @@ class ComposeAnalyzersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `FF007 ignores bounded flexible modifiers fillMaxWidth weight and widthIn max`() {
+        val dir = Files.createTempDirectory("viewlint-flexible-test").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/FlexibleModifiers.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun FlexiblePanelScreen() {
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    Box(modifier = Modifier.widthIn(max = 400.dp))
+                    Box(modifier = Modifier.weight(1f))
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = HardcodedDimensionAnalyzer().analyze(context)
+            assertTrue("Expected no FF007 findings for fillMaxWidth, widthIn max, or weight", findings.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `FF007 respects internal scroll mitigation on child container`() {
+        val dir = Files.createTempDirectory("viewlint-internal-scroll-test").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/InternalScrollContainer.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+            import androidx.compose.foundation.verticalScroll
+            import androidx.compose.foundation.rememberScrollState
+
+            @Composable
+            fun ScrollableSheetPanel() {
+                val scrollState = rememberScrollState()
+                Column(modifier = Modifier.height(300.dp).verticalScroll(scrollState)) {
+                    Text("Long Scrollable Sheet Text Content")
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = HardcodedDimensionAnalyzer().analyze(context)
+            assertTrue("Expected no FF007 findings when internal verticalScroll modifier is present on container", findings.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `correctly distinguishes actual layout children from non-composable utility function calls`() {
+        val dir = Files.createTempDirectory("viewlint-layout-child-test").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/LayoutChildTest.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            fun logScreenState(state: String) {
+                println("State: " + state)
+            }
+
+            @Composable
+            fun ProductScreen() {
+                val state = "active"
+                logScreenState(state)
+
+                Column(modifier = Modifier.width(350.dp)) {
+                    Text("Product Content")
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = HardcodedDimensionAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue("Finding should report ProductScreen width constraint", findings.first().message.contains("ProductScreen"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `modifier order evaluation distinguishes bounded widthIn max from fixed width`() {
+        val dir = Files.createTempDirectory("viewlint-modifier-order-test").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/ModifierOrderTest.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun BoundedChainCard() {
+                Column(modifier = Modifier.widthIn(max = 400.dp).fillMaxWidth()) {
+                    Text("Bounded flexible width")
+                }
+            }
+
+            @Composable
+            fun FixedWidthChainCard() {
+                Column(modifier = Modifier.width(300.dp).widthIn(max = 400.dp)) {
+                    Text("Fixed width with max constraint")
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = HardcodedDimensionAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue("Expected finding only for FixedWidthChainCard", findings.first().message.contains("FixedWidthChainCard"))
+            assertTrue(findings.none { it.message.contains("BoundedChainCard") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `OtpTextField and leaf components are not falsely flagged by FF007`() {
+        val dir = Files.createTempDirectory("viewlint-otp-test").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/OtpTest.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun OtpTextField(value: String) {
+                Box(modifier = Modifier.size(56.dp)) {
+                    Text(value)
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = HardcodedDimensionAnalyzer().analyze(context)
+            assertTrue("Expected no FF007 findings for OtpTextField input surface", findings.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `NiaApp state holder rememberNiaAppState and delegated adaptive content avoid false positives and duplicates`() {
+        val dir = Files.createTempDirectory("viewlint-nia-test").toFile()
+        val srcDir = File(dir, "src/main/java/com/example")
+        srcDir.mkdirs()
+
+        File(srcDir, "NiaApp.kt").writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun NiaApp() {
+                val appState = rememberNiaAppState()
+                AdaptiveContent()
+            }
+            """.trimIndent()
+        )
+
+        File(srcDir, "NiaAppState.kt").writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun rememberNiaAppState(): String {
+                return "state"
+            }
+            """.trimIndent()
+        )
+
+        File(srcDir, "AdaptiveContent.kt").writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun AdaptiveContent() {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Text("Adaptive Layout")
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(
+                    File(srcDir, "NiaApp.kt").toPath(),
+                    File(srcDir, "NiaAppState.kt").toPath(),
+                    File(srcDir, "AdaptiveContent.kt").toPath()
+                )
+            )
+
+            val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
+            assertTrue("Expected no missing adaptive handling findings when adaptive behavior is present or delegated", findings.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

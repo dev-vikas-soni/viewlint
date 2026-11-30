@@ -4,7 +4,7 @@ plugins {
 
 allprojects {
     group = "io.github.dev-vikas-soni"
-    version = "1.0.0"
+    version = "1.1.0"
 
     plugins.withId("org.jetbrains.kotlin.jvm") {
         tasks.withType<org.jetbrains.kotlin.gradle.tasks.KotlinCompile>().configureEach {
@@ -32,7 +32,7 @@ tasks.register("viewlint") {
             javaClass.classLoader
         )
 
-        val contextClass = classLoader.loadClass("com.viewlint.core.ViewlintContext")
+        val contextClass = try { classLoader.loadClass("com.viewlint.api.ViewlintRuleContext") } catch (_: Exception) { classLoader.loadClass("com.viewlint.core.ViewlintContext") }
         val engineClass = classLoader.loadClass("com.viewlint.core.ViewlintEngine")
         val registryClass = classLoader.loadClass("com.viewlint.analyzer.ViewlintRuleRegistry")
         val jsonWriterClass = classLoader.loadClass("com.viewlint.core.reporting.json.JsonReportWriter")
@@ -58,13 +58,26 @@ tasks.register("viewlint") {
             }.forEach { manifests.add(it) }
         }
 
-        val contextConstructor = contextClass.getConstructor(
-            java.nio.file.Path::class.java,
-            List::class.java,
-            List::class.java,
-            List::class.java
-        )
-        val context = contextConstructor.newInstance(rootPath, manifests, emptyList<Any>(), emptyList<Any>())
+        val context = try {
+            val platformContextClass = classLoader.loadClass("com.viewlint.api.PlatformContext")
+            val platformContextInstance = platformContextClass.getDeclaredConstructor().newInstance()
+            contextClass.getConstructor(
+                java.nio.file.Path::class.java,
+                List::class.java,
+                List::class.java,
+                List::class.java,
+                platformContextClass,
+                Map::class.java
+            ).newInstance(rootPath, manifests, emptyList<Any>(), emptyList<Any>(), platformContextInstance, emptyMap<String, String>())
+        } catch (_: Exception) {
+            val contextConstructor = contextClass.getConstructor(
+                java.nio.file.Path::class.java,
+                List::class.java,
+                List::class.java,
+                List::class.java
+            )
+            contextConstructor.newInstance(rootPath, manifests, emptyList<Any>(), emptyList<Any>())
+        }
 
         val engine = engineClass.getConstructor(List::class.java).newInstance(rules)
         val findings = engineClass.getMethod("analyze", contextClass).invoke(engine, context) as List<*>
@@ -72,7 +85,7 @@ tasks.register("viewlint") {
         val reportClass = classLoader.loadClass("com.viewlint.core.reporting.ViewlintReport")
         val metadataClass = classLoader.loadClass("com.viewlint.core.reporting.ViewlintReportMetadata")
         val summaryClass = classLoader.loadClass("com.viewlint.core.reporting.ViewlintSummary")
-        val severityClass = classLoader.loadClass("com.viewlint.core.Severity")
+        val severityClass = try { classLoader.loadClass("com.viewlint.api.Severity") } catch (_: Exception) { classLoader.loadClass("com.viewlint.core.Severity") }
 
         @Suppress("UNCHECKED_CAST")
         val errorSeverity = java.lang.Enum.valueOf(severityClass as Class<out Enum<*>>, "ERROR")
@@ -86,7 +99,7 @@ tasks.register("viewlint") {
         var infoCount = 0
         val byRule = mutableMapOf<String, Int>()
 
-        val findingClass = classLoader.loadClass("com.viewlint.core.ViewlintFinding")
+        val findingClass = try { classLoader.loadClass("com.viewlint.api.ViewlintFinding") } catch (_: Exception) { classLoader.loadClass("com.viewlint.core.ViewlintFinding") }
         val getSeverity = findingClass.getMethod("getSeverity")
         val getRuleId = findingClass.getMethod("getRuleId")
 

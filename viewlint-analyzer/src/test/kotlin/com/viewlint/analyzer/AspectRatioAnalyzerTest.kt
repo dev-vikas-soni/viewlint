@@ -96,6 +96,27 @@ class AspectRatioAnalyzerTest {
             val findings = analyzer.analyze(manifest)
             assertEquals(1, findings.size)
             assertEquals("FF002", findings.first().ruleId)
+            assertEquals(Severity.WARNING, findings.first().severity)
+        } finally {
+            manifest.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `targetSdkVersion 36 application-level false reports INFO finding when not opted out`() {
+        val manifest = createManifestWithSdk(
+            targetSdk = "36",
+            maxAspect = "2.4",
+            minAspect = null,
+            resizeable = null,
+            appResizeable = "false"
+        )
+
+        try {
+            val findings = analyzer.analyze(manifest)
+            assertEquals(1, findings.size)
+            assertEquals("FF002", findings.first().ruleId)
+            assertEquals(Severity.INFO, findings.first().severity)
         } finally {
             manifest.parentFile.deleteRecursively()
         }

@@ -12,6 +12,95 @@ object JsonReportWriter {
         sb.append("  \"toolVersion\": \"${report.metadata.toolVersion}\",\n")
         sb.append("  \"generatedAt\": \"${report.metadata.generatedAt}\",\n")
         sb.append("  \"projectName\": \"${escapeJson(report.metadata.projectName)}\",\n")
+        
+        if (report.score != null) {
+            sb.append("  \"score\": {\n")
+            sb.append("    \"overallScore\": ${report.score.overallScore},\n")
+            sb.append("    \"criticalCount\": ${report.score.criticalCount},\n")
+            sb.append("    \"highCount\": ${report.score.highCount},\n")
+            sb.append("    \"mediumCount\": ${report.score.mediumCount},\n")
+            sb.append("    \"lowCount\": ${report.score.lowCount},\n")
+            sb.append("    \"limitationNotice\": \"${escapeJson(report.score.limitationNotice)}\",\n")
+            sb.append("    \"categoryScores\": {\n")
+            val sortedCategories = report.score.categoryScores.entries.sortedBy { it.key }
+            sortedCategories.forEachIndexed { index, entry ->
+                sb.append("      \"${escapeJson(entry.key)}\": ${entry.value}")
+                if (index < sortedCategories.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append("    }\n")
+            sb.append("  },\n")
+        }
+
+        if (report.qualityGateResult != null) {
+            sb.append("  \"qualityGate\": {\n")
+            sb.append("    \"passed\": ${report.qualityGateResult.passed},\n")
+            sb.append("    \"failedReasons\": [\n")
+            report.qualityGateResult.failedReasons.forEachIndexed { index, reason ->
+                sb.append("      \"${escapeJson(reason)}\"")
+                if (index < report.qualityGateResult.failedReasons.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append("    ]\n")
+            sb.append("  },\n")
+        }
+
+        if (report.validationCoverage != null) {
+            val vc = report.validationCoverage
+            sb.append("  \"validationCoverage\": {\n")
+            sb.append("    \"overallCoveragePercentage\": ${vc.overallCoveragePercentage},\n")
+            sb.append("    \"totalProfiles\": ${vc.totalProfiles},\n")
+            sb.append("    \"coveredProfiles\": ${vc.coveredProfiles},\n")
+            sb.append("    \"unknownEvidenceCount\": ${vc.unknownEvidenceCount},\n")
+            sb.append("    \"profileSummaries\": [\n")
+            vc.profileSummaries.forEachIndexed { index, ps ->
+                sb.append("      {\n")
+                sb.append("        \"profileId\": \"${escapeJson(ps.profileId)}\",\n")
+                sb.append("        \"profileName\": \"${escapeJson(ps.profileName)}\",\n")
+                sb.append("        \"scenario\": \"${ps.scenario}\",\n")
+                sb.append("        \"status\": \"${ps.status}\",\n")
+                sb.append("        \"evidenceCount\": ${ps.evidenceCount}\n")
+                sb.append("      }")
+                if (index < vc.profileSummaries.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append("    ]\n")
+            sb.append("  },\n")
+        }
+
+        if (report.baselineComparison != null) {
+            sb.append("  \"baselineComparison\": {\n")
+            sb.append("    \"unchangedCount\": ${report.baselineComparison.unchangedCount},\n")
+            sb.append("    \"newCount\": ${report.baselineComparison.newCount},\n")
+            sb.append("    \"resolvedCount\": ${report.baselineComparison.resolvedCount},\n")
+            sb.append("    \"resolvedFindings\": [\n")
+            report.baselineComparison.resolvedFindings.forEachIndexed { index, sig ->
+                sb.append("      \"${escapeJson(sig)}\"")
+                if (index < report.baselineComparison.resolvedFindings.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append("    ]\n")
+            sb.append("  },\n")
+        }
+
+        if (report.modules != null) {
+            sb.append("  \"modules\": {\n")
+            val sortedModules = report.modules.entries.sortedBy { it.key }
+            sortedModules.forEachIndexed { index, entry ->
+                val mod = entry.value
+                sb.append("    \"${escapeJson(entry.key)}\": {\n")
+                sb.append("      \"moduleName\": \"${escapeJson(mod.moduleName)}\",\n")
+                sb.append("      \"score\": ${mod.score},\n")
+                sb.append("      \"totalFindings\": ${mod.totalFindings},\n")
+                sb.append("      \"errorCount\": ${mod.errorCount},\n")
+                sb.append("      \"warningCount\": ${mod.warningCount}\n")
+                sb.append("    }")
+                if (index < sortedModules.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append("  },\n")
+        }
+
         sb.append("  \"summary\": {\n")
         sb.append("    \"totalFindings\": ${report.summary.totalFindings},\n")
         sb.append("    \"errorCount\": ${report.summary.errorCount},\n")

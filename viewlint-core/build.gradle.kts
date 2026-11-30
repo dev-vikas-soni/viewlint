@@ -3,6 +3,7 @@ plugins {
 }
 
 dependencies {
+    api(project(":viewlint-api"))
     testImplementation("junit:junit:4.13.2")
 }
 

@@ -10,7 +10,7 @@
 
   <rect x="24" y="24" width="1232" height="592" rx="24" fill="none" stroke="#1E293B" stroke-width="2"/>
 
-  <g transform="translate(280, 150)">
+  <g transform="translate(355, 140)">
     <g transform="translate(0, 0)">
       <rect x="0" y="0" width="160" height="160" rx="36" fill="#0F172A" stroke="#1E293B" stroke-width="3"/>
       
@@ -32,22 +32,22 @@
 
   <text x="640" y="390" font-family="system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif" font-size="22" font-weight="500" fill="#94A3B8" text-anchor="middle">Static analysis for Android adaptive UI risks across phones, tablets &amp; foldables</text>
 
-  <g transform="translate(130, 450)">
+  <g transform="translate(75, 450)">
     <g transform="translate(0, 0)">
-      <rect x="0" y="0" width="230" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
-      <text x="115" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#38BDF8" text-anchor="middle">⚡ 10 Adaptive UI Rules</text>
-    </g>
-    <g transform="translate(250, 0)">
-      <rect x="0" y="0" width="240" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
-      <text x="120" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">📱 XML &amp; Jetpack Compose</text>
-    </g>
-    <g transform="translate(510, 0)">
       <rect x="0" y="0" width="250" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
-      <text x="125" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">🛡️ SARIF 2.1.0 &amp; Code Scanning</text>
+      <text x="125" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#38BDF8" text-anchor="middle">⚡ 10 Adaptive UI Rules</text>
     </g>
-    <g transform="translate(780, 0)">
-      <rect x="0" y="0" width="240" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
-      <text x="120" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#38BDF8" text-anchor="middle">⚙️ ./gradlew check Integrated</text>
+    <g transform="translate(270, 0)">
+      <rect x="0" y="0" width="260" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+      <text x="130" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">📱 XML &amp; Jetpack Compose</text>
+    </g>
+    <g transform="translate(550, 0)">
+      <rect x="0" y="0" width="290" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+      <text x="145" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#F8FAFC" text-anchor="middle">🛡️ SARIF 2.1.0 &amp; Code Scanning</text>
+    </g>
+    <g transform="translate(860, 0)">
+      <rect x="0" y="0" width="270" height="44" rx="22" fill="#0F172A" stroke="#1E293B" stroke-width="1.5"/>
+      <text x="135" y="27" font-family="system-ui, -apple-system, sans-serif" font-size="14" font-weight="600" fill="#38BDF8" text-anchor="middle">⚙️ ./gradlew check Integrated</text>
     </g>
   </g>
 </svg>

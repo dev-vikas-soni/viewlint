@@ -21,7 +21,7 @@ Viewlint is configured via the `viewlint` extension in your Gradle build files.
 
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "0.9.0"
+    id("io.github.dev-vikas-soni.viewlint") version "1.1.0"
 }
 
 viewlint {

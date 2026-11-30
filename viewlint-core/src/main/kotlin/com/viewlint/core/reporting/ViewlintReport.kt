@@ -1,6 +1,11 @@
 package com.viewlint.core.reporting
 
-import com.viewlint.core.ViewlintFinding
+import com.viewlint.api.ViewlintFinding
+import com.viewlint.core.scoring.AdaptiveUiScore
+import com.viewlint.core.qualitygate.QualityGateResult
+import com.viewlint.core.reporting.baseline.BaselineComparisonResult
+import com.viewlint.core.module.ModuleSummary
+import com.viewlint.core.validation.ValidationCoverageReport
 
 enum class ReportFormat {
     CONSOLE,
@@ -17,14 +22,14 @@ enum class QualityGateLevel {
 }
 
 data class ViewlintReportMetadata(
-    val schemaVersion: String = "1.0",
+    val schemaVersion: String = "1.2",
     val toolName: String = "Viewlint",
     val toolVersion: String = VIEWLINT_VERSION,
     val generatedAt: String,
     val projectName: String
 ) {
     companion object {
-        const val VIEWLINT_VERSION = "1.0.0"
+        const val VIEWLINT_VERSION = "1.1.0"
     }
 }
 
@@ -39,5 +44,10 @@ data class ViewlintSummary(
 data class ViewlintReport(
     val metadata: ViewlintReportMetadata,
     val summary: ViewlintSummary,
-    val findings: List<ViewlintFinding>
+    val findings: List<ViewlintFinding>,
+    val score: AdaptiveUiScore? = null,
+    val qualityGateResult: QualityGateResult? = null,
+    val baselineComparison: BaselineComparisonResult? = null,
+    val modules: Map<String, ModuleSummary>? = null,
+    val validationCoverage: ValidationCoverageReport? = null
 )

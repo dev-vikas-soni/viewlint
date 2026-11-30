@@ -16,7 +16,9 @@ dependencyResolutionManagement {
 rootProject.name = "viewlint"
 
 include(
+    ":viewlint-api",
     ":viewlint-core",
     ":viewlint-analyzer",
-    ":viewlint-gradle-plugin"
+    ":viewlint-gradle-plugin",
+    ":samples:custom-rules"
 )

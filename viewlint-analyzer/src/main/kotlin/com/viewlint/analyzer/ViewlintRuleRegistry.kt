@@ -18,6 +18,7 @@ object ViewlintRuleRegistry {
         HardcodedDimensionAnalyzer(),
         RequiredSizeAnalyzer(),
         MissingAdaptiveHandlingAnalyzer(),
-        RestrictiveModifierChainsAnalyzer()
+        RestrictiveModifierChainsAnalyzer(),
+        ResizabilityCompatibilityAnalyzer()
     )
 }

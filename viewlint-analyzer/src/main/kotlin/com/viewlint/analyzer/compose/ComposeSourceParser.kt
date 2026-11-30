@@ -1,19 +1,82 @@
 package com.viewlint.analyzer.compose
 
+import com.viewlint.core.Confidence
 import java.io.File
 
 enum class ComponentRole {
     SCREEN_OR_CONTAINER,
+    CONTENT_CONTAINER,
     LEAF_OR_SMALL,
     INPUT_SURFACE,
     UNKNOWN
 }
 
+enum class LayoutPrimitive {
+    COLUMN,
+    ROW,
+    BOX,
+    BOX_WITH_CONSTRAINTS,
+    LAZY_COLUMN,
+    LAZY_ROW,
+    LAZY_VERTICAL_GRID,
+    LAZY_HORIZONTAL_GRID,
+    CARD,
+    SCAFFOLD,
+    FLOW_ROW,
+    FLOW_COLUMN,
+    UNKNOWN
+}
+
+enum class DimensionKind {
+    FIXED,
+    MIN_CONSTRAINT,
+    MAX_CONSTRAINT,
+    RANGE_CONSTRAINT,
+    FLEXIBLE_FILL,
+    FLEXIBLE_WRAP,
+    FLEXIBLE_WEIGHT,
+    REQUIRED_FIXED,
+    OTHER
+}
+
+enum class LayoutAxis {
+    WIDTH,
+    HEIGHT,
+    BOTH
+}
+
+data class ParsedDimensionModifier(
+    val callName: String,
+    val axis: LayoutAxis,
+    val kind: DimensionKind,
+    val minDp: Double? = null,
+    val maxDp: Double? = null,
+    val isRequired: Boolean = false
+)
+
+enum class ScrollRelationship {
+    NONE,
+    SELF_SCROLLABLE,
+    SCROLLABLE_PARENT,
+    SCROLLABLE_CHILD,
+    UNKNOWN
+}
+
+data class ComposableRelationship(
+    val parentName: String? = null,
+    val parentPrimitive: LayoutPrimitive = LayoutPrimitive.UNKNOWN,
+    val scrollRelationship: ScrollRelationship = ScrollRelationship.UNKNOWN,
+    val confidence: Confidence = Confidence.LOW,
+    val evidence: String = ""
+)
+
 data class ParsedModifierChain(
     val rawText: String,
     val calls: List<String>,
-    val hasScrollModifier: Boolean,
-    val targetPrimitive: String? = null
+    val parsedModifiers: List<ParsedDimensionModifier> = emptyList(),
+    val hasScrollModifier: Boolean = false,
+    val targetPrimitive: String? = null,
+    val positionInChain: Int = 0
 )
 
 data class ParsedComposable(
@@ -29,6 +92,10 @@ data class ParsedComposable(
     val hasInternalScroll: Boolean = false,
     val hasTextContent: Boolean = false,
     val hasScrollableParent: Boolean = false,
+    val isStateHolder: Boolean = false,
+    val hasDelegatedAdaptiveCues: Boolean = false,
+    val relationship: ComposableRelationship = ComposableRelationship(),
+    val layoutPrimitive: LayoutPrimitive = LayoutPrimitive.UNKNOWN,
     val line: Int
 )
 
@@ -64,6 +131,21 @@ object ComposeSourceParser {
             ParsedKotlinFile(file, composables)
         } catch (e: Exception) {
             ParsedKotlinFile(file, emptyList(), e.message ?: "Parsing exception")
+        }
+    }
+
+    fun parseSources(files: List<File>): List<ParsedKotlinFile> {
+        val parsedFiles = files.map { parse(it) }
+        val allComposables = parsedFiles.flatMap { it.composables }
+        val resolvedComposables = resolveModuleRelationships(allComposables)
+
+        val resolvedMap = resolvedComposables.associateBy { "${it.name}:${it.line}" }
+
+        return parsedFiles.map { pFile ->
+            val updatedList = pFile.composables.map { c ->
+                resolvedMap["${c.name}:${c.line}"] ?: c
+            }
+            pFile.copy(composables = updatedList)
         }
     }
 
@@ -130,7 +212,7 @@ object ComposeSourceParser {
     }
 
     private fun extractComposables(sanitizedText: String): List<ParsedComposable> {
-        val composables = mutableListOf<ParsedComposable>()
+        val rawComposables = mutableListOf<ParsedComposable>()
         val lines = sanitizedText.lines()
 
         var i = 0
@@ -178,13 +260,15 @@ object ComposeSourceParser {
                     val isInput = isInputSurfaceComponent(funcName, funcText)
                     val isLeaf = isLeafComponent(funcName, funcText, isInput)
                     val isContainer = isContainerComponent(funcName, funcText)
-                    val role = determineRole(isInput, isLeaf, isContainer, funcText)
+                    val primaryPrimitive = determinePrimaryLayoutPrimitive(funcText)
+                    val isHolder = funcName.startsWith("remember") || funcName.lowercase().contains("stateholder") || (funcName.lowercase().contains("state") && !funcName.lowercase().contains("screen"))
+                    val role = if (isHolder) ComponentRole.UNKNOWN else determineRole(isInput, isLeaf, isContainer, funcText)
 
                     val internalScroll = hasInternalScrollState(funcText)
                     val textContent = hasVariableTextContent(funcText)
                     val scrollParent = hasScrollableContainer(funcText)
 
-                    composables.add(
+                    rawComposables.add(
                         ParsedComposable(
                             name = funcName,
                             text = funcText,
@@ -192,12 +276,14 @@ object ComposeSourceParser {
                             modifierCalls = modifierCalls,
                             role = role,
                             hasAdaptiveCues = hasAdaptive,
-                            isScreenOrContainer = (role == ComponentRole.SCREEN_OR_CONTAINER),
+                            isScreenOrContainer = (role == ComponentRole.SCREEN_OR_CONTAINER || role == ComponentRole.CONTENT_CONTAINER),
                             isLeafOrSmallComponent = (role == ComponentRole.LEAF_OR_SMALL),
                             isInputSurface = (role == ComponentRole.INPUT_SURFACE),
                             hasInternalScroll = internalScroll,
                             hasTextContent = textContent,
                             hasScrollableParent = scrollParent,
+                            isStateHolder = isHolder,
+                            layoutPrimitive = primaryPrimitive,
                             line = startLine
                         )
                     )
@@ -206,7 +292,149 @@ object ComposeSourceParser {
             i++
         }
 
-        return composables
+        return resolveModuleRelationships(rawComposables)
+    }
+
+    private fun resolveModuleRelationships(composables: List<ParsedComposable>): List<ParsedComposable> {
+        return composables.map { comp ->
+            var parentName: String? = null
+            var parentPrimitive = LayoutPrimitive.UNKNOWN
+            var scrollRel = if (comp.hasInternalScroll) ScrollRelationship.SELF_SCROLLABLE else ScrollRelationship.NONE
+            var confidence = Confidence.LOW
+            var evidence = ""
+
+            for (parentCandidate in composables) {
+                if (parentCandidate.name == comp.name) continue
+
+                val parentText = parentCandidate.text
+                val callRegex = Regex("\\b${comp.name}\\s*\\(")
+                if (callRegex.containsMatchIn(parentText)) {
+                    parentName = parentCandidate.name
+
+                    val (enclosingPrimitive, isScrollable) = findEnclosingPrimitive(parentText, comp.name)
+                    parentPrimitive = if (enclosingPrimitive != LayoutPrimitive.UNKNOWN) enclosingPrimitive else parentCandidate.layoutPrimitive
+
+                    if (isScrollable) {
+                        scrollRel = ScrollRelationship.SCROLLABLE_PARENT
+                        confidence = Confidence.HIGH
+                        evidence = "Invoked inside scrollable container in ${parentCandidate.name}"
+                    } else if (parentPrimitive != LayoutPrimitive.UNKNOWN) {
+                        scrollRel = ScrollRelationship.NONE
+                        confidence = Confidence.HIGH
+                        evidence = "Invoked inside ${parentPrimitive.name} in ${parentCandidate.name}"
+                    }
+                    break
+                }
+            }
+
+            if (scrollRel == ScrollRelationship.NONE && comp.hasScrollableParent) {
+                scrollRel = ScrollRelationship.SELF_SCROLLABLE
+                confidence = Confidence.MEDIUM
+                evidence = "Contains internal scroll container"
+            }
+
+            val delegatedAdaptive = composables.any { child ->
+                child.name != comp.name &&
+                Regex("\\b${child.name}\\s*\\(").containsMatchIn(comp.text) &&
+                (child.hasAdaptiveCues || child.hasInternalScroll || child.layoutPrimitive == LayoutPrimitive.LAZY_VERTICAL_GRID || child.layoutPrimitive == LayoutPrimitive.LAZY_COLUMN || child.layoutPrimitive == LayoutPrimitive.LAZY_ROW || child.isScreenOrContainer)
+            }
+
+            val relationship = ComposableRelationship(
+                parentName = parentName,
+                parentPrimitive = parentPrimitive,
+                scrollRelationship = scrollRel,
+                confidence = confidence,
+                evidence = evidence
+            )
+
+            comp.copy(
+                relationship = relationship,
+                hasScrollableParent = (scrollRel == ScrollRelationship.SCROLLABLE_PARENT || comp.hasScrollableParent),
+                hasDelegatedAdaptiveCues = delegatedAdaptive
+            )
+        }
+    }
+
+    private fun findEnclosingPrimitive(parentText: String, childName: String): Pair<LayoutPrimitive, Boolean> {
+        val childMatch = Regex("\\b${childName}\\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
+        val childIdx = childMatch.range.first
+
+        val blockRegex = Regex("\\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\\b[^{]*\\{")
+        val matches = blockRegex.findAll(parentText)
+
+        var innermostPrimitive = LayoutPrimitive.UNKNOWN
+        var isScrollable = false
+        var smallestRangeSize = Int.MAX_VALUE
+
+        for (match in matches) {
+            val blockKeyword = match.groupValues[1]
+            val startBraceIdx = match.range.last
+
+            var braceDepth = 1
+            var endBraceIdx = -1
+            for (k in (startBraceIdx + 1) until parentText.length) {
+                if (parentText[k] == '{') braceDepth++
+                else if (parentText[k] == '}') {
+                    braceDepth--
+                    if (braceDepth == 0) {
+                        endBraceIdx = k
+                        break
+                    }
+                }
+            }
+
+            if (endBraceIdx != -1 && childIdx in startBraceIdx..endBraceIdx) {
+                val rangeSize = endBraceIdx - startBraceIdx
+                if (rangeSize < smallestRangeSize) {
+                    smallestRangeSize = rangeSize
+                    innermostPrimitive = parsePrimitiveKeyword(blockKeyword)
+                    val headerText = parentText.substring(0, startBraceIdx)
+                    isScrollable = isScrollablePrimitiveKeyword(blockKeyword) || headerText.contains("verticalScroll") || headerText.contains("horizontalScroll")
+                }
+            }
+        }
+
+        return Pair(innermostPrimitive, isScrollable)
+    }
+
+    private fun parsePrimitiveKeyword(keyword: String): LayoutPrimitive {
+        return when (keyword) {
+            "LazyColumn", "items", "itemsIndexed" -> LayoutPrimitive.LAZY_COLUMN
+            "LazyRow" -> LayoutPrimitive.LAZY_ROW
+            "LazyVerticalGrid" -> LayoutPrimitive.LAZY_VERTICAL_GRID
+            "LazyHorizontalGrid" -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
+            "Column" -> LayoutPrimitive.COLUMN
+            "Row" -> LayoutPrimitive.ROW
+            "Box" -> LayoutPrimitive.BOX
+            "Card" -> LayoutPrimitive.CARD
+            "Scaffold" -> LayoutPrimitive.SCAFFOLD
+            "FlowRow" -> LayoutPrimitive.FLOW_ROW
+            "FlowColumn" -> LayoutPrimitive.FLOW_COLUMN
+            else -> LayoutPrimitive.UNKNOWN
+        }
+    }
+
+    private fun isScrollablePrimitiveKeyword(keyword: String): Boolean {
+        return keyword.startsWith("Lazy") || keyword == "items" || keyword == "itemsIndexed"
+    }
+
+    private fun determinePrimaryLayoutPrimitive(funcText: String): LayoutPrimitive {
+        val lower = funcText.lowercase()
+        return when {
+            lower.contains("scaffold") -> LayoutPrimitive.SCAFFOLD
+            lower.contains("lazyverticalgrid") -> LayoutPrimitive.LAZY_VERTICAL_GRID
+            lower.contains("lazyhorizontalgrid") -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
+            lower.contains("lazycolumn") -> LayoutPrimitive.LAZY_COLUMN
+            lower.contains("lazyrow") -> LayoutPrimitive.LAZY_ROW
+            lower.contains("boxwithconstraints") -> LayoutPrimitive.BOX_WITH_CONSTRAINTS
+            lower.contains("flowrow") -> LayoutPrimitive.FLOW_ROW
+            lower.contains("flowcolumn") -> LayoutPrimitive.FLOW_COLUMN
+            lower.contains("card(") || lower.contains("card ") -> LayoutPrimitive.CARD
+            lower.contains("column(") || lower.contains("column ") -> LayoutPrimitive.COLUMN
+            lower.contains("row(") || lower.contains("row ") -> LayoutPrimitive.ROW
+            lower.contains("box(") || lower.contains("box ") -> LayoutPrimitive.BOX
+            else -> LayoutPrimitive.UNKNOWN
+        }
     }
 
     private fun determineRole(
@@ -222,11 +450,16 @@ object ComposeSourceParser {
             if (!hasContainerStructures) {
                 return ComponentRole.LEAF_OR_SMALL
             }
-            return ComponentRole.SCREEN_OR_CONTAINER
+            return ComponentRole.CONTENT_CONTAINER
         }
 
         if (isContainer) {
-            return ComponentRole.SCREEN_OR_CONTAINER
+            val isScreen = funcText.lowercase().contains("scaffold") ||
+                funcText.lowercase().contains("navhost") ||
+                funcText.lowercase().contains("listdetailpanescaffold") ||
+                funcText.lowercase().contains("navigationsuitescaffold")
+            if (isScreen) return ComponentRole.SCREEN_OR_CONTAINER
+            return ComponentRole.CONTENT_CONTAINER
         }
 
         return ComponentRole.UNKNOWN
@@ -238,11 +471,13 @@ object ComposeSourceParser {
         val chainRegex = Regex("(?:[a-zA-Z0-9_]*\\.)?Modifier((?:\\.[a-zA-Z0-9_]+\\([^)]*\\))+)")
         val matches = chainRegex.findAll(funcText)
 
+        var pos = 0
         for (match in matches) {
             val fullChainText = match.value
             val callsText = match.groupValues[1]
 
             val calls = extractModifierCalls(callsText)
+            val parsedMods = calls.mapNotNull { parseDimensionModifier(it) }
             val hasScroll = calls.any {
                 it.contains("verticalScroll") || it.contains("horizontalScroll") || it.contains("scrollable")
             }
@@ -253,8 +488,10 @@ object ComposeSourceParser {
                 ParsedModifierChain(
                     rawText = fullChainText,
                     calls = calls,
+                    parsedModifiers = parsedMods,
                     hasScrollModifier = hasScroll,
-                    targetPrimitive = targetPrimitive
+                    targetPrimitive = targetPrimitive,
+                    positionInChain = pos++
                 )
             )
         }
@@ -262,6 +499,7 @@ object ComposeSourceParser {
         if (chains.isEmpty()) {
             val calls = extractModifierCalls(funcText)
             if (calls.isNotEmpty()) {
+                val parsedMods = calls.mapNotNull { parseDimensionModifier(it) }
                 val hasScroll = calls.any {
                     it.contains("verticalScroll") || it.contains("horizontalScroll") || it.contains("scrollable")
                 }
@@ -269,14 +507,131 @@ object ComposeSourceParser {
                     ParsedModifierChain(
                         rawText = funcText,
                         calls = calls,
+                        parsedModifiers = parsedMods,
                         hasScrollModifier = hasScroll,
-                        targetPrimitive = null
+                        targetPrimitive = null,
+                        positionInChain = 0
                     )
                 )
             }
         }
 
         return chains
+    }
+
+    fun parseDimensionModifier(call: String): ParsedDimensionModifier? {
+        val trimmed = call.trim()
+        val isReq = trimmed.contains("required")
+
+        if (trimmed.contains("defaultMinSize")) {
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = LayoutAxis.BOTH,
+                kind = DimensionKind.MIN_CONSTRAINT,
+                isRequired = false
+            )
+        }
+
+        if (trimmed.contains("widthIn") || trimmed.contains("heightIn") || trimmed.contains("sizeIn")) {
+            val axis = when {
+                trimmed.contains("widthIn") -> LayoutAxis.WIDTH
+                trimmed.contains("heightIn") -> LayoutAxis.HEIGHT
+                else -> LayoutAxis.BOTH
+            }
+
+            val minVal = extractParamDp(trimmed, "min") ?: if (!trimmed.contains("max") && !trimmed.contains("min")) extractFirstDp(trimmed) else null
+            val maxVal = extractParamDp(trimmed, "max")
+
+            val kind = when {
+                minVal != null && maxVal != null -> {
+                    if (minVal == maxVal) DimensionKind.FIXED else DimensionKind.RANGE_CONSTRAINT
+                }
+                maxVal != null -> DimensionKind.MAX_CONSTRAINT
+                minVal != null -> DimensionKind.MIN_CONSTRAINT
+                else -> DimensionKind.OTHER
+            }
+
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = axis,
+                kind = kind,
+                minDp = minVal,
+                maxDp = maxVal,
+                isRequired = isReq
+            )
+        }
+
+        if (trimmed.startsWith("width(") || trimmed.startsWith("height(") || trimmed.startsWith("size(") ||
+            trimmed.startsWith("requiredWidth(") || trimmed.startsWith("requiredHeight(") || trimmed.startsWith("requiredSize(")) {
+            val axis = when {
+                trimmed.contains("width") || trimmed.contains("Width") -> LayoutAxis.WIDTH
+                trimmed.contains("height") || trimmed.contains("Height") -> LayoutAxis.HEIGHT
+                else -> LayoutAxis.BOTH
+            }
+
+            val dp = extractFirstDp(trimmed)
+            val kind = if (isReq) DimensionKind.REQUIRED_FIXED else DimensionKind.FIXED
+
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = axis,
+                kind = kind,
+                minDp = dp,
+                maxDp = dp,
+                isRequired = isReq
+            )
+        }
+
+        if (trimmed.contains("fillMaxWidth") || trimmed.contains("fillMaxHeight") || trimmed.contains("fillMaxSize")) {
+            val axis = when {
+                trimmed.contains("fillMaxWidth") -> LayoutAxis.WIDTH
+                trimmed.contains("fillMaxHeight") -> LayoutAxis.HEIGHT
+                else -> LayoutAxis.BOTH
+            }
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = axis,
+                kind = DimensionKind.FLEXIBLE_FILL,
+                isRequired = isReq
+            )
+        }
+
+        if (trimmed.contains("wrapContentWidth") || trimmed.contains("wrapContentHeight") || trimmed.contains("wrapContentSize")) {
+            val axis = when {
+                trimmed.contains("wrapContentWidth") -> LayoutAxis.WIDTH
+                trimmed.contains("wrapContentHeight") -> LayoutAxis.HEIGHT
+                else -> LayoutAxis.BOTH
+            }
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = axis,
+                kind = DimensionKind.FLEXIBLE_WRAP,
+                isRequired = isReq
+            )
+        }
+
+        if (trimmed.startsWith("weight(")) {
+            return ParsedDimensionModifier(
+                callName = trimmed,
+                axis = LayoutAxis.BOTH,
+                kind = DimensionKind.FLEXIBLE_WEIGHT,
+                isRequired = false
+            )
+        }
+
+        return null
+    }
+
+    private fun extractParamDp(text: String, paramName: String): Double? {
+        val regex = Regex("$paramName\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp")
+        val match = regex.find(text) ?: return null
+        return match.groupValues[1].toDoubleOrNull()
+    }
+
+    private fun extractFirstDp(text: String): Double? {
+        val regex = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp")
+        val match = regex.find(text) ?: return null
+        return match.groupValues[1].toDoubleOrNull()
     }
 
     private fun findTargetPrimitiveForChain(funcText: String, chainIndex: Int): String? {

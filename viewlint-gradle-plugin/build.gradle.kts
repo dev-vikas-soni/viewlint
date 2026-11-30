@@ -6,6 +6,7 @@ plugins {
 }
 
 dependencies {
+    implementation(project(":viewlint-api"))
     implementation(project(":viewlint-core"))
     implementation(project(":viewlint-analyzer"))
     implementation("org.jetbrains.kotlin:kotlin-compiler-embeddable:2.3.20")

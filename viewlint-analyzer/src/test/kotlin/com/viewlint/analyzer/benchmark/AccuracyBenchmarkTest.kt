@@ -6,6 +6,8 @@ import com.viewlint.analyzer.FixedRootWidthAnalyzer
 import com.viewlint.analyzer.LayoutPositioningAnalyzer
 import com.viewlint.analyzer.MissingAdaptiveVariantsAnalyzer
 import com.viewlint.analyzer.OrientationRestrictionAnalyzer
+import com.viewlint.analyzer.ResizabilityCompatibilityAnalyzer
+import com.viewlint.analyzer.ViewlintRuleRegistry
 import com.viewlint.analyzer.compose.rules.HardcodedDimensionAnalyzer
 import com.viewlint.analyzer.compose.rules.MissingAdaptiveHandlingAnalyzer
 import com.viewlint.analyzer.compose.rules.RequiredSizeAnalyzer
@@ -443,6 +445,7 @@ class AccuracyBenchmarkTest {
             expectedSeverity = Severity.WARNING,
             expectedConfidence = Confidence.MEDIUM,
             expectedEvidence = "android:maxAspectRatio=\"2.1\"",
+            permittedAdditionalRules = listOf("FF011"),
             notes = "maxAspectRatio 2.1 with resizeableActivity false on SDK 23"
         ),
         BenchmarkFixture(
@@ -977,6 +980,41 @@ class AccuracyBenchmarkTest {
                 }
             """.trimIndent(),
             notes = "Phase 2 Rule 4: Pure leaf graphics without text exempt"
+        ),
+        BenchmarkFixture(
+            id = "FX-46",
+            description = "Disabled window resizability in manifest on SDK 35",
+            targetRule = "FF011",
+            isPositiveFixture = false,
+            fileType = "manifest",
+            fileContent = """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <uses-sdk android:targetSdkVersion="35" />
+                    <application>
+                        <activity android:name=".MainActivity" android:resizeableActivity="false" />
+                    </application>
+                </manifest>
+            """.trimIndent(),
+            expectedSeverity = Severity.WARNING,
+            expectedConfidence = Confidence.HIGH,
+            expectedEvidence = "android:resizeableActivity=\"false\"",
+            notes = "Explicit resizeableActivity false on SDK 35"
+        ),
+        BenchmarkFixture(
+            id = "FX-47",
+            description = "Enabled window resizability in manifest",
+            targetRule = "FF011",
+            isPositiveFixture = true,
+            fileType = "manifest",
+            fileContent = """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <uses-sdk android:targetSdkVersion="35" />
+                    <application>
+                        <activity android:name=".MainActivity" android:resizeableActivity="true" />
+                    </application>
+                </manifest>
+            """.trimIndent(),
+            notes = "Explicit resizeableActivity true is valid adaptive behavior"
         )
     )
 
@@ -984,7 +1022,7 @@ class AccuracyBenchmarkTest {
     fun `executes evidence-driven accuracy benchmark suite and verifies precision and recall`() {
         val testDir = Files.createTempDirectory("viewlint-evidence-benchmark").toFile()
 
-        val allRuleIds = listOf("FF001", "FF002", "FF003", "FF004", "FF005", "FF006", "FF007", "FF008", "FF009", "FF010")
+        val allRuleIds = listOf("FF001", "FF002", "FF003", "FF004", "FF005", "FF006", "FF007", "FF008", "FF009", "FF010", "FF011", "FF012")
         val ruleStats = allRuleIds.associateWith { RuleBenchmarkStats() }.toMutableMap()
 
         try {
@@ -1025,18 +1063,7 @@ class AccuracyBenchmarkTest {
                 }
 
                 val engine = ViewlintEngine(
-                    rules = listOf(
-                        OrientationRestrictionAnalyzer(),
-                        AspectRatioAnalyzer(),
-                        FixedRootWidthAnalyzer(),
-                        FixedDimensionAnalyzer(),
-                        MissingAdaptiveVariantsAnalyzer(),
-                        LayoutPositioningAnalyzer(),
-                        HardcodedDimensionAnalyzer(),
-                        RequiredSizeAnalyzer(),
-                        MissingAdaptiveHandlingAnalyzer(),
-                        RestrictiveModifierChainsAnalyzer()
-                    )
+                    rules = ViewlintRuleRegistry.defaultRules()
                 )
 
                 val context = ViewlintContext(

@@ -1,28 +1,47 @@
 package com.viewlint.gradle
 
+import com.viewlint.analyzer.ManifestPlatformResolver
 import com.viewlint.analyzer.ViewlintRuleRegistry
+import com.viewlint.api.ViewlintFinding
+import com.viewlint.api.ViewlintRule
+import com.viewlint.core.CustomRuleLoader
+import com.viewlint.core.LayoutResource
+import com.viewlint.core.MetadataField
+import com.viewlint.core.PlatformContext
+import com.viewlint.core.ResolutionSource
+import com.viewlint.core.Severity
 import com.viewlint.core.ViewlintContext
 import com.viewlint.core.ViewlintEngine
-import com.viewlint.core.LayoutResource
-import com.viewlint.core.Severity
+import com.viewlint.core.module.ModuleAttribution
+import com.viewlint.core.qualitygate.QualityGateConfig
+import com.viewlint.core.qualitygate.QualityGateEvaluator
 import com.viewlint.core.reporting.ViewlintReport
 import com.viewlint.core.reporting.ViewlintReportMetadata
 import com.viewlint.core.reporting.ViewlintSummary
+import com.viewlint.core.reporting.baseline.RegressionAnalyzer
 import com.viewlint.core.reporting.baseline.ViewlintBaseline
 import com.viewlint.core.reporting.html.HtmlReportWriter
 import com.viewlint.core.reporting.json.JsonReportWriter
 import com.viewlint.core.reporting.sarif.SarifReportWriter
+import com.viewlint.core.scoring.AdaptiveUiScorer
+import org.gradle.api.Action
 import org.gradle.api.DefaultTask
 import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
+import org.gradle.api.file.ConfigurableFileCollection
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
+import org.gradle.api.model.ObjectFactory
 import org.gradle.api.provider.ListProperty
+import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
+import org.gradle.api.provider.SetProperty
+import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
+import org.gradle.api.tasks.InputFiles
 import org.gradle.api.tasks.Optional
 import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.PathSensitive
@@ -30,21 +49,72 @@ import org.gradle.api.tasks.PathSensitivity.RELATIVE
 import org.gradle.api.tasks.TaskAction
 import org.gradle.work.DisableCachingByDefault
 import java.io.File
+import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.Paths
 import java.time.Instant
 import java.util.Comparator
+import javax.inject.Inject
 import kotlin.io.path.isRegularFile
 import kotlin.io.path.pathString
 
-open class ViewlintExtension {
+open class QualityGateExtension @Inject constructor(objects: ObjectFactory) {
+    val enabled: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val maxCriticalFindings: Property<Int> = objects.property(Int::class.java).convention(Int.MAX_VALUE)
+    val maxHighFindings: Property<Int> = objects.property(Int::class.java).convention(Int.MAX_VALUE)
+    val maxMediumFindings: Property<Int> = objects.property(Int::class.java).convention(Int.MAX_VALUE)
+    val maxLowFindings: Property<Int> = objects.property(Int::class.java).convention(Int.MAX_VALUE)
+    val minimumScore: Property<Int> = objects.property(Int::class.java).convention(0)
+    val failOnNewFindings: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val failOnSeverity: Property<String> = objects.property(String::class.java).convention("NEVER")
+
+    @Suppress("UNCHECKED_CAST")
+    val rulePolicies: MapProperty<String, Int> = objects.mapProperty(
+        String::class.java,
+        Int::class.java
+    ).convention(emptyMap())
+
+    fun qualityGate(action: Action<QualityGateExtension>) {
+        action.execute(this)
+    }
+}
+
+open class ViewlintSourceSetsExtension @Inject constructor(objects: ObjectFactory) {
+    val includeTests: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val includeAndroidTests: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val includeBenchmarks: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val includeSamples: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+    val includeDemos: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
+
+    fun sourceSets(action: Action<ViewlintSourceSetsExtension>) {
+        action.execute(this)
+    }
+}
+
+open class ViewlintExtension @Inject constructor(objects: ObjectFactory) {
     var enabled: Boolean = true
     var runOnCheck: Boolean = true
     var reportFormats: List<String> = listOf("console", "json", "html", "sarif")
     var outputDir: Any = "build/reports/viewlint"
     var failOn: String = "NEVER"
     var baselineFile: Any? = null
+
+    val customRules: CustomRulesExtension = objects.newInstance(CustomRulesExtension::class.java)
+    val qualityGate: QualityGateExtension = objects.newInstance(QualityGateExtension::class.java)
+    val sourceSets: ViewlintSourceSetsExtension = objects.newInstance(ViewlintSourceSetsExtension::class.java)
+
+    fun customRules(action: Action<CustomRulesExtension>) {
+        action.execute(customRules)
+    }
+
+    fun qualityGate(action: Action<QualityGateExtension>) {
+        action.execute(qualityGate)
+    }
+
+    fun sourceSets(action: Action<ViewlintSourceSetsExtension>) {
+        action.execute(sourceSets)
+    }
 }
 
 @DisableCachingByDefault(because = "Audits project source files and manifests for adaptive risks.")
@@ -68,30 +138,143 @@ abstract class ViewlintTask : DefaultTask() {
     @get:PathSensitive(RELATIVE)
     abstract val baselineFile: RegularFileProperty
 
+    @get:Optional
+    @get:Input
+    abstract val agpTargetSdk: Property<Int>
+
+    @get:Optional
+    @get:Input
+    abstract val agpCompileSdk: Property<Int>
+
+    @get:Classpath
+    @get:InputFiles
+    abstract val ruleClasspath: ConfigurableFileCollection
+
+    @get:Input
+    abstract val customRulesEnabled: Property<Boolean>
+
+    @get:Input
+    abstract val disabledRuleIds: SetProperty<String>
+
+    @get:Input
+    abstract val ruleOptionsMap: MapProperty<String, Map<String, String>>
+
+    @get:Input
+    abstract val qgEnabled: Property<Boolean>
+
+    @get:Input
+    abstract val qgMaxCritical: Property<Int>
+
+    @get:Input
+    abstract val qgMaxHigh: Property<Int>
+
+    @get:Input
+    abstract val qgMaxMedium: Property<Int>
+
+    @get:Input
+    abstract val qgMaxLow: Property<Int>
+
+    @get:Input
+    abstract val qgMinScore: Property<Int>
+
+    @get:Input
+    abstract val qgFailOnNew: Property<Boolean>
+
+    @get:Input
+    abstract val qgFailOnSeverity: Property<String>
+
+    @get:Input
+    abstract val qgRulePolicies: MapProperty<String, Int>
+
+    @get:Input
+    abstract val includeTests: Property<Boolean>
+
+    @get:Input
+    abstract val includeAndroidTests: Property<Boolean>
+
+    @get:Input
+    abstract val includeBenchmarks: Property<Boolean>
+
+    @get:Input
+    abstract val includeSamples: Property<Boolean>
+
+    @get:Input
+    abstract val includeDemos: Property<Boolean>
+
     @TaskAction
     fun analyze() {
         val root = targetProjectDir.get().asFile.toPath()
         val formats = reportFormats.get()
         val outDir = outputDirectory.get().asFile
-        val gate = failOn.get().uppercase()
+        val legacyGate = failOn.get().uppercase()
         val baseFile = baselineFile.orNull?.asFile
+        val projectName = targetProjectDir.get().asFile.name
 
         val manifests = discoverManifests(root)
         val layouts = discoverLayouts(root)
         val kotlinSources = discoverKotlinSources(root)
 
+        val primaryManifest = manifests.firstOrNull()?.toFile()
+        val manifestPlatform = primaryManifest?.let { ManifestPlatformResolver.resolve(it) } ?: PlatformContext()
+
+        val resolvedTargetSdk = when {
+            agpTargetSdk.isPresent -> MetadataField(agpTargetSdk.get(), ResolutionSource.AGP_VARIANT)
+            manifestPlatform.targetSdk.value != null -> manifestPlatform.targetSdk
+            else -> MetadataField()
+        }
+
+        val resolvedCompileSdk = when {
+            agpCompileSdk.isPresent -> MetadataField(agpCompileSdk.get(), ResolutionSource.AGP_VARIANT)
+            manifestPlatform.compileSdk.value != null -> manifestPlatform.compileSdk
+            else -> MetadataField()
+        }
+
+        val platformContext = PlatformContext(
+            targetSdk = resolvedTargetSdk,
+            compileSdk = resolvedCompileSdk,
+            isGame = manifestPlatform.isGame,
+            compatibilityOptOut = manifestPlatform.compatibilityOptOut
+        )
+
+        val builtinRules = ViewlintRuleRegistry.defaultRules()
+        val builtinIds = builtinRules.map { it.id }.toSet()
+
+        val isCustomRulesEnabled = customRulesEnabled.getOrElse(true)
+        val disabledIds = disabledRuleIds.getOrElse(emptySet())
+        val optionsMap = ruleOptionsMap.getOrElse(emptyMap())
+
+        val customRules = mutableListOf<ViewlintRule>()
+        val initialFindings = mutableListOf<ViewlintFinding>()
+
+        val jarFiles = ruleClasspath.files.filter { it.exists() && (it.name.endsWith(".jar") || it.isDirectory) }
+
+        if (isCustomRulesEnabled && jarFiles.isNotEmpty()) {
+            val urls = jarFiles.map { it.toURI().toURL() }.toTypedArray()
+            val classLoader = URLClassLoader(urls, ViewlintTask::class.java.classLoader)
+
+            val loadResult = CustomRuleLoader.loadCustomRules(classLoader, builtinIds)
+            customRules.addAll(loadResult.rules)
+            initialFindings.addAll(loadResult.systemFindings)
+        }
+
+        val activeRules = (builtinRules + customRules).filter { rule ->
+            !disabledIds.contains(rule.id)
+        }
+
         val rawFindings = ViewlintEngine(
-            rules = ViewlintRuleRegistry.defaultRules()
+            rules = activeRules,
+            initialFindings = initialFindings,
+            ruleOptionsMap = optionsMap
         ).analyze(
             ViewlintContext(
                 projectRoot = root,
                 manifests = manifests,
                 layouts = layouts,
-                kotlinSources = kotlinSources
+                kotlinSources = kotlinSources,
+                platformContext = platformContext
             )
         )
 
-        // Normalize paths relative to project root for portable baseline signatures and CI reports
         val findings = rawFindings.map { finding ->
             val relativePath = try {
                 val path = Paths.get(finding.file)
@@ -106,11 +289,86 @@ abstract class ViewlintTask : DefaultTask() {
             finding.copy(file = relativePath)
         }
 
-        // Handle Console Output
+        val score = AdaptiveUiScorer.calculateScore(findings)
+
+        var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
+        if (baseFile != null) {
+            if (baseFile.exists()) {
+                val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
+                baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
+            } else {
+                ViewlintBaseline.saveBaseline(baseFile, findings)
+            }
+        }
+
+        val modules = ModuleAttribution.attribute(findings, projectName)
+
+        val isQgEnabled = qgEnabled.getOrElse(false) || legacyGate != "NEVER"
+        val effectiveFailOnSev = if (qgEnabled.getOrElse(false)) {
+            qgFailOnSeverity.get()
+        } else {
+            legacyGate
+        }
+
+        val qgConfig = QualityGateConfig(
+            enabled = isQgEnabled,
+            maxCriticalFindings = qgMaxCritical.getOrElse(Int.MAX_VALUE),
+            maxHighFindings = qgMaxHigh.getOrElse(Int.MAX_VALUE),
+            maxMediumFindings = qgMaxMedium.getOrElse(Int.MAX_VALUE),
+            maxLowFindings = qgMaxLow.getOrElse(Int.MAX_VALUE),
+            minimumScore = qgMinScore.getOrElse(0),
+            failOnNewFindings = qgFailOnNew.getOrElse(false) || legacyGate == "NEW",
+            failOnSeverity = effectiveFailOnSev,
+            rulePolicies = qgRulePolicies.getOrElse(emptyMap())
+        )
+
+        val qualityGateResult = QualityGateEvaluator.evaluate(findings, score, qgConfig, baselineComparison)
+
+        val summary = ViewlintSummary(
+            totalFindings = findings.size,
+            errorCount = findings.count { it.severity == Severity.ERROR },
+            warningCount = findings.count { it.severity == Severity.WARNING },
+            infoCount = findings.count { it.severity == Severity.INFO },
+            byRule = findings.groupingBy { it.ruleId }.eachCount()
+        )
+
+        val report = ViewlintReport(
+            metadata = ViewlintReportMetadata(
+                generatedAt = Instant.now().toString(),
+                projectName = projectName
+            ),
+            summary = summary,
+            findings = findings,
+            score = score,
+            qualityGateResult = qualityGateResult,
+            baselineComparison = baselineComparison,
+            modules = modules
+        )
+
+        outDir.mkdirs()
+
+        if (formats.any { it.equals("json", ignoreCase = true) }) {
+            val jsonFile = File(outDir, "viewlint-report.json")
+            jsonFile.writeText(JsonReportWriter.write(report))
+            println("Viewlint JSON report written to: ${jsonFile.absolutePath}")
+        }
+
+        if (formats.any { it.equals("html", ignoreCase = true) }) {
+            val htmlFile = File(outDir, "viewlint-report.html")
+            htmlFile.writeText(HtmlReportWriter.write(report))
+            println("Viewlint HTML report written to: ${htmlFile.absolutePath}")
+        }
+
+        if (formats.any { it.equals("sarif", ignoreCase = true) }) {
+            val sarifFile = File(outDir, "viewlint-report.sarif")
+            sarifFile.writeText(SarifReportWriter.write(report))
+            println("Viewlint SARIF report written to: ${sarifFile.absolutePath}")
+        }
+
         if (formats.any { it.equals("console", ignoreCase = true) }) {
             println()
-            println("Viewlint — Android Adaptive Quality Auditor")
-            println("============================================")
+            println("Viewlint — Adaptive UI Quality Gates & CI Intelligence")
+            println("======================================================")
 
             findings.forEach { finding ->
                 println()
@@ -123,86 +381,49 @@ abstract class ViewlintTask : DefaultTask() {
             }
 
             println()
-            println("--------------------------------------------")
-            println("Manifests scanned: ${manifests.size}")
-            println("Layouts scanned: ${layouts.size}")
-            println("Kotlin sources scanned: ${kotlinSources.size}")
-            println("Rules executed: ${ViewlintRuleRegistry.defaultRules().size}")
-            println("Analysis complete. Findings: ${findings.size}")
-            println("--------------------------------------------")
-        }
-
-        // Build Report Model
-        val summary = ViewlintSummary(
-            totalFindings = findings.size,
-            errorCount = findings.count { it.severity == Severity.ERROR },
-            warningCount = findings.count { it.severity == Severity.WARNING },
-            infoCount = findings.count { it.severity == Severity.INFO },
-            byRule = findings.groupingBy { it.ruleId }.eachCount()
-        )
-
-        val report = ViewlintReport(
-            metadata = ViewlintReportMetadata(
-                generatedAt = Instant.now().toString(),
-                projectName = targetProjectDir.get().asFile.name
-            ),
-            summary = summary,
-            findings = findings
-        )
-
-        outDir.mkdirs()
-
-        // Write JSON Report
-        if (formats.any { it.equals("json", ignoreCase = true) }) {
-            val jsonFile = File(outDir, "viewlint-report.json")
-            jsonFile.writeText(JsonReportWriter.write(report))
-            println("Viewlint JSON report written to: ${jsonFile.absolutePath}")
-        }
-
-        // Write HTML Report
-        if (formats.any { it.equals("html", ignoreCase = true) }) {
-            val htmlFile = File(outDir, "viewlint-report.html")
-            htmlFile.writeText(HtmlReportWriter.write(report))
-            println("Viewlint HTML report written to: ${htmlFile.absolutePath}")
-        }
-
-        // Write SARIF Report
-        if (formats.any { it.equals("sarif", ignoreCase = true) }) {
-            val sarifFile = File(outDir, "viewlint-report.sarif")
-            sarifFile.writeText(SarifReportWriter.write(report))
-            println("Viewlint SARIF report written to: ${sarifFile.absolutePath}")
-        }
-
-        // Baseline & Quality Gate enforcement
-        var findingsToEvaluate = findings
-        var newFindingsCount = findings.size
-
-        if (baseFile != null) {
-            if (baseFile.exists()) {
-                val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
-                val newFindings = ViewlintBaseline.filterNewFindings(findings, baselineSignatures)
-                newFindingsCount = newFindings.size
-                findingsToEvaluate = newFindings
-                println("Baseline loaded from ${baseFile.absolutePath}. Total findings: ${findings.size}, New findings: ${newFindingsCount}")
-            } else {
-                ViewlintBaseline.saveBaseline(baseFile, findings)
-                println("Created new baseline at ${baseFile.absolutePath} with ${findings.size} findings.")
+            println("------------------------------------------------------")
+            println("Overall Score:       ${score.overallScore}/100")
+            println("Critical Findings:   ${score.criticalCount}")
+            println("High Findings:       ${score.highCount}")
+            println("Medium Findings:     ${score.mediumCount}")
+            println("Low Findings:        ${score.lowCount}")
+            println()
+            println("Category Scores:")
+            score.categoryScores.forEach { (cat, sc) ->
+                println("  - $cat: $sc/100")
             }
+
+            if (baselineComparison != null) {
+                println()
+                println("Baseline Regression Summary:")
+                println("  Existing findings:  ${baselineComparison.unchangedCount}")
+                println("  New findings:       ${baselineComparison.newCount}")
+                println("  Resolved findings:  ${baselineComparison.resolvedCount}")
+            }
+
+            if (modules.isNotEmpty()) {
+                println()
+                println("Module Attribution Summary:")
+                println(String.format("%-20s %-8s %-8s %-8s", "Module", "Score", "Errors", "Warnings"))
+                println("------------------------------------------------")
+                modules.forEach { (_, mod) ->
+                    println(String.format("%-20s %-8d %-8d %-8d", mod.moduleName, mod.score, mod.errorCount, mod.warningCount))
+                }
+            }
+
+            println()
+            println("Quality Gate Status: ${if (qualityGateResult.passed) "PASSED" else "FAILED"}")
+            if (!qualityGateResult.passed) {
+                println("Failure Reasons:")
+                qualityGateResult.failedReasons.forEach { reason ->
+                    println("  - $reason")
+                }
+            }
+            println("------------------------------------------------------")
         }
 
-        val hasError = findingsToEvaluate.any { it.severity == Severity.ERROR }
-        val hasWarning = findingsToEvaluate.any { it.severity == Severity.WARNING || it.severity == Severity.ERROR }
-        val hasNew = newFindingsCount > 0
-
-        val failed = when (gate) {
-            "ERROR" -> hasError
-            "WARNING" -> hasWarning
-            "NEW" -> hasNew
-            else -> false
-        }
-
-        if (failed) {
-            throw GradleException("Viewlint quality gate failed! Threshold '$gate' was exceeded. Findings evaluated: ${findingsToEvaluate.size}")
+        if (!qualityGateResult.passed) {
+            throw GradleException("Viewlint quality gate failed!\n" + qualityGateResult.failedReasons.joinToString("\n") { " - $it" })
         }
     }
 
@@ -317,12 +538,18 @@ abstract class ViewlintTask : DefaultTask() {
             return emptyList()
         }
 
+        val incTests = includeTests.getOrElse(false)
+        val incAndroidTests = includeAndroidTests.getOrElse(false)
+        val incBenchmarks = includeBenchmarks.getOrElse(false)
+        val incSamples = includeSamples.getOrElse(false)
+        val incDemos = includeDemos.getOrElse(false)
+
         return try {
             Files.walk(root).use { paths ->
                 paths
                     .filter { path ->
                         try {
-                            path.isRegularFile() && isKotlinSourceFile(root, path)
+                            path.isRegularFile() && isKotlinSourceFile(root, path, incTests, incAndroidTests, incBenchmarks, incSamples, incDemos)
                         } catch (_: Exception) {
                             false
                         }
@@ -335,7 +562,15 @@ abstract class ViewlintTask : DefaultTask() {
         }
     }
 
-    private fun isKotlinSourceFile(root: Path, path: Path): Boolean {
+    private fun isKotlinSourceFile(
+        root: Path,
+        path: Path,
+        incTests: Boolean,
+        incAndroidTests: Boolean,
+        incBenchmarks: Boolean,
+        incSamples: Boolean,
+        incDemos: Boolean
+    ): Boolean {
         val fileName = path.fileName?.toString() ?: return false
         if (!fileName.endsWith(".kt")) {
             return false
@@ -347,12 +582,28 @@ abstract class ViewlintTask : DefaultTask() {
             return false
         }
 
-        val pathString = relative.toString()
-        if (pathString.contains("build") ||
-            pathString.contains(".gradle") ||
-            pathString.contains(".git") ||
-            pathString.contains(".idea") ||
-            pathString.contains("generated")) {
+        val pathString = relative.toString().replace('\\', '/')
+        if (pathString.contains("/build/") ||
+            pathString.contains(".gradle/") ||
+            pathString.contains(".git/") ||
+            pathString.contains(".idea/") ||
+            pathString.contains("/generated/")) {
+            return false
+        }
+
+        if (!incTests && (pathString.contains("/src/test/") || pathString.contains("Test.kt"))) {
+            return false
+        }
+        if (!incAndroidTests && pathString.contains("/src/androidTest/")) {
+            return false
+        }
+        if (!incBenchmarks && (pathString.contains("/benchmark") || pathString.contains("/benchmarks/"))) {
+            return false
+        }
+        if (!incSamples && (pathString.contains("/sample") || pathString.contains("/samples/"))) {
+            return false
+        }
+        if (!incDemos && (pathString.contains("/demo") || pathString.contains("/demos/"))) {
             return false
         }
 
@@ -363,17 +614,20 @@ abstract class ViewlintTask : DefaultTask() {
 class ViewlintPlugin : Plugin<Project> {
 
     override fun apply(project: Project) {
+        val viewlintRulesConfig = project.configurations.create("viewlintRules") { config ->
+            config.isCanBeConsumed = false
+            config.isCanBeResolved = true
+            config.description = "Classpath containing custom ViewLint rule JARs and providers."
+        }
+
         val extension = project.extensions.create(
             "viewlint",
-            ViewlintExtension::class.java
+            ViewlintExtension::class.java,
+            project.objects
         )
 
-        val taskProvider = project.tasks.register(
-            "viewlint",
-            ViewlintTask::class.java
-        ) { task ->
+        val configureTask: (ViewlintTask) -> Unit = { task ->
             task.group = "verification"
-            task.description = "Audits Android projects for adaptive UI risks."
             task.targetProjectDir.set(project.layout.projectDirectory)
             task.enabled = extension.enabled
             task.reportFormats.set(extension.reportFormats)
@@ -382,10 +636,60 @@ class ViewlintPlugin : Plugin<Project> {
             if (extension.baselineFile != null) {
                 task.baselineFile.set(project.file(extension.baselineFile!!))
             }
+            task.ruleClasspath.from(viewlintRulesConfig)
+            task.customRulesEnabled.set(extension.customRules.enabled)
+            task.disabledRuleIds.set(extension.customRules.disabledRules)
+            task.ruleOptionsMap.set(extension.customRules.ruleOptions)
+
+            task.qgEnabled.set(extension.qualityGate.enabled)
+            task.qgMaxCritical.set(extension.qualityGate.maxCriticalFindings)
+            task.qgMaxHigh.set(extension.qualityGate.maxHighFindings)
+            task.qgMaxMedium.set(extension.qualityGate.maxMediumFindings)
+            task.qgMaxLow.set(extension.qualityGate.maxLowFindings)
+            task.qgMinScore.set(extension.qualityGate.minimumScore)
+            task.qgFailOnNew.set(extension.qualityGate.failOnNewFindings)
+            task.qgFailOnSeverity.set(extension.qualityGate.failOnSeverity)
+            task.qgRulePolicies.set(extension.qualityGate.rulePolicies)
+            task.includeTests.set(extension.sourceSets.includeTests)
+            task.includeAndroidTests.set(extension.sourceSets.includeAndroidTests)
+            task.includeBenchmarks.set(extension.sourceSets.includeBenchmarks)
+            task.includeSamples.set(extension.sourceSets.includeSamples)
+            task.includeDemos.set(extension.sourceSets.includeDemos)
+        }
+
+        val taskProvider = project.tasks.register(
+            "viewlint",
+            ViewlintTask::class.java
+        ) { task ->
+            task.description = "Audits Android projects for adaptive UI risks."
+            configureTask(task)
+        }
+
+        project.tasks.register(
+            "viewlintReport",
+            ViewlintTask::class.java
+        ) { task ->
+            task.description = "Generates ViewLint Adaptive UI reports."
+            configureTask(task)
+        }
+
+        project.tasks.register(
+            "viewlintQualityGate",
+            ViewlintTask::class.java
+        ) { task ->
+            task.description = "Evaluates ViewLint Adaptive UI quality gates."
+            configureTask(task)
+        }
+
+        project.tasks.register("viewlintBaseline") { task ->
+            task.group = "verification"
+            task.description = "Generates or updates ViewLint baseline file."
+            task.dependsOn(taskProvider)
         }
 
         project.afterEvaluate {
-            taskProvider.configure { task ->
+            val agpPlatform = DefaultAgpPlatformResolverAdapter().resolve(project)
+            val updateAgp: (ViewlintTask) -> Unit = { task ->
                 task.enabled = extension.enabled
                 task.reportFormats.set(extension.reportFormats)
                 task.outputDirectory.set(project.file(extension.outputDir))
@@ -393,6 +697,36 @@ class ViewlintPlugin : Plugin<Project> {
                 if (extension.baselineFile != null) {
                     task.baselineFile.set(project.file(extension.baselineFile!!))
                 }
+                task.ruleClasspath.from(viewlintRulesConfig)
+                task.customRulesEnabled.set(extension.customRules.enabled)
+                task.disabledRuleIds.set(extension.customRules.disabledRules)
+                task.ruleOptionsMap.set(extension.customRules.ruleOptions)
+
+                task.qgEnabled.set(extension.qualityGate.enabled)
+                task.qgMaxCritical.set(extension.qualityGate.maxCriticalFindings)
+                task.qgMaxHigh.set(extension.qualityGate.maxHighFindings)
+                task.qgMaxMedium.set(extension.qualityGate.maxMediumFindings)
+                task.qgMaxLow.set(extension.qualityGate.maxLowFindings)
+                task.qgMinScore.set(extension.qualityGate.minimumScore)
+                task.qgFailOnNew.set(extension.qualityGate.failOnNewFindings)
+                task.qgFailOnSeverity.set(extension.qualityGate.failOnSeverity)
+                task.qgRulePolicies.set(extension.qualityGate.rulePolicies)
+                task.includeTests.set(extension.sourceSets.includeTests)
+                task.includeAndroidTests.set(extension.sourceSets.includeAndroidTests)
+                task.includeBenchmarks.set(extension.sourceSets.includeBenchmarks)
+                task.includeSamples.set(extension.sourceSets.includeSamples)
+                task.includeDemos.set(extension.sourceSets.includeDemos)
+
+                if (agpPlatform?.targetSdk?.value != null) {
+                    task.agpTargetSdk.set(agpPlatform.targetSdk.value)
+                }
+                if (agpPlatform?.compileSdk?.value != null) {
+                    task.agpCompileSdk.set(agpPlatform.compileSdk.value)
+                }
+            }
+
+            project.tasks.withType(ViewlintTask::class.java).configureEach { task ->
+                updateAgp(task)
             }
 
             if (extension.enabled && extension.runOnCheck) {

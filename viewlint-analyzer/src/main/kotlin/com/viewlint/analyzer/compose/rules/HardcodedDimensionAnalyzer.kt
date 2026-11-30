@@ -18,13 +18,15 @@ class HardcodedDimensionAnalyzer : ViewlintRule {
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> {
         if (context.kotlinSources.isEmpty()) return emptyList()
 
+        val parsedFiles = ComposeSourceParser.parseSources(context.kotlinSources.map { it.toFile() })
+
         return buildList {
-            for (sourcePath in context.kotlinSources) {
-                val parsed = ComposeSourceParser.parse(sourcePath.toFile())
+            for (parsed in parsedFiles) {
                 if (parsed.error != null) continue
+                val sourcePath = parsed.file.toPath()
 
                 for (comp in parsed.composables) {
-                    if (comp.hasAdaptiveCues) continue
+                    if (comp.isStateHolder || comp.hasAdaptiveCues || comp.hasDelegatedAdaptiveCues) continue
 
                     // Do not flag input surfaces (e.g. OTP text field cells) or pure leaf graphics without variable text
                     if (comp.role == ComponentRole.INPUT_SURFACE) continue
@@ -51,6 +53,9 @@ class HardcodedDimensionAnalyzer : ViewlintRule {
                         for (call in chain.calls) {
                             if (!call.contains("dp") || call.contains("required")) continue
 
+                            val parsedMod = ComposeSourceParser.parseDimensionModifier(call)
+                            if (parsedMod != null && parsedMod.kind != com.viewlint.analyzer.compose.DimensionKind.FIXED) continue
+
                             val isDimensionCall = call.startsWith("width(") || call.startsWith("height(") || call.startsWith("size(")
                             if (!isDimensionCall) continue
 
@@ -73,9 +78,8 @@ class HardcodedDimensionAnalyzer : ViewlintRule {
                             }
 
                             val confidence = when {
-                                comp.role == ComponentRole.SCREEN_OR_CONTAINER && dpValue > 120.0 -> Confidence.HIGH
                                 comp.role == ComponentRole.UNKNOWN -> Confidence.MEDIUM
-                                dpValue > 120.0 -> Confidence.HIGH
+                                (comp.role == ComponentRole.SCREEN_OR_CONTAINER || comp.role == ComponentRole.CONTENT_CONTAINER) && dpValue > 120.0 -> Confidence.HIGH
                                 dpValue > 64.0 -> Confidence.MEDIUM
                                 else -> Confidence.LOW
                             }

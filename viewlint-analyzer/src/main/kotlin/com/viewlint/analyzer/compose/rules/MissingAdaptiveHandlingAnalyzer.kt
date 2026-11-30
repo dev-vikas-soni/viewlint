@@ -17,13 +17,15 @@ class MissingAdaptiveHandlingAnalyzer : ViewlintRule {
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> {
         if (context.kotlinSources.isEmpty()) return emptyList()
 
+        val parsedFiles = ComposeSourceParser.parseSources(context.kotlinSources.map { it.toFile() })
+
         return buildList {
-            for (sourcePath in context.kotlinSources) {
-                val parsed = ComposeSourceParser.parse(sourcePath.toFile())
+            for (parsed in parsedFiles) {
                 if (parsed.error != null) continue
+                val sourcePath = parsed.file.toPath()
 
                 for (comp in parsed.composables) {
-                    if (comp.isLeafOrSmallComponent) continue
+                    if (comp.isLeafOrSmallComponent || comp.isStateHolder || comp.hasAdaptiveCues || comp.hasDelegatedAdaptiveCues) continue
 
                     // Only target genuine screen-level composables, forms, dashboards, or major content containers
                     val nameLower = comp.name.lowercase()
@@ -36,7 +38,6 @@ class MissingAdaptiveHandlingAnalyzer : ViewlintRule {
                         textLower.contains("navhost")
 
                     if (!isGenuineScreen) continue
-                    if (comp.hasAdaptiveCues) continue
 
                     val hasMultipleModifiers = comp.modifierCalls.size >= 2
                     val isSubstantialContainer = comp.text.length > 250

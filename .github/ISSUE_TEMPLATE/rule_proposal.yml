@@ -1,0 +1,37 @@
+name: Rule Proposal
+description: Propose a new static analysis rule for ViewLint
+title: "[Rule Proposal]: "
+labels: ["rule-proposal"]
+body:
+  - type: input
+    id: rule-name
+    attributes:
+      label: Proposed Rule Title
+      description: Short title for the rule.
+      placeholder: "e.g., Unconstrained LazyColumn Item Width"
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What Adaptive UI problem does this rule solve?
+      description: Explain the real-world adaptive failure risk across foldables, tablets, or multi-window.
+      placeholder: "Explain the adaptive risk..."
+    validations:
+      required: true
+  - type: textarea
+    id: detection
+    attributes:
+      label: What constructs should be analyzed?
+      description: Manifest, XML layout, or Jetpack Compose source structures.
+      placeholder: "Describe target constructs..."
+    validations:
+      required: true
+  - type: textarea
+    id: examples
+    attributes:
+      label: Positive & Negative Code Examples
+      description: Provide violating vs compliant code snippets.
+      placeholder: "Bad vs Better examples..."
+    validations:
+      required: true

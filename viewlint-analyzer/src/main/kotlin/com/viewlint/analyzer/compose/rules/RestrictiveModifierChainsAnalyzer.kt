@@ -18,10 +18,12 @@ class RestrictiveModifierChainsAnalyzer : ViewlintRule {
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> {
         if (context.kotlinSources.isEmpty()) return emptyList()
 
+        val parsedFiles = ComposeSourceParser.parseSources(context.kotlinSources.map { it.toFile() })
+
         return buildList {
-            for (sourcePath in context.kotlinSources) {
-                val parsed = ComposeSourceParser.parse(sourcePath.toFile())
+            for (parsed in parsedFiles) {
                 if (parsed.error != null) continue
+                val sourcePath = parsed.file.toPath()
 
                 for (comp in parsed.composables) {
                     if (comp.hasAdaptiveCues) continue
@@ -42,7 +44,7 @@ class RestrictiveModifierChainsAnalyzer : ViewlintRule {
                         if (isLockedBothAxes) {
                             val evidence = listOfNotNull(fixedWidthCall, fixedHeightCall, fixedSizeCall).joinToString(", ")
                             val confidence = when {
-                                comp.role == ComponentRole.SCREEN_OR_CONTAINER -> Confidence.HIGH
+                                comp.role == ComponentRole.SCREEN_OR_CONTAINER || comp.role == ComponentRole.CONTENT_CONTAINER -> Confidence.HIGH
                                 comp.role == ComponentRole.UNKNOWN -> Confidence.MEDIUM
                                 else -> Confidence.LOW
                             }

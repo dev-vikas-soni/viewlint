@@ -8,9 +8,9 @@ import org.junit.Test
 class ViewlintRuleRegistryTest {
 
     @Test
-    fun `defaultRules returns all 10 expected rules in order`() {
+    fun `defaultRules returns all 11 expected rules in order`() {
         val rules = ViewlintRuleRegistry.defaultRules()
-        assertEquals(10, rules.size)
+        assertEquals(11, rules.size)
 
         val ruleIds = rules.map { it.id }
         val expectedIds = listOf(
@@ -23,7 +23,8 @@ class ViewlintRuleRegistryTest {
             "FF007",
             "FF008",
             "FF009",
-            "FF010"
+            "FF010",
+            "FF011"
         )
 
         assertEquals(expectedIds, ruleIds)

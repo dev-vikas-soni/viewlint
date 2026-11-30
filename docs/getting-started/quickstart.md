@@ -7,7 +7,7 @@ Add ViewLint to your app's `build.gradle.kts`:
 
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.0.0"
+    id("io.github.dev-vikas-soni.viewlint") version "1.1.0"
 }
 ```
 

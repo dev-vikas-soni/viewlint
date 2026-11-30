@@ -1,6 +1,7 @@
 package com.viewlint.analyzer
 
 import com.viewlint.core.Confidence
+import com.viewlint.core.PlatformContext
 import com.viewlint.core.Severity
 import com.viewlint.core.ViewlintContext
 import com.viewlint.core.ViewlintFinding
@@ -20,12 +21,29 @@ class AspectRatioAnalyzer : ViewlintRule {
         context: ViewlintContext
     ): List<ViewlintFinding> {
         return context.manifests.flatMap { path ->
-            analyze(path.toFile())
+            val manifestFile = path.toFile()
+            val platformCtx = if (context.platformContext.targetSdk.value != null) {
+                context.platformContext
+            } else {
+                ManifestPlatformResolver.resolve(manifestFile)
+            }
+            analyze(manifestFile, platformCtx)
         }
     }
 
-    fun analyze(manifest: File): List<ViewlintFinding> {
+    fun analyze(manifest: File, platformContext: PlatformContext? = null): List<ViewlintFinding> {
         if (!manifest.exists() || !manifest.isFile) return emptyList()
+
+        val manifestResolved = ManifestPlatformResolver.resolve(manifest)
+        val platformCtx = platformContext?.let { ctx ->
+            // Merge manifest-derived isGame and optOut if external ctx left them unresolved
+            PlatformContext(
+                targetSdk = if (ctx.targetSdk.value != null) ctx.targetSdk else manifestResolved.targetSdk,
+                compileSdk = if (ctx.compileSdk.value != null) ctx.compileSdk else manifestResolved.compileSdk,
+                isGame = if (ctx.isGame.value != null) ctx.isGame else manifestResolved.isGame,
+                compatibilityOptOut = if (ctx.compatibilityOptOut.value != null) ctx.compatibilityOptOut else manifestResolved.compatibilityOptOut
+            )
+        } ?: manifestResolved
 
         return try {
             val factory = DocumentBuilderFactory.newInstance().apply {
@@ -49,22 +67,18 @@ class AspectRatioAnalyzer : ViewlintRule {
             }
 
             val document = factory.newDocumentBuilder().parse(manifest)
-            val usesSdkNodes = document.getElementsByTagName("uses-sdk")
-            val targetSdkVersion = if (usesSdkNodes.length > 0) {
-                extractAttribute(usesSdkNodes.item(0), "targetSdkVersion")?.let { parseTargetSdkVersion(it) }
-            } else null
 
-            // Android Platform Rule for omitted resizeableActivity:
-            // - Apps targeting API 24 (Android 7.0 Nougat) or higher default to true.
-            // - Apps targeting below API 24 default to false.
-            // - When targetSdkVersion is unresolved/missing, conservatively default to false to ensure potential restrictions are audited.
-            val platformDefaultResizeable = when {
-                targetSdkVersion != null -> targetSdkVersion >= 24
-                else -> false // Conservative fallback when targetSdkVersion is omitted
-            }
+            val platformDefaultResizeable = platformCtx.platformDefaultResizeable
 
             val applications = document.getElementsByTagName("application")
             val appNode = if (applications.length > 0) applications.item(0) else null
+            val appElement = appNode as? org.w3c.dom.Element
+            val appOptOut = ManifestPlatformResolver.extractProperty(
+                appElement,
+                ManifestPlatformResolver.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY
+            )
+            val globalOptOut = platformCtx.compatibilityOptOut.value ?: appOptOut
+
             val globalMaxAspectRatio = extractAttribute(appNode, "maxAspectRatio")
             val globalMinAspectRatio = extractAttribute(appNode, "minAspectRatio")
             val appResizeAttr = extractAttribute(appNode, "resizeableActivity")
@@ -75,6 +89,14 @@ class AspectRatioAnalyzer : ViewlintRule {
             buildList {
                 for (index in 0 until activities.length) {
                     val activity = activities.item(index)
+                    val activityElement = activity as? org.w3c.dom.Element
+                    val activityOptOut = ManifestPlatformResolver.extractProperty(
+                        activityElement,
+                        ManifestPlatformResolver.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY
+                    ) ?: globalOptOut
+
+                    val ignoredOnLargeScreens = platformCtx.isAspectRatioIgnoredOnLargeScreens(activityOptOut)
+
                     val activityResizeAttr = extractAttribute(activity, "resizeableActivity")
                     val effectiveResizable = activityResizeAttr?.toBoolean() ?: globalResizeable
 
@@ -87,33 +109,63 @@ class AspectRatioAnalyzer : ViewlintRule {
                     val name = extractAttribute(activity, "name") ?: "Unknown activity"
 
                     if (maxAspect != null) {
-                        add(
-                            ViewlintFinding(
-                                ruleId = id,
-                                title = "Activity maximum aspect ratio is restricted",
-                                message = "$name restricts maxAspectRatio to $maxAspect.",
-                                severity = Severity.WARNING,
-                                confidence = Confidence.MEDIUM,
-                                file = manifest.path,
-                                evidence = "android:maxAspectRatio=\"$maxAspect\"",
-                                remediation = "Remove maxAspectRatio restrictions to support ultra-wide foldables, split-screen, and multi-window displays. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
+                        if (ignoredOnLargeScreens) {
+                            add(
+                                ViewlintFinding(
+                                    ruleId = id,
+                                    title = "Activity maximum aspect ratio restriction is ignored on large displays",
+                                    message = "$name restricts maxAspectRatio to $maxAspect while resizeableActivity is false. On Android 16+ (API 36+), aspect ratio restrictions are ignored by the OS on displays with smallest width >= 600dp, but remain active on compact screens (<600dp).",
+                                    severity = Severity.INFO,
+                                    confidence = Confidence.HIGH,
+                                    file = manifest.path,
+                                    evidence = "android:maxAspectRatio=\"$maxAspect\"",
+                                    remediation = "Remove maxAspectRatio restrictions and enable resizeableActivity=\"true\" to support foldables, tablets, and multi-window displays."
+                                )
                             )
-                        )
+                        } else {
+                            add(
+                                ViewlintFinding(
+                                    ruleId = id,
+                                    title = "Activity maximum aspect ratio is restricted",
+                                    message = "$name restricts maxAspectRatio to $maxAspect.",
+                                    severity = Severity.WARNING,
+                                    confidence = Confidence.MEDIUM,
+                                    file = manifest.path,
+                                    evidence = "android:maxAspectRatio=\"$maxAspect\"",
+                                    remediation = "Remove maxAspectRatio restrictions to support ultra-wide foldables, split-screen, and multi-window displays. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
+                                )
+                            )
+                        }
                     }
 
                     if (minAspect != null) {
-                        add(
-                            ViewlintFinding(
-                                ruleId = id,
-                                title = "Activity minimum aspect ratio is restricted",
-                                message = "$name restricts minAspectRatio to $minAspect.",
-                                severity = Severity.WARNING,
-                                confidence = Confidence.MEDIUM,
-                                file = manifest.path,
-                                evidence = "android:minAspectRatio=\"$minAspect\"",
-                                remediation = "Remove minAspectRatio restrictions to ensure compatibility across varied screen proportions. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
+                        if (ignoredOnLargeScreens) {
+                            add(
+                                ViewlintFinding(
+                                    ruleId = id,
+                                    title = "Activity minimum aspect ratio restriction is ignored on large displays",
+                                    message = "$name restricts minAspectRatio to $minAspect while resizeableActivity is false. On Android 16+ (API 36+), aspect ratio restrictions are ignored by the OS on displays with smallest width >= 600dp, but remain active on compact screens (<600dp).",
+                                    severity = Severity.INFO,
+                                    confidence = Confidence.HIGH,
+                                    file = manifest.path,
+                                    evidence = "android:minAspectRatio=\"$minAspect\"",
+                                    remediation = "Remove minAspectRatio restrictions and enable resizeableActivity=\"true\" to ensure compatibility across varied screen proportions."
+                                )
                             )
-                        )
+                        } else {
+                            add(
+                                ViewlintFinding(
+                                    ruleId = id,
+                                    title = "Activity minimum aspect ratio is restricted",
+                                    message = "$name restricts minAspectRatio to $minAspect.",
+                                    severity = Severity.WARNING,
+                                    confidence = Confidence.MEDIUM,
+                                    file = manifest.path,
+                                    evidence = "android:minAspectRatio=\"$minAspect\"",
+                                    remediation = "Remove minAspectRatio restrictions to ensure compatibility across varied screen proportions. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
+                                )
+                            )
+                        }
                     }
                 }
             }
@@ -130,23 +182,6 @@ class AspectRatioAnalyzer : ViewlintRule {
                     remediation = "Ensure AndroidManifest.xml is well-formed XML."
                 )
             )
-        }
-    }
-
-    private fun parseTargetSdkVersion(targetSdkStr: String): Int? {
-        val trimmed = targetSdkStr.trim()
-        return trimmed.toIntOrNull() ?: when (trimmed.uppercase()) {
-            "BAKLAVA" -> 36
-            "VANILLA_ICE_CREAM" -> 35
-            "UPSIDE_DOWN_CAKE" -> 34
-            "TIRAMISU" -> 33
-            "S", "SV2" -> 31
-            "R" -> 30
-            "Q" -> 29
-            "P" -> 28
-            "O", "OMR1" -> 26
-            "N", "NMR1" -> 24
-            else -> null
         }
     }
 
