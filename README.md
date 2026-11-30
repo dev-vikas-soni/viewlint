@@ -86,14 +86,14 @@ Apply the plugin in your root or module `build.gradle.kts`:
 ### Kotlin DSL
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.0"
+    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
 }
 ```
 
 ### Groovy DSL
 ```groovy
 plugins {
-    id 'io.github.dev-vikas-soni.viewlint' version '1.1.0'
+    id 'io.github.dev-vikas-soni.viewlint' version '1.1.1'
 }
 ```
 
@@ -180,7 +180,7 @@ We welcome contributions from Android developers, Kotlin engineers, Gradle plugi
 
 ## 🗺️ Roadmap
 
-- **Implemented (v1.1.0)**:
+- **Implemented (v1.1.1)**:
   - FF001–FF011 rule coverage.
   - Android 16 & 17 platform intelligence (`PlatformContext`).
   - Custom Rule SPI & service loader.

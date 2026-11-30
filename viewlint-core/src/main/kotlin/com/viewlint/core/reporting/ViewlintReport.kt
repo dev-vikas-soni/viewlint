@@ -29,7 +29,7 @@ data class ViewlintReportMetadata(
     val projectName: String
 ) {
     companion object {
-        const val VIEWLINT_VERSION = "1.1.0"
+        const val VIEWLINT_VERSION = "1.1.1"
     }
 }
 

@@ -11,7 +11,7 @@ Before filing a new bug report or feature request, please search existing [GitHu
 
 ## 🐛 Reporting Bugs
 When reporting a bug, please include:
-- **ViewLint Version**: (e.g., `1.1.0`)
+- **ViewLint Version**: (e.g., `1.1.1`)
 - **Gradle Version**: (e.g., `8.5`)
 - **Android Gradle Plugin (AGP) Version**: (e.g., `8.3.0`)
 - **Kotlin Version**: (e.g., `2.0.21`)

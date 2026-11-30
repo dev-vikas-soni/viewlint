@@ -2,31 +2,24 @@
 
 All notable changes to ViewLint will be documented in this file.
 
-## [1.1.0] — Unreleased (Upcoming Public Release)
+## [1.1.1] — 2026-11-30
 
-*Note: Internal development milestones (1.2.0, 1.3.0, 1.4.0, and 1.4.1) represent internal development iterations leading up to this public release and were not published releases.*
+### Runtime stability
+- Removed unnecessary `kotlin-compiler-embeddable` dependencies from the runtime classpath.
+- Eliminated unnecessary coupling to Kotlin compiler implementation and internal build-reporting classes.
+- Addressed and resolved the reported Kotlin 2.3.0 `NoSuchMethodError` (`GradleBuildPerformanceMetric`).
 
-### Added
-- **FF011 Resizability Compatibility Rule**: Added new rule `FF011` (`ResizabilityCompatibilityAnalyzer`) detecting explicit non-resizable activity declarations (`android:resizeableActivity="false"`).
-- **PlatformContext & Evidence-Based Metadata**: Introduced `PlatformContext` in `viewlint-core` with nullable, evidence-backed fields (`targetSdk`, `compileSdk`, `isGame`, `compatibilityOptOut`) and resolution tracking (`AGP_VARIANT`, `MANIFEST`, `UNRESOLVED`).
-- **Android 16 (API 36) & Android 17 (API 37) Support**: Modeled platform behavior overrides on displays with smallest width $\ge 600\text{dp}$.
-  - On API 36+, orientation, aspect ratio, and resizability restrictions are ignored by the OS on large displays ($sw \ge 600\text{dp}$) unless opted out via `PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY` or for games (`android:appCategory="game"`).
-  - On API 37+, orientation, aspect ratio, and resizability restrictions are permanently ignored on large displays ($sw \ge 600\text{dp}$), and temporary opt-out capabilities are removed by the platform.
-- **Gradle Source-Set Controls**: Added new DSL support (`viewlint { sourceSets { includeTests.set(true) ... } }`) to control whether test, sample, demo, and benchmark sources are included in static analysis.
+### Compatibility
+- Added robust Gradle TestKit consumer integration coverage.
+- Tested across Android applications, Android libraries, multi-module projects, Java-only projects, and custom ViewLint rules.
+- Verified configuration-cache reuse and plugin artifact dependency metadata isolation.
+- Refer to [compatibility.md](docs/engineering/compatibility.md) for exact verified combinations.
 
-### Improved
-- **FF007 Arbitrary Threshold Removal & Semantic Precision**: Removed arbitrary universal 150dp threshold-based classification in favor of robust semantic evidence (component role, axis, parent constraints, scroll mitigation, and modifier chains).
-- **Legitimate Component & OtpTextField Handling**: Enhanced leaf component and input surface recognition so that `OtpTextField`, character cells, and touch targets are correctly classified without false positives.
-- **FF009 Duplicate Findings Elimination**: Implemented architectural deduplication in `ViewlintEngine` and analyzer layers to guarantee zero duplicate findings for shared or multi-path parsed components.
-- **Cross-File Composable Relationships & State Holders**: Distinguished state-holder functions (`rememberNiaAppState`) from layout containers and recognized delegated adaptive behavior across files.
-- **47-Fixture Evidence-Driven Benchmark Suite**: Expanded accuracy benchmark test suite to 47 fixtures with 100% precision and 100% recall.
-
-### Developer Experience & Architecture
-- **Public Rule SPI (`viewlint-api`)**: Maintained independent API compatibility version `1.2.0` for custom rule providers.
-- **Configuration Cache Compliance**: Full support for Gradle configuration cache across all multi-module builds and tasks.
-
-### Documentation
-- **Comprehensive Documentation Audit**: Created `docs/engineering/DOCUMENTATION_AUDIT.md`, `docs/CONTRIBUTOR_ONBOARDING.md`, unified architecture documentation under `docs/architecture/README.md`, and standardized rule catalog docs (FF001–FF011).
+### Regression protection
+- Preserved rules FF001–FF011.
+- Preserved manifest, XML layout, and Jetpack Compose static analysis pipelines.
+- Preserved custom Rule SPI (`viewlint-api`) binary compatibility (`1.2.0`).
+- Preserved baselines, quality gates, and multi-format report generation (Console, JSON, HTML, SARIF 2.1.0).
 
 ---
 
