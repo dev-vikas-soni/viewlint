@@ -128,8 +128,8 @@ tasks.register("viewlint") {
             String::class.java
         ).newInstance("1.0", "Viewlint", project.version.toString(), java.time.Instant.now().toString(), project.name)
 
-        val report = reportClass.getConstructor(metadataClass, summaryClass, List::class.java)
-            .newInstance(metadata, summary, findings)
+        val constructor = reportClass.constructors.first { it.parameterCount == 8 }
+        val report = constructor.newInstance(metadata, summary, findings, null, null, null, null, null)
 
         val outDir = project.file("build/reports/viewlint")
         outDir.mkdirs()
