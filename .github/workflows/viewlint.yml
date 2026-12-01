@@ -34,6 +34,8 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Build, Test Suite & Viewlint Audit
+        env:
+          VIEWLINT_BENCHMARK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: ./gradlew check viewlint
 
       - name: Print M1 analyzer benchmark report
