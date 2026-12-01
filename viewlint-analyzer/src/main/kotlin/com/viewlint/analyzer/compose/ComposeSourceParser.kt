@@ -263,7 +263,7 @@ object ComposeSourceParser {
                 var funcName: String? = null
                 val funcTextBuilder = StringBuilder()
                 var braceCount = 0
-                var foundOpeningBrace = false
+                var foundFunctionBody = false
                 val startLine = i + 1
 
                 for (j in i until lines.size) {
@@ -277,22 +277,27 @@ object ComposeSourceParser {
                         }
                     }
 
-                    for (char in l) {
-                        if (char == '{') {
-                            if (!foundOpeningBrace) foundOpeningBrace = true
-                            braceCount++
-                        } else if (char == '}') {
-                            braceCount--
+                    if (funcName != null) {
+                        if (!foundFunctionBody) {
+                            // Ignore braces in default lambda arguments; the body begins after
+                            // the function parameter list, not at the first opening brace.
+                            val body = composableBody(funcTextBuilder.toString())
+                            if (body != null) {
+                                foundFunctionBody = true
+                                braceCount = body.count { it == '{' } - body.count { it == '}' }
+                            }
+                        } else {
+                            braceCount += l.count { it == '{' } - l.count { it == '}' }
                         }
                     }
 
-                    if (foundOpeningBrace && braceCount == 0) {
+                    if (foundFunctionBody && braceCount == 0) {
                         i = j
                         break
                     }
                 }
 
-                if (funcName != null) {
+                if (funcName != null && foundFunctionBody) {
                     val funcText = funcTextBuilder.toString()
                     val chains = extractModifierChains(funcText)
                     val modifierCalls = chains.flatMap { it.calls }
