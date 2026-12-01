@@ -16,7 +16,7 @@ if ! command -v ps >/dev/null 2>&1; then
   exit 1
 fi
 
-./gradlew --no-daemon :viewlint-analyzer:test \
+VIEWLINT_SCALE_BENCHMARK=1 ./gradlew --no-daemon :viewlint-analyzer:test \
   --tests com.viewlint.analyzer.benchmark.AnalyzerScaleBenchmarkTest \
   --rerun-tasks >"$LOG_FILE" 2>&1 &
 GRADLE_PID=$!
