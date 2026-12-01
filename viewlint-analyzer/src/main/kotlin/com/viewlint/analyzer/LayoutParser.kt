@@ -6,9 +6,7 @@ import org.xml.sax.SAXParseException
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
 import java.io.StringReader
-import javax.xml.XMLConstants
 import org.xml.sax.InputSource
-import javax.xml.parsers.SAXParserFactory
 
 data class LayoutNode(
     val tagName: String,
@@ -37,23 +35,9 @@ object LayoutParser {
         }
 
         return try {
-            val factory = SAXParserFactory.newInstance().apply {
-                isNamespaceAware = true
-                isXIncludeAware = false
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
-            }
-
             val sourceText = file.readText(Charsets.UTF_8)
             val handler = LayoutHandler(sourceText)
-            val reader = factory.newSAXParser().xmlReader.apply {
-                setFeature("http://xml.org/sax/features/external-general-entities", false)
-                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
-                setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+            val reader = SecureXmlParser.newSaxXmlReader().apply {
                 contentHandler = handler
                 errorHandler = handler
             }
