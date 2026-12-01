@@ -79,4 +79,42 @@ class InputAnalysisDiagnosticsRuleTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun `reports unsupported expression-bodied composables as partial analysis warnings`() {
+        val root = Files.createTempDirectory("viewlint-input-compose-uncertainty").toFile()
+        val kotlin = File(root, "src/main/java/com/example/ExpressionScreen.kt")
+        kotlin.parentFile.mkdirs()
+        kotlin.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun ExpressionScreen() = Box {
+                Text("content")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = root.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(kotlin.toPath())
+            )
+
+            val findings = InputAnalysisDiagnosticsRule().analyze(context)
+
+            assertEquals(1, findings.size)
+            assertEquals("INPUT", findings.single().ruleId)
+            assertEquals("Compose analysis partially incomplete", findings.single().title)
+            assertEquals(Severity.WARNING, findings.single().severity)
+            assertTrue(findings.single().line > 0)
+            assertTrue(findings.single().evidence.contains("expression-bodied"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }
