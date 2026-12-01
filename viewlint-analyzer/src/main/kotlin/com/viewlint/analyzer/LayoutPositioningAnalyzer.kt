@@ -41,7 +41,8 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     confidence = Confidence.HIGH,
                     file = filePath,
                     evidence = "<AbsoluteLayout>",
-                    remediation = "Replace AbsoluteLayout with ConstraintLayout, RelativeLayout, or FrameLayout with responsive constraints."
+                    remediation = "Replace AbsoluteLayout with ConstraintLayout, RelativeLayout, or FrameLayout with responsive constraints.",
+                    line = node.line
                 )
             )
         } else if (node.attributes.keys.any { it.endsWith("layout_x") || it.endsWith("layout_y") }) {
