@@ -746,4 +746,83 @@ class ComposeAnalyzersTest {
         }
     }
 
+
+    @Test
+    fun `FF009 requires multiple modifiers or a substantial screen body`() {
+        val dir = Files.createTempDirectory("viewlint-ff009-trigger-boundaries").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/ScreenThresholds.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun CompactScreen() {
+                Box(modifier = Modifier.fillMaxSize()) {
+                    Text("One modifier only")
+                }
+            }
+
+            @Composable
+            fun ModifierRichScreen() {
+                Box(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                    Text("Two modifier calls")
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue(findings.single().message.contains("ModifierRichScreen"))
+            assertTrue(findings.none { it.message.contains("CompactScreen") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `FF009 reports substantial screen bodies even without modifier calls`() {
+        val dir = Files.createTempDirectory("viewlint-ff009-substantial-body").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/LongContentScreen.kt")
+        ktFile.parentFile.mkdirs()
+        val content = (1..24).joinToString("\\n") { "    Text(\\"Content section $it\\")" }
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun LongContentScreen() {
+            $content
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue(findings.single().message.contains("LongContentScreen"))
+            assertTrue(findings.single().evidence.contains("0 modifiers"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }
