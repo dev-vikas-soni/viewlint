@@ -56,6 +56,21 @@ class InputAnalysisDiagnosticsRule : ViewlintRule {
                     )
                 )
             }
+
+            parsed.warnings.forEach { warning ->
+                add(
+                    ViewlintFinding(
+                        ruleId = id,
+                        title = "Compose source analysis partially incomplete",
+                        message = "ViewLint skipped one or more composables in ${source.fileName}: $warning",
+                        severity = Severity.WARNING,
+                        confidence = Confidence.LOW,
+                        file = source.toString(),
+                        evidence = warning,
+                        remediation = "Convert the expression-bodied composable to a block body for current analyzer coverage, or treat findings for this source as incomplete."
+                    )
+                )
+            }
         }
     }
 }

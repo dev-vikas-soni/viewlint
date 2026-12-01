@@ -159,4 +159,35 @@ class ComposeSourceParserTest {
         }
     }
 
+
+    @Test
+    fun `surfaces expression bodied composables as unsupported rather than clean`() {
+        val directory = Files.createTempDirectory("viewlint-compose-expression-body").toFile()
+        val sourceFile = File(directory, "InlineComposable.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun InlineLabel(): Unit = Column(modifier = Modifier.fillMaxSize()) { Text("Inline") }
+
+            @Composable
+            fun BlockScreen() {
+                Text("Block")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertEquals(listOf("BlockScreen"), parsed.composables.map { it.name })
+            assertEquals(1, parsed.warnings.size)
+            assertTrue(parsed.warnings.single().contains("InlineLabel"))
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }

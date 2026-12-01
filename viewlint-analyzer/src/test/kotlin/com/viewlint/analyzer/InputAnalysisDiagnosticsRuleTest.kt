@@ -79,4 +79,38 @@ class InputAnalysisDiagnosticsRuleTest {
             root.deleteRecursively()
         }
     }
+
+    @Test
+    fun `reports unsupported expression bodied composables as incomplete analysis warnings`() {
+        val root = Files.createTempDirectory("viewlint-input-expression-body").toFile()
+        val kotlin = File(root, "src/main/java/com/example/InlineScreen.kt")
+        kotlin.parentFile.mkdirs()
+        kotlin.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun InlineScreen() = Text("Hello")
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = root.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(kotlin.toPath())
+            )
+
+            val findings = InputAnalysisDiagnosticsRule().analyze(context)
+
+            assertEquals(1, findings.size)
+            assertEquals("INPUT", findings.single().ruleId)
+            assertEquals(Severity.WARNING, findings.single().severity)
+            assertTrue(findings.single().message.contains("InlineScreen"))
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
 }

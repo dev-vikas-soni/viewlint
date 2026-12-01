@@ -103,7 +103,8 @@ data class ParsedComposable(
 data class ParsedKotlinFile(
     val file: File,
     val composables: List<ParsedComposable>,
-    val error: String? = null
+    val error: String? = null,
+    val warnings: List<String> = emptyList()
 )
 
 object ComposeSourceParser {
@@ -134,7 +135,8 @@ object ComposeSourceParser {
             val rawText = file.readText()
             val sanitizedText = sanitizeKotlinSource(rawText)
             val composables = extractComposables(sanitizedText)
-            ParsedKotlinFile(file, composables)
+            val warnings = findUnsupportedComposableWarnings(sanitizedText)
+            ParsedKotlinFile(file, composables, warnings = warnings)
         } catch (e: Exception) {
             ParsedKotlinFile(file, emptyList(), e.message ?: "Parsing exception")
         }
@@ -162,6 +164,38 @@ object ComposeSourceParser {
             }
             pFile.copy(composables = updatedList)
         }
+    }
+
+    /**
+     * Identifies block-bodied extraction gaps that would otherwise look like a clean parse.
+     * This is a lexical warning only; it does not attempt to parse the expression body.
+     */
+    private fun findUnsupportedComposableWarnings(source: String): List<String> {
+        val lines = source.lines()
+        val warnings = linkedSetOf<String>()
+
+        lines.forEachIndexed { annotationLine, line ->
+            if (!line.contains("@Composable")) return@forEachIndexed
+
+            val declarationLine = (annotationLine..minOf(annotationLine + 12, lines.lastIndex))
+                .firstOrNull { lines[it].contains("fun ") } ?: return@forEachIndexed
+            val signature = StringBuilder()
+            val functionName = Regex("fun\\s+([a-zA-Z0-9_]+)")
+                .find(lines[declarationLine])
+                ?.groupValues
+                ?.get(1) ?: return@forEachIndexed
+
+            for (index in declarationLine..minOf(declarationLine + 40, lines.lastIndex)) {
+                signature.append(lines[index]).append('\n')
+                val bodyStart = Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*(\\{|=)").find(signature.toString()) ?: continue
+                if (bodyStart.groupValues[1] == "=") {
+                    warnings += "Expression-bodied composable '$functionName' at line ${declarationLine + 1} is not analyzed by the current block-body extractor."
+                }
+                break
+            }
+        }
+
+        return warnings.toList()
     }
 
     /**
@@ -283,6 +317,12 @@ object ComposeSourceParser {
 
                 for (j in i until lines.size) {
                     val l = lines[j]
+                    if (funcName != null && !foundFunctionBody && j > i && l.trim().startsWith("@Composable")) {
+                        // An expression-bodied composable has no block opener. Do not absorb the
+                        // next composable's body and misattribute it to the previous declaration.
+                        i = j - 1
+                        break
+                    }
                     funcTextBuilder.append(l).append("\n")
 
                     if (funcName == null && l.contains("fun ")) {
@@ -294,9 +334,17 @@ object ComposeSourceParser {
 
                     if (funcName != null) {
                         if (!foundFunctionBody) {
+                            val accumulated = funcTextBuilder.toString()
+                            // Expression-bodied composables may contain calls with trailing lambdas.
+                            // Detect the signature's '=' before a nested call's ") {" can look like
+                            // the function body opener.
+                            if (Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*=").containsMatchIn(accumulated)) {
+                                i = j
+                                break
+                            }
                             // Ignore braces in default lambda arguments; the body begins after
                             // the function parameter list, not at the first opening brace.
-                            val body = composableBody(funcTextBuilder.toString())
+                            val body = composableBody(accumulated)
                             if (body != null) {
                                 foundFunctionBody = true
                                 braceCount = 1 + body.count { it == '{' } - body.count { it == '}' }
@@ -419,7 +467,7 @@ object ComposeSourceParser {
     private fun composableBody(text: String): String? {
         // Match the function's closing parameter list followed by its body opener. This avoids
         // treating default lambda arguments in the signature as the beginning of the body.
-        val bodyOpen = Regex("\\)\\s*\\{").find(text)?.range?.last ?: return null
+        val bodyOpen = Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*\\{").find(text)?.range?.last ?: return null
         return text.substring(bodyOpen + 1)
     }
 
