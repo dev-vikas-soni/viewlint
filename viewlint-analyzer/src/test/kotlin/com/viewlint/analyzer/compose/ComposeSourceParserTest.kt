@@ -119,4 +119,44 @@ class ComposeSourceParserTest {
         }
     }
 
+
+    @Test
+    fun `does not mistake default lambda arguments for the composable body`() {
+        val directory = Files.createTempDirectory("viewlint-compose-default-lambdas").toFile()
+        val sourceFile = File(directory, "BookmarksScreen.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+            import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun BookmarksScreen(
+                undoBookmarkRemoval: () -> Unit = {},
+                clearUndoState: () -> Unit = {},
+            ) {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Adaptive(300.dp),
+                ) {
+                    items(20) { Text("Bookmark") }
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertTrue("Parser should not report an I/O or lexical failure: ${parsed.error}", parsed.error == null)
+            assertEquals(listOf("BookmarksScreen"), parsed.composables.map { it.name })
+            assertTrue(parsed.composables.single().text.contains("LazyVerticalStaggeredGrid"))
+            assertTrue(parsed.composables.single().hasAdaptiveCues)
+            assertTrue(parsed.composables.single().hasInternalScroll)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
