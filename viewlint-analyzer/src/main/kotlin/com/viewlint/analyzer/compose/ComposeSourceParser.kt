@@ -152,13 +152,6 @@ object ComposeSourceParser {
     }
 
     /**
-     * Masks comments and literal contents while preserving every source newline and character offset.
-     *
-     * This is a lexical pre-pass, not a Kotlin parser. In particular, code inside string-template
-     * interpolations is intentionally not analyzed until the Compose frontend has structured syntax
-     * support for it.
-     */
-    /**
      * Identifies block-bodied extraction gaps that would otherwise look like a clean parse.
      * This is a lexical warning only; it does not attempt to parse the expression body.
      */
@@ -179,9 +172,9 @@ object ComposeSourceParser {
 
             for (index in declarationLine..minOf(declarationLine + 40, lines.lastIndex)) {
                 signature.append(lines[index]).append('\n')
-                val bodyStart = Regex("\\)\\s*(\\{|=)").find(signature.toString()) ?: continue
+                val bodyStart = Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*(\\{|=)").find(signature.toString()) ?: continue
                 if (bodyStart.groupValues[1] == "=") {
-                    warnings += "Expression-bodied composable '$functionName' is not analyzed by the current block-body extractor."
+                    warnings += "Expression-bodied composable '$functionName' at line ${declarationLine + 1} is not analyzed by the current block-body extractor."
                 }
                 break
             }
@@ -190,6 +183,13 @@ object ComposeSourceParser {
         return warnings.toList()
     }
 
+    /**
+     * Masks comments and literal contents while preserving every source newline and character offset.
+     *
+     * This is a lexical pre-pass, not a Kotlin parser. In particular, code inside string-template
+     * interpolations is intentionally not analyzed until the Compose frontend has structured syntax
+     * support for it.
+     */
     private fun sanitizeKotlinSource(source: String): String {
         val masked = CharArray(source.length) { ' ' }
         var index = 0
@@ -438,7 +438,7 @@ object ComposeSourceParser {
     private fun composableBody(text: String): String? {
         // Match the function's closing parameter list followed by its body opener. This avoids
         // treating default lambda arguments in the signature as the beginning of the body.
-        val bodyOpen = Regex("\\)\\s*\\{").find(text)?.range?.last ?: return null
+        val bodyOpen = Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*\\{").find(text)?.range?.last ?: return null
         return text.substring(bodyOpen + 1)
     }
 
