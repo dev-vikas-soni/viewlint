@@ -76,6 +76,14 @@ The full-engine case processes a combined context containing one generated manif
 
 These values are for this specific curated input set and CI environment. They are not peak RSS, retained heap, native allocation, whole-project performance, or a universal performance guarantee. The benchmark includes file I/O. The per-rule cases invoke analyzers directly; the ENGINE case measures the analysis-scoped cache path.
 
+## M1-C multi-module scale and process-memory benchmark
+
+`AnalyzerScaleBenchmarkTest` adds deterministic generated project-scale points at 1, 10, and 50 modules. Each module contributes one manifest, three XML layout resources, and one Kotlin/Compose source: 5, 50, and 250 input files respectively. The test measures the full default ViewLintEngine path with 2 warmups and 5 measured invocations per point, reporting p50/p95 latency, per-thread allocated bytes, and stable finding counts. These generated fixtures characterize scaling; they are not external-project accuracy evidence.
+
+`benchmarks/run_scale_memory_benchmark.sh` runs the scale test in a fresh `--no-daemon` Gradle invocation and samples aggregate RSS across Gradle launcher/daemon/test-worker JVM processes at 100ms intervals. The companion report records the maximum sampled aggregate RSS and sample count. This is a process-memory characterization, not an unsampled OS-level process-tree peak, retained heap, or native-allocation measurement.
+
+JDK 17 and JDK 21 CI artifacts are required before interpreting the new scale and memory baseline. Until those reports are captured and reviewed, M1-C remains in progress.
+
 ## Exit-criteria gaps
 
 | M1 exit criterion | Current evidence | Remaining work |
@@ -84,7 +92,7 @@ These values are for this specific curated input set and CI environment. They ar
 | Every rule has positive, negative, boundary, and adversarial tests | 47 synthetic fixtures plus dedicated unit/parser tests. FF004, FF005, FF006, and FF009 received additional boundary coverage. | Complete a common acceptance matrix mapping each trigger, suppression, boundary, and adversarial input to a test; fill remaining sparse cases, especially FF008/FF010 syntax and Compose cross-file behavior. |
 | Regression corpus has independently reviewed classifications | Four pinned projects, 7 XML resources, 2 Kotlin sources; negative controls and one unverified candidate. | Expand the source sample, record exact source scopes and raw findings, independently adjudicate TP/FP/FN/Unverified, and reconcile totals before any accuracy metric is published. |
 | Unsupported/unresolved constructs remain visible as uncertainty | INPUT reports XML parse failures and unreadable Kotlin sources. Compose lexical-parser limitations are documented. | The lexical parser can still fail to recognize unsupported Kotlin constructs without an error. Define a bounded uncertainty contract or move to structured Kotlin syntax support; do not treat “no recognized pattern” as proof of safety. |
-| Performance and memory baselines use repeatable project fixtures | Per-rule and full-engine p50/p95 and per-thread allocation captured on JDK 17/21. | Add a larger project/module scale point and decide whether process-level peak RSS is required for M1. Keep results tied to exact corpus and runner revisions. |
+| Performance and memory baselines use repeatable project fixtures | Per-rule and full-engine p50/p95 and per-thread allocation captured on JDK 17/21. | Capture and review the new 1/10/50-module scale points (5/50/250 input files) and sampled aggregate Gradle JVM RSS artifacts on JDK 17 and JDK 21; decide whether an unsampled OS-level peak is still required. Keep results tied to exact corpus and runner revisions. |
 
 ## Evidence-quality corrections
 
