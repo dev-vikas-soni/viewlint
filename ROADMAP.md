@@ -61,6 +61,8 @@ Milestones are capability gates, not calendar commitments. A milestone is comple
 
 **Goal:** increase correctness before expanding the number of rules.
 
+**Current closeout state:** In progress. See [the M1 closeout audit](docs/engineering/M1_CLOSEOUT_AUDIT.md) for merged work, evidence gaps, and the exact completion gate. Historical cross-project and performance reports are not current M1 evidence.
+
 Work:
 - Replace brittle text matching with structured parsing where it materially improves correctness.
 - Improve Kotlin/Compose parsing and explicitly report unsupported syntax or unresolved constructs.
