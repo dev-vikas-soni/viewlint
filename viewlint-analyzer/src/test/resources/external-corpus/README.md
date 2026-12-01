@@ -7,7 +7,7 @@ This corpus contains selected, unmodified source files from Apache-2.0 Android p
 | Project | Immutable commit | Source files | Purpose |
 |---|---|---|---|
 | [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/activity_main.xml`, `mobile/src/main/res/layout-w720dp/activity_main.xml` | Base + wide-window navigation layout pair; negative controls for FF003/FF004/FF005/FF006. |
-| [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/event_card_content.xml`, `mobile/src/main/res/layout-w500dp/event_card_content.xml` | Base + medium-width event-card pair; validates variant pairing and flexible ConstraintLayout sizing. |
+| [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/event_card_content.xml`, `mobile/src/main/res/layout-w500dp/event_card_content.xml` | Source-level negative controls for flexible ConstraintLayout sizing. The w500dp qualifier is not one of ViewLint's currently supported adaptive-width buckets, and these merge roots do not exercise fixed-root-width variant suppression. |
 | [Now in Android](https://github.com/android/nowinandroid) | `2982e63cb691ad49cd009aab43dc206fee6699c2` | `feature/bookmarks/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/bookmarks/impl/BookmarksScreen.kt` | Delegated `BookmarksScreen` / `BookmarksGrid` using `StaggeredGridCells.Adaptive`; negative control for FF009 and scroll/adaptive cue extraction. |
 | [Android Architecture Components samples](https://github.com/android/architecture-components-samples) | `e849ce3004ccd1132a121cf513bbcb7996d95c30` | `GithubBrowserSample/app/src/main/res/layout/contributor_item.xml`, `repo_item.xml` | Data-binding and ConstraintLayout negative controls; includes a design-time `tools:layout_editor_absoluteX` attribute that must not be treated as Android runtime positioning. |
 | [Sunflower](https://github.com/android/sunflower) | `2a357a31551bb53f3fe80382a9ce6d30bcc8b960` | `app/src/main/res/layout/item_plant_description.xml` | Simple data-binding XML negative control with resource-based padding and flexible dimensions. |
@@ -34,3 +34,8 @@ Run the analyzer test suite using the repository's standard Gradle test task. `E
 - This is an initial curated corpus, not a complete project scan.
 - It currently covers XML Views and Compose, but not every rule or every source file in the pinned projects.
 - The source review is not independent double review. A broader corpus should include more projects, explicit TP/FP/FN/Unverified labels, exact source scopes, raw analyzer output, and reconciled counts before calculating precision or recall.
+
+
+## Second-pass review
+
+See `docs/engineering/M1B_CORPUS_SECOND_PASS_REVIEW.md` for a file-by-file source review, observed rule outcomes, corrected qualifier interpretation, and explicit TP/FP/FN/TN accounting. That review is model-assisted and is **not** an independent human double review; M1-B remains open until a separate human reviewer signs off. The Sunflower PlantListScreen finding remains Unverified.
