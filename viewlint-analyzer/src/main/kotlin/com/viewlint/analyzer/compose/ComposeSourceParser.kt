@@ -344,14 +344,14 @@ object ComposeSourceParser {
             var evidence = ""
 
             for (parentCandidate in composables) {
-                if (parentCandidate.name == comp.name) continue
+                if (parentCandidate.line == comp.line) continue
 
-                val parentText = parentCandidate.text
-                val callRegex = Regex("\\b${comp.name}\\s*\\(")
-                if (callRegex.containsMatchIn(parentText)) {
+                val parentBody = composableBody(parentCandidate.text) ?: continue
+                val callRegex = Regex("\\b${Regex.escape(comp.name)}\\s*\\(")
+                if (callRegex.containsMatchIn(parentBody)) {
                     parentName = parentCandidate.name
 
-                    val (enclosingPrimitive, isScrollable) = findEnclosingPrimitive(parentText, comp.name)
+                    val (enclosingPrimitive, isScrollable) = findEnclosingPrimitive(parentBody, comp.name)
                     parentPrimitive = if (enclosingPrimitive != LayoutPrimitive.UNKNOWN) enclosingPrimitive else parentCandidate.layoutPrimitive
 
                     if (isScrollable) {
@@ -373,9 +373,10 @@ object ComposeSourceParser {
                 evidence = "Contains internal scroll container"
             }
 
+            val parentBody = composableBody(comp.text).orEmpty()
             val delegatedAdaptive = composables.any { child ->
-                child.name != comp.name &&
-                Regex("\\b${child.name}\\s*\\(").containsMatchIn(comp.text) &&
+                child.line != comp.line &&
+                Regex("\\b${Regex.escape(child.name)}\\s*\\(").containsMatchIn(parentBody) &&
                 (child.hasAdaptiveCues || child.hasInternalScroll || child.layoutPrimitive == LayoutPrimitive.LAZY_VERTICAL_GRID || child.layoutPrimitive == LayoutPrimitive.LAZY_COLUMN || child.layoutPrimitive == LayoutPrimitive.LAZY_ROW || child.isScreenOrContainer)
             }
 
@@ -393,6 +394,13 @@ object ComposeSourceParser {
                 hasDelegatedAdaptiveCues = delegatedAdaptive
             )
         }
+    }
+
+    private fun composableBody(text: String): String? {
+        // Match the function's closing parameter list followed by its body opener. This avoids
+        // treating default lambda arguments in the signature as the beginning of the body.
+        val bodyOpen = Regex("\\)\\s*\\{").find(text)?.range?.last ?: return null
+        return text.substring(bodyOpen + 1)
     }
 
     private fun findEnclosingPrimitive(parentText: String, childName: String): Pair<LayoutPrimitive, Boolean> {

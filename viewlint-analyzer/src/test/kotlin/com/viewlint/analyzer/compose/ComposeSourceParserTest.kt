@@ -75,4 +75,48 @@ class ComposeSourceParserTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun `resolves adaptive delegation through overloaded composable functions`() {
+        val directory = Files.createTempDirectory("viewlint-compose-overloads").toFile()
+        val sourceFile = File(directory, "OverloadedScreens.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+            import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun DashboardScreen(state: UiState) {
+                BookmarksGrid()
+            }
+
+            @Composable
+            fun DashboardScreen(viewModel: DashboardViewModel) {
+                DashboardScreen(state = viewModel.state)
+            }
+
+            @Composable
+            fun BookmarksGrid() {
+                LazyVerticalStaggeredGrid(columns = StaggeredGridCells.Adaptive(300.dp)) {
+                    items(20) { Text("Bookmark") }
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parseSources(listOf(sourceFile))
+            val screens = parsed.single().composables.filter { it.name == "DashboardScreen" }
+
+            assertEquals(2, screens.size)
+            assertTrue("The screen delegating to the adaptive grid should be recognized", screens.all { it.hasDelegatedAdaptiveCues })
+            assertTrue(parsed.single().composables.single { it.name == "BookmarksGrid" }.hasAdaptiveCues)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
