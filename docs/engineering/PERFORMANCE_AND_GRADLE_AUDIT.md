@@ -94,10 +94,25 @@ The script invokes the test in a fresh `--no-daemon` Gradle process and samples 
 
 CI runs the benchmark separately on Temurin JDK 17 and 21 and uploads both JSON reports per matrix job. Results must be compared only with matching commit, JDK, runner, and benchmark dimensions. The larger point is a deterministic stress/scale characterization, not a production capacity guarantee.
 
+### Captured M1-C baseline
+
+CI run #118 (`46631041487`, commit `8aea988ccba8bbbe49d677cfb8a9a60eed613044`) ran on Ubuntu 26.04 with 4 available processors.
+
+| Modules | Input files | JDK 17 p50 / p95 | JDK 17 p50 allocation | JDK 21 p50 / p95 | JDK 21 p50 allocation |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 5 | 9.29 / 12.96 ms | 0.74 MiB | 7.25 / 8.93 ms | 0.73 MiB |
+| 10 | 50 | 39.45 / 40.82 ms | 7.07 MiB | 30.85 / 35.71 ms | 6.90 MiB |
+| 50 | 250 | 73.49 / 100.76 ms | 34.35 MiB | 78.30 / 103.89 ms | 33.58 MiB |
+
+Temurin versions were 17.0.21.1 and 21.0.13.1. The maximum sampled aggregate Gradle JVM RSS was 1.85 GiB on JDK 17 (137 samples) and 1.42 GiB on JDK 21 (128 samples). The 100ms sample interval can miss short peaks and summing process RSS can double-count shared pages. p95 is based on only five measured invocations per scale point.
+
+**M1 memory decision:** sampled aggregate Gradle JVM RSS is accepted as the M1 process-memory characterization; an unsampled OS-level process-tree peak is not a M1 exit requirement. Retained heap, native allocation, and precise process-tree peak profiling remain future work before stronger memory-capacity claims.
+
+Artifacts from run #118: `m1-scale-memory-jdk-17`, `m1-scale-memory-jdk-21`, `m1-analyzer-benchmark-jdk-17`, and `m1-analyzer-benchmark-jdk-21`.
+
 ## M1 evidence still required
 
-- Capture and review the new 1/10/50-module scale points and sampled aggregate Gradle JVM RSS on JDK 17 and 21.
-- Decide whether sampled aggregate Gradle JVM RSS is sufficient for the M1 exit gate or whether a separate unsampled OS-level peak-RSS profiler is still required.
+- M1-C scale points and sampled aggregate Gradle JVM RSS were captured on JDK 17 and 21 in CI run #118. The sampled metric is accepted for M1; retained-heap/native-allocation profiling remains future work.
 - Continue investigating remaining input-processing allocations; preserve benchmark output to compare before/after optimizations.
 - Keep historical Gradle command timings separate from analyzer throughput/allocation figures.
 
