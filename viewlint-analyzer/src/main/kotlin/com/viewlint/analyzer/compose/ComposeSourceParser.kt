@@ -141,6 +141,15 @@ object ComposeSourceParser {
     }
 
     fun parseSources(files: List<File>): List<ParsedKotlinFile> {
+        val sourceSetKey = files.joinToString("\u0000") {
+            it.toPath().toAbsolutePath().normalize().toString()
+        }
+        return AnalysisScope.getOrCompute("compose-source-set", sourceSetKey) {
+            parseSourcesUncached(files)
+        }
+    }
+
+    private fun parseSourcesUncached(files: List<File>): List<ParsedKotlinFile> {
         val parsedFiles = files.map { parse(it) }
         val allComposables = parsedFiles.flatMap { it.composables }
         val resolvedComposables = resolveModuleRelationships(allComposables)
