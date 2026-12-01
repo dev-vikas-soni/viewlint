@@ -22,7 +22,7 @@ The checked-in files retain their upstream Apache-2.0 copyright and license head
 - The two I/O Schedule resource pairs and the selected Architecture Components / Sunflower XML files are expected to produce no findings for FF003, FF004, FF005, or FF006 in the selected files.
 - The Now in Android Bookmarks screen delegates its adaptive behavior to `BookmarksGrid`, which uses `StaggeredGridCells.Adaptive`. FF009 must not report the screen as lacking adaptive handling.
 - The Sunflower PlantListScreen uses `GridCells.Fixed(2)`. The test records the resulting FF009 finding as an unverified review candidate only; it is not included in any precision/recall calculation.
-- Adaptive Apps Samples adds two FF009 negative controls: a navigation screen using `NavigationSuiteScaffold`, and a feed whose `WindowSizeClass`-aware column helper selects `GridCells.Adaptive` for expanded windows. The regression asserts parser cue recognition and absence of FF009 findings for these declarations.
+- Adaptive Apps Samples adds two FF009 negative controls: a navigation screen using `NavigationSuiteScaffold`, and a feed whose `WindowSizeClass`-aware column helper selects `GridCells.Adaptive` for expanded windows. The regression asserts parser cue recognition and absence of FF009 findings for these declarations. In SweetsFeed, the screen's WindowSizeClass signature is the recognized cue; its expression-bodied helper is retained as source context but is not independently parsed.
 - These are source-reviewed negative controls. They do not count as independent reviewer labels or prove the absence of all possible UI defects. The Adaptive Apps Samples addition is a single-review regression expansion, not independent double-review evidence.
 
 ## Reproduction
