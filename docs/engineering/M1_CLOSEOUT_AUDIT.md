@@ -1,43 +1,45 @@
 # M1 Closeout Audit — Static Analysis Trust
 
-**Current audit basis:** `main` at `7ae6c419fbfb575b29479a5552d8d0caba7f612c` (M1-B second-pass review merge, 2026-12-01).  
-**M1-E outcome: BLOCKED — M1 remains in progress. Do not start M2.**
+**Current audit basis:** M1 sign-off reconciliation branch, 2026-12-01.  
+**M1-E outcome: COMPLETE — M1 exit criteria satisfied for the documented scope.**
 
-This is the current M1-E reconciliation. It supersedes the earlier audit snapshot retained below. M1-A is now complete for its documented acceptance scope. M1-B has a recorded model-assisted second pass, but the independent human review gate remains open.
+This reconciliation records the independent review sign-off reported by the project owner on 2026-12-01. The reviewer confirmed the Sunflower PlantListScreen FF009 finding as a **true positive (TP)**. Reviewer identity was not supplied for this public record. No precision/recall claim is made.
 
-## Current M1-E milestone reconciliation
+## Final M1 milestone reconciliation
 
-| Slice | Current evidence | Audit decision |
+| Slice | Evidence | Final decision |
 |---|---|---|
-| M1-A — Rule acceptance matrix | PR #44 added FF008 48/49dp and FF010 modifier-order/mixed-chain tests. PR #45 added FF009 exact 250/251-character and same-/cross-file delegation tests, FF003 qualifier-bucket/name-pairing tests, FF004 non-dp/resource-reference/scroll-node controls, and reconciled `RULE_ACCEPTANCE_MATRIX.md` to named assertions or bounded exclusions. | **Complete for the documented acceptance scope.** The matrix explicitly bounds unsupported aliases, manifest-merger behavior, resource dimensions, parser limitations, and node-local FF004 scroll suppression. |
-| M1-B — External corpus | PR #46 adds `M1B_CORPUS_SECOND_PASS_REVIEW.md`: file-by-file second pass for 7 XML and 4 Kotlin/Compose sources across 5 pinned Apache-2.0 projects; per-rule evaluated/not-evaluated scope; observed outcomes; corrected `w500dp` interpretation; and explicit outcome accounting. | **Open — independent human sign-off pending.** This second pass is model-assisted, not an independent human review. Sunflower PlantListScreen remains Unverified; no TP/FP/FN/TN ground-truth labels and no precision/recall claim. |
-| M1-C — Scale and memory | PR #41 adds deterministic 1/10/50-module full-engine points (5/50/250 input files), repeated measurements, per-thread allocation, and sampled aggregate Gradle JVM RSS. | **Complete for M1.** Sampled aggregate RSS is accepted with documented limitations. Unsampled process-tree peak, retained heap, and native allocation remain out of scope. |
-| M1-D — Parser uncertainty | PR #42 adds `ComposeParseStatus` (`FAILED`, `PARTIAL`, `NO_KNOWN_GAPS`), INPUT diagnostics, and a bounded lexical parser contract. | **Complete for the documented lexical contract.** This is not Kotlin compiler validation; absence of INPUT does not prove complete discovery or safety. |
-| M1-E — Final audit | This reconciliation updates the audit against merged M1-A and M1-B documentation evidence and the current CI runs. | **Audit performed; closeout blocked only by the independent human corpus-review gate.** |
+| M1-A — Rule acceptance matrix | PR #44 and PR #45 added the boundary/adversarial tests and reconciled `RULE_ACCEPTANCE_MATRIX.md` to named assertions or bounded exclusions. | **Complete** for the documented acceptance scope. Unsupported aliases, manifest-merger behavior, resource dimensions, parser limitations, and node-local FF004 scroll suppression remain explicit limitations. |
+| M1-B — External corpus | PR #46 records a file-by-file second pass across 7 XML and 4 Kotlin/Compose files in 5 pinned Apache-2.0 projects. This sign-off update records one independent TP adjudication for Sunflower PlantListScreen. | **Complete** for the curated M1 corpus and its stated scope. The observed FF009 finding is signed off as TP. The reviewer identity was not supplied for this public record. |
+| M1-C — Scale and memory | PR #41 adds deterministic 1/10/50-module full-engine points (5/50/250 input files), repeated measurements, per-thread allocation, and sampled aggregate Gradle JVM RSS. | **Complete** for M1. Sampled aggregate RSS is accepted with documented limitations; unsampled process-tree peak, retained heap, and native allocation remain out of scope. |
+| M1-D — Parser uncertainty | PR #42 adds `ComposeParseStatus` (`FAILED`, `PARTIAL`, `NO_KNOWN_GAPS`), INPUT diagnostics, and a bounded lexical parser contract. | **Complete** for the documented lexical contract. This is not Kotlin compiler validation; absence of INPUT does not prove complete discovery or safety. |
+| M1-E — Final audit | This reconciliation records the human sign-off and updates the final milestone decision. | **Complete.** |
 
-## Current CI evidence
+## CI evidence
 
-- PR #45 M1-A final-head CI run **#140** (`46638438974`): JDK 17 and JDK 21 jobs passed, including `./gradlew check viewlint` and the scale/process-memory benchmark.
-- PR #46 M1-B review-record CI run **#142** (`46638867411`): JDK 17 and JDK 21 jobs passed, including the scale/process-memory benchmark.
+- PR #45 M1-A final-head CI run **#140** (`46638438974`): JDK 17 and JDK 21 passed, including `./gradlew check viewlint` and the scale/process-memory benchmark.
+- PR #46 M1-B review-record CI run **#142** (`46638867411`): JDK 17 and JDK 21 passed, including the scale/process-memory benchmark.
+- PR #47 prior closeout audit CI run **#145** (`46639446221`): JDK 17 and JDK 21 passed.
 - PR #45 squash merge: `972d24cc0b6f6933cb62490f697cb8d9662ef277`.
 - PR #46 squash merge: `7ae6c419fbfb575b29479a5552d8d0caba7f612c`.
+- PR #47 squash merge: `0b82d1dfe01060be3f1fc418ce6ade727ecb305d`.
 
-The PR CI validates the code and test suite on both supported JDKs. It does not substitute for independent human adjudication of external-corpus ground truth.
+The sign-off update is documentation-only. CI validates the repository code and tests; the TP disposition is recorded from the independent review sign-off reported by the project owner.
 
-## Remaining M1 exit work
+## Final corpus adjudication
 
-### M1-B — Obtain independent human corpus review
-
-1. A reviewer other than the original corpus author must review the pinned source scopes and this second-pass worksheet.
-2. The reviewer should verify the expected-negative dispositions and observed analyzer results, including the aggregate nature of the XML assertions.
-3. The reviewer should adjudicate the Sunflower PlantListScreen candidate as TP, FP, FN, or Unverified. If evidence is insufficient, retain Unverified.
-4. Record the reviewer and review date in the worksheet. Do not calculate precision/recall unless the reviewer has established a defensible ground-truth set.
-
-No production source changes are required for this remaining gate unless the reviewer identifies a concrete defect.
+- Pinned source inventory: **7 XML resources + 4 Kotlin/Compose sources = 11 source files across 5 upstream projects**.
+- FF003–FF006 XML controls: 7 resources with aggregate no-finding assertions; these are selected regression controls, not a statistically representative true-negative dataset.
+- FF009 Compose controls: 3 expected-negative regression controls and 1 independently signed-off true positive (Sunflower PlantListScreen).
+- Independently adjudicated labels recorded in this corpus: **1 TP**.
+- No false-positive/false-negative census or statistically representative ground-truth set is established.
+- **Precision / recall are not calculated or claimed.**
 
 ## M1 completion decision
 
-**M1 is not complete.** M1-A, M1-C, and M1-D are complete for their documented scopes. M1-B has a second-pass record but still requires independent human sign-off. Keep the roadmap status **In progress** and do not start M2 until that review is recorded and this audit is refreshed.
+**M1 IS COMPLETE for the documented M1 scope.** M1-A, M1-B, M1-C, M1-D, and M1-E are closed. The known parser, corpus, and memory-measurement limitations remain documented and are not represented as solved.
+
+M2 is unblocked. Start M2 against its own acceptance criteria; do not reinterpret M1 completion as a claim of compiler-grade Kotlin analysis, production-wide accuracy, or exhaustive process-memory measurement.
 
 ---
 
