@@ -24,7 +24,7 @@ GRADLE_PID=$!
 PEAK_RSS_KB=0
 SAMPLE_COUNT=0
 while kill -0 "$GRADLE_PID" 2>/dev/null; do
-  RSS_KB="$(ps -eo comm,rss,args | awk '$1 == "java" && $0 ~ /(org\\.gradle|GradleWorkerMain)/ { total += $2 } END { print total + 0 }')"
+  RSS_KB="$(ps -eo comm,rss,args | awk '$1 == "java" && $0 ~ /(org[.]gradle|GradleWorkerMain)/ { total += $2 } END { print total + 0 }')"
   if (( RSS_KB > PEAK_RSS_KB )); then
     PEAK_RSS_KB="$RSS_KB"
   fi
