@@ -17,7 +17,7 @@
 | Rule correctness regressions | Merged fixes cover XML Android-namespace aliases (FF006), adaptive qualifier semantics (FF003/FF005), adaptive Compose grid semantics (FF009), delegated Compose overloads (FF009), and user-constrained orientation behavior (FF001). | Complete for reported regressions |
 | Boundary tests | Dedicated tests cover FF004's 300dp/two-axis threshold, FF005's strict greater-than-15 node threshold and width variants, FF006 namespace boundaries, and FF009 modifier-count/substantial-body triggers. | Expanded; not exhaustive |
 | Input completeness | Non-FF INPUT diagnostic reports XML layouts that fail secure parsing and Kotlin sources that cannot be read/lexically processed. | Complete for explicit parse/read failures; not general syntax uncertainty |
-| External source corpus | PRs #24 and #29 pin selected source files from Google I/O Schedule, Now in Android, Android Architecture Components samples, and Sunflower. | Initial curated corpus established |
+| External source corpus | PRs #24 and #29 plus M1-B pin selected source files from Google I/O Schedule, Now in Android, Android Architecture Components samples, Sunflower, and Adaptive Apps Samples. | Expanded curated corpus; independent double review remains open |
 | Analyzer performance | PR #30 adds per-analyzer and full-engine p50/p95 latency and per-thread allocation reports on JDK 17 and JDK 21. PR #34 adds an analysis-scoped cache for XML, manifest DOM, and Compose parse results. | Repeatable baseline captured and repeated parsing reduced |
 | CI compatibility | Reliability, corpus, diagnostic, boundary, and benchmark changes pass the repository matrix on JDK 17 and JDK 21. | Complete for tested matrix |
 
@@ -52,8 +52,9 @@ The checked-in corpus is described in viewlint-analyzer/src/test/resources/exter
 | Now in Android | 2982e63cb691ad49cd009aab43dc206fee6699c2 | 1 Compose source | Negative control for delegated adaptive handling (FF009) |
 | Android Architecture Components samples | e849ce3004ccd1132a121cf513bbcb7996d95c30 | 2 XML resources | Negative controls, including a design-time tools: coordinate attribute |
 | Sunflower | 2a357a31551bb53f3fe80382a9ce6d30bcc8b960 | 1 XML resource and 1 Compose source | XML negative control; fixed-column Compose screen is an unverified FF009 review candidate |
+| Adaptive Apps Samples | fd63bdc8ea013a526d8f651c1c52ba1b428bf257 | 2 Compose sources | Source-reviewed FF009 negative controls for NavigationSuiteScaffold and WindowSizeClass/GridCells.Adaptive handling |
 
-**Accounting:** 7 XML resources, 2 Kotlin/Compose sources, 4 upstream projects. Tests run against checked-in files; they do not build upstream projects or execute emulator scenarios.
+**Accounting:** 7 XML resources, 4 Kotlin/Compose sources, 5 upstream projects. Tests run against checked-in files; they do not build upstream projects or execute emulator scenarios.
 
 This is source-level regression evidence, not a statistically representative production corpus. The Sunflower Compose finding is explicitly unverified and must not be counted as a true positive. The current corpus has not undergone independent double review and does not support precision/recall claims.
 
