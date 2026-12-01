@@ -19,27 +19,22 @@ object ManifestPlatformResolver {
         return try {
             val document = SecureXmlParser.parse(manifestFile)
 
-            // Extract targetSdkVersion and compileSdkVersion
             var targetSdkVal: Int? = null
             var compileSdkVal: Int? = null
 
             val usesSdkNodes = document.getElementsByTagName("uses-sdk")
             if (usesSdkNodes.length > 0) {
                 val node = usesSdkNodes.item(0)
-                val targetStr = extractAndroidAttribute(node, "targetSdkVersion")
-                targetSdkVal = PlatformContext.parseTargetSdkVersion(targetStr)
-
-                val compileStr = extractAndroidAttribute(node, "compileSdkVersion")
-                compileSdkVal = PlatformContext.parseTargetSdkVersion(compileStr)
+                targetSdkVal = PlatformContext.parseTargetSdkVersion(extractAndroidAttribute(node, "targetSdkVersion"))
+                compileSdkVal = PlatformContext.parseTargetSdkVersion(extractAndroidAttribute(node, "compileSdkVersion"))
             }
 
             if (compileSdkVal == null) {
-                val manifestNode = document.documentElement
-                val compileStr = extractAndroidAttribute(manifestNode, "compileSdkVersion")
-                compileSdkVal = PlatformContext.parseTargetSdkVersion(compileStr)
+                compileSdkVal = PlatformContext.parseTargetSdkVersion(
+                    extractAndroidAttribute(document.documentElement, "compileSdkVersion")
+                )
             }
 
-            // Extract application-level category (game) and PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY property
             var isGameVal: Boolean? = null
             var optOutVal: Boolean? = null
 
@@ -52,22 +47,6 @@ object ManifestPlatformResolver {
                         isGameVal = category.equals("game", ignoreCase = true) || category == "0"
                     }
                     optOutVal = extractProperty(appNode, PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY)
-                }
-            }
-
-            // Fallback for opt-out if not specified directly on application tag
-            if (optOutVal == null) {
-                val propertyNodes = document.getElementsByTagName("property")
-                for (i in 0 until propertyNodes.length) {
-                    val propNode = propertyNodes.item(i)
-                    val name = extractAndroidAttribute(propNode, "name")
-                    if (name == PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY) {
-                        val valueStr = extractAndroidAttribute(propNode, "value")
-                        if (valueStr != null) {
-                            optOutVal = valueStr.equals("true", ignoreCase = true)
-                            if (optOutVal == true) break
-                        }
-                    }
                 }
             }
 
