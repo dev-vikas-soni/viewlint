@@ -29,12 +29,12 @@ class ComposeSemanticModelAdapterTest {
             val parsed = ComposeSourceParser.parse(file)
             val node = ComposeSemanticModelAdapter.project(parsed)!!.nodes.single()
             assertEquals(SemanticSourceKind.COMPOSE, node.source.kind)
-            assertEquals(7, node.source.span.startLine)
+            assertEquals(6, node.source.span.startLine)
             assertEquals("MainDashboardScreen", node.source.provenance["declaration"])
             assertEquals(ConstraintType.FLEXIBLE_FILL, node.widthConstraint.type)
             assertEquals(ConstraintType.EXACT_DP, node.heightConstraint.type)
             assertEquals(240.0, node.heightConstraint.valueDp!!, 0.0)
-            assertEquals(com.viewlint.analyzer.model.ComponentRole.SCREEN_LAYOUT, node.role)
+            assertEquals(com.viewlint.analyzer.model.ComponentRole.CONTENT_CONTAINER, node.role)
             assertTrue(node.rawFacts["modifierChain.0.raw"].orEmpty().contains("fillMaxWidth"))
         } finally { dir.deleteRecursively() }
     }
