@@ -68,7 +68,7 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 - Preserved line breaks and offsets so findings after comments/literals retain their source line.
 - Added regression tests for fake composable declarations in raw strings, nested comments, ordinary strings,
   escaped quotes, and character literals.
-- The tests have been added but still require CI execution before this slice can be considered verified.
+- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
 
 ### XML source-location slice
 
@@ -77,7 +77,7 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 - Made XML parser security settings fail closed instead of silently ignoring unsupported hardening features; DOCTYPE declarations and external entity resolution are disabled.
 - Propagated element lines into FF003, FF004, FF005, and FF006 findings.
 - Added regression coverage for namespace aliases, element line numbers, finding line numbers, and DOCTYPE rejection.
-- This slice is committed for CI validation; it is not considered verified until the analyzer test suite passes.
+- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
 
 ### Shared manifest parser hardening slice
 
