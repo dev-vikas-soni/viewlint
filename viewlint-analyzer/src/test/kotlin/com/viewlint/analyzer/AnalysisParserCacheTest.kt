@@ -9,9 +9,9 @@ import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.ViewlintRule
 import java.io.File
 import java.nio.file.Files
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertSame
-import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnalysisParserCacheTest {
