@@ -143,7 +143,7 @@ class ComposeSemanticModelAdapterTest {
         } finally { dir.deleteRecursively() }
     }
 
-    @Test fun \`retains text-content signal required by semantic dimension rules\`() {
+    @Test fun `retains text-content signal required by semantic dimension rules`() {
         val dir = Files.createTempDirectory("viewlint-compose-ir-text").toFile()
         val file = File(dir, "TextContent.kt").apply { writeText(
             """

@@ -67,12 +67,12 @@ internal object SemanticHardcodedDimensionEvaluator {
                         ViewlintFinding(
                             ruleId = ruleId,
                             title = "Composable uses hardcoded dimensions",
-                            message = "Composable '\${node.name}' uses a fixed \${dpValue.toInt()}dp $dimensionType ('$call') on a layout region without detectable adaptive handling.",
+                            message = "Composable '${node.name}' uses a fixed ${dpValue.toInt()}dp $dimensionType ('$call') on a layout region without detectable adaptive handling.",
                             severity = Severity.WARNING,
                             confidence = confidence,
                             file = node.source.span.file.toString(),
                             evidence = call,
-                            remediation = "Review whether '\${node.name}' needs to expand across foldables, tablets, or split-screen windows. Consider using flexible modifiers (fillMaxWidth, weight) or adapting to WindowSizeClass / BoxWithConstraints.",
+                            remediation = "Review whether '${node.name}' needs to expand across foldables, tablets, or split-screen windows. Consider using flexible modifiers (fillMaxWidth, weight) or adapting to WindowSizeClass / BoxWithConstraints.",
                             line = node.source.span.startLine
                         )
                     )
