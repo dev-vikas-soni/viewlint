@@ -72,10 +72,47 @@ The full-engine case processes a combined context containing one generated manif
 
 The captured before/after reports establish a current analyzer invocation/allocation baseline and quantify the benefit of avoiding repeated parse work. Peak RSS and scaling across larger whole-project fixtures remain separate evidence gaps.
 
+## M1-C multi-module scale and process-memory benchmark
+
+`viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AnalyzerScaleBenchmarkTest.kt` measures the full default engine against deterministic generated project fixtures:
+
+| Modules | Manifests | XML layouts | Kotlin/Compose sources | Total input files |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 3 | 1 | 5 |
+| 10 | 10 | 30 | 10 | 50 |
+| 50 | 50 | 150 | 50 | 250 |
+
+Each point uses 2 warmups and 5 measured full-engine invocations. The JSON report includes p50/p95 latency, p50/p95 current-thread allocation when available, and finding-count stability. These are synthetic scale fixtures; they do not represent a complete external Android application or production accuracy sample.
+
+Run the paired latency/allocation and process-memory measurement with:
+
+```bash
+bash benchmarks/run_scale_memory_benchmark.sh
+```
+
+The script invokes the test in a fresh `--no-daemon` Gradle process and samples the sum of RSS for Gradle launcher/daemon/test-worker JVMs every 100ms. It writes `m1-scale-process-memory.json` with the maximum sampled aggregate RSS and sample count. This metric is intentionally named *sampled aggregate Gradle JVM RSS*: summing process RSS can double-count shared pages, and the 100ms sampling interval can miss short peaks. It is not an unsampled OS-level process-tree peak, retained heap, or native-allocation breakdown. The Kotlin scale report is written to `m1-scale-benchmark.json`.
+
+CI runs the benchmark separately on Temurin JDK 17 and 21 and uploads both JSON reports per matrix job. Results must be compared only with matching commit, JDK, runner, and benchmark dimensions. The larger point is a deterministic stress/scale characterization, not a production capacity guarantee.
+
+### Captured M1-C baseline
+
+CI run #118 (`46631041487`, commit `8aea988ccba8bbbe49d677cfb8a9a60eed613044`) ran on Ubuntu 26.04 with 4 available processors.
+
+| Modules | Input files | JDK 17 p50 / p95 | JDK 17 p50 allocation | JDK 21 p50 / p95 | JDK 21 p50 allocation |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 5 | 9.29 / 12.96 ms | 0.74 MiB | 7.25 / 8.93 ms | 0.73 MiB |
+| 10 | 50 | 39.45 / 40.82 ms | 7.07 MiB | 30.85 / 35.71 ms | 6.90 MiB |
+| 50 | 250 | 73.49 / 100.76 ms | 34.35 MiB | 78.30 / 103.89 ms | 33.58 MiB |
+
+Temurin versions were 17.0.21.1 and 21.0.13.1. The maximum sampled aggregate Gradle JVM RSS was 1.85 GiB on JDK 17 (137 samples) and 1.42 GiB on JDK 21 (128 samples). The 100ms sample interval can miss short peaks and summing process RSS can double-count shared pages. p95 is based on only five measured invocations per scale point.
+
+**M1 memory decision:** sampled aggregate Gradle JVM RSS is accepted as the M1 process-memory characterization; an unsampled OS-level process-tree peak is not a M1 exit requirement. Retained heap, native allocation, and precise process-tree peak profiling remain future work before stronger memory-capacity claims.
+
+Artifacts from run #118: `m1-scale-memory-jdk-17`, `m1-scale-memory-jdk-21`, `m1-analyzer-benchmark-jdk-17`, and `m1-analyzer-benchmark-jdk-21`.
+
 ## M1 evidence still required
 
-- Add a larger pinned project/module scale point to assess scaling.
-- Decide whether process-level peak RSS is required for the M1 exit gate.
+- M1-C scale points and sampled aggregate Gradle JVM RSS were captured on JDK 17 and 21 in CI run #118. The sampled metric is accepted for M1; retained-heap/native-allocation profiling remains future work.
 - Continue investigating remaining input-processing allocations; preserve benchmark output to compare before/after optimizations.
 - Keep historical Gradle command timings separate from analyzer throughput/allocation figures.
 

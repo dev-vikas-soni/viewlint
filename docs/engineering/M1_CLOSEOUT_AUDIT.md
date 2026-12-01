@@ -76,6 +76,26 @@ The full-engine case processes a combined context containing one generated manif
 
 These values are for this specific curated input set and CI environment. They are not peak RSS, retained heap, native allocation, whole-project performance, or a universal performance guarantee. The benchmark includes file I/O. The per-rule cases invoke analyzers directly; the ENGINE case measures the analysis-scoped cache path.
 
+## M1-C multi-module scale and process-memory benchmark
+
+`AnalyzerScaleBenchmarkTest` adds deterministic generated project-scale points at 1, 10, and 50 modules. Each module contributes one manifest, three XML layout resources, and one Kotlin/Compose source: 5, 50, and 250 input files respectively. The test measures the full default ViewLintEngine path with 2 warmups and 5 measured invocations per point, reporting p50/p95 latency, per-thread allocated bytes, and stable finding counts. These generated fixtures characterize scaling; they are not external-project accuracy evidence.
+
+`benchmarks/run_scale_memory_benchmark.sh` runs the scale test in a fresh `--no-daemon` Gradle invocation and samples aggregate RSS across Gradle launcher/daemon/test-worker JVM processes at 100ms intervals. The companion report records the maximum sampled aggregate RSS and sample count. This is a process-memory characterization; summing per-process RSS can double-count shared pages, and 100ms sampling can miss short peaks. It is not an unsampled OS-level process-tree peak, retained heap, or native-allocation measurement.
+
+CI run #118 (`46631041487`, commit `8aea988ccba8bbbe49d677cfb8a9a60eed613044`) captured both JDK artifacts on Ubuntu 26.04 runners with 4 available processors (Temurin 17.0.21.1 and 21.0.13.1).
+
+| Modules | Input files | JDK 17 p50 / p95 | JDK 17 p50 allocation | JDK 21 p50 / p95 | JDK 21 p50 allocation |
+|---:|---:|---:|---:|---:|---:|
+| 1 | 5 | 9.29 / 12.96 ms | 0.74 MiB | 7.25 / 8.93 ms | 0.73 MiB |
+| 10 | 50 | 39.45 / 40.82 ms | 7.07 MiB | 30.85 / 35.71 ms | 6.90 MiB |
+| 50 | 250 | 73.49 / 100.76 ms | 34.35 MiB | 78.30 / 103.89 ms | 33.58 MiB |
+
+The maximum sampled aggregate Gradle JVM RSS was 1.85 GiB on JDK 17 (137 samples) and 1.42 GiB on JDK 21 (128 samples). The sampling sum can double-count shared pages and the 100ms interval can miss short peaks. p95 is the upper observation from only 5 measured invocations, so these are directional baselines, not service-level guarantees.
+
+**M1 decision:** sampled aggregate Gradle JVM RSS is sufficient as the M1 process-memory characterization. An unsampled OS-level process-tree peak is not required to close M1-C. Retained heap, native allocation, and precise process-tree peak profiling remain outside this milestone and are required before making stronger memory-capacity claims.
+
+Artifacts: `m1-scale-memory-jdk-17` and `m1-scale-memory-jdk-21`, alongside the existing `m1-analyzer-benchmark-jdk-17/21` reports.
+
 ## Exit-criteria gaps
 
 | M1 exit criterion | Current evidence | Remaining work |
@@ -84,7 +104,7 @@ These values are for this specific curated input set and CI environment. They ar
 | Every rule has positive, negative, boundary, and adversarial tests | 47 synthetic fixtures plus dedicated unit/parser tests. FF004, FF005, FF006, and FF009 received additional boundary coverage. | Complete a common acceptance matrix mapping each trigger, suppression, boundary, and adversarial input to a test; fill remaining sparse cases, especially FF008/FF010 syntax and Compose cross-file behavior. |
 | Regression corpus has independently reviewed classifications | Four pinned projects, 7 XML resources, 2 Kotlin sources; negative controls and one unverified candidate. | Expand the source sample, record exact source scopes and raw findings, independently adjudicate TP/FP/FN/Unverified, and reconcile totals before any accuracy metric is published. |
 | Unsupported/unresolved constructs remain visible as uncertainty | INPUT reports XML parse failures and unreadable Kotlin sources. Compose lexical-parser limitations are documented. | The lexical parser can still fail to recognize unsupported Kotlin constructs without an error. Define a bounded uncertainty contract or move to structured Kotlin syntax support; do not treat “no recognized pattern” as proof of safety. |
-| Performance and memory baselines use repeatable project fixtures | Per-rule and full-engine p50/p95 and per-thread allocation captured on JDK 17/21. | Add a larger project/module scale point and decide whether process-level peak RSS is required for M1. Keep results tied to exact corpus and runner revisions. |
+| Performance and memory baselines use repeatable project fixtures | Per-rule and full-engine p50/p95 and per-thread allocation captured on JDK 17/21. | Completed in CI run #118 on JDK 17 and JDK 21. The sampled aggregate Gradle JVM RSS is accepted for M1; unsampled peak/retained-heap profiling remains future evidence for stronger memory claims. Keep results tied to exact corpus and runner revisions. |
 
 ## Evidence-quality corrections
 
