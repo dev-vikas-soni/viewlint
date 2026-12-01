@@ -6,7 +6,7 @@ class ViewlintEngine @JvmOverloads constructor(
     private val ruleOptionsMap: Map<String, Map<String, String>> = emptyMap()
 ) {
 
-    fun analyze(context: ViewlintContext): List<ViewlintFinding> {
+    fun analyze(context: ViewlintContext): List<ViewlintFinding> = AnalysisScope.withScope {
         val findings = mutableListOf<ViewlintFinding>()
         findings.addAll(initialFindings)
 
@@ -39,7 +39,7 @@ class ViewlintEngine @JvmOverloads constructor(
             listOf(finding.ruleId, finding.file, finding.line.toString(), finding.evidence, finding.message.take(60))
         }
 
-        return uniqueFindings.sortedWith(
+        uniqueFindings.sortedWith(
             compareBy(
                 { it.ruleId },
                 { it.file }

@@ -1,5 +1,7 @@
 package com.viewlint.analyzer
 
+import com.viewlint.core.AnalysisScope
+
 import java.io.File
 import org.w3c.dom.Document
 import javax.xml.XMLConstants
@@ -64,5 +66,8 @@ internal object SecureXmlParser {
         }
     }
 
-    fun parse(file: File): Document = newDocumentBuilder().parse(file)
+    fun parse(file: File): Document =
+        AnalysisScope.getOrCompute("xml-manifest-dom", file.toPath().toAbsolutePath().normalize().toString()) {
+            newDocumentBuilder().parse(file)
+        }
 }

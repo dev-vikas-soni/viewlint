@@ -1,5 +1,7 @@
 package com.viewlint.analyzer
 
+import com.viewlint.core.AnalysisScope
+
 import org.xml.sax.Attributes
 import org.xml.sax.Locator
 import org.xml.sax.SAXParseException
@@ -29,7 +31,12 @@ object LayoutParser {
 
     private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
-    fun parse(file: File): ParsedLayout {
+    fun parse(file: File): ParsedLayout =
+        AnalysisScope.getOrCompute("xml-layout", file.toPath().toAbsolutePath().normalize().toString()) {
+            parseUncached(file)
+        }
+
+    private fun parseUncached(file: File): ParsedLayout {
         if (!file.exists() || !file.isFile) {
             return ParsedLayout(file, null, "File does not exist or is not a file")
         }

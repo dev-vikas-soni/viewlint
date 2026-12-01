@@ -1,5 +1,6 @@
 package com.viewlint.analyzer.compose
 
+import com.viewlint.core.AnalysisScope
 import com.viewlint.core.Confidence
 import java.io.File
 
@@ -119,7 +120,12 @@ object ComposeSourceParser {
         "field", "input", "otp", "textfield", "pin", "cell", "textinput", "character", "entry", "item"
     )
 
-    fun parse(file: File): ParsedKotlinFile {
+    fun parse(file: File): ParsedKotlinFile =
+        AnalysisScope.getOrCompute("compose-source", file.toPath().toAbsolutePath().normalize().toString()) {
+            parseUncached(file)
+        }
+
+    private fun parseUncached(file: File): ParsedKotlinFile {
         if (!file.exists() || !file.isFile) {
             return ParsedKotlinFile(file, emptyList(), "File does not exist")
         }
@@ -135,6 +141,15 @@ object ComposeSourceParser {
     }
 
     fun parseSources(files: List<File>): List<ParsedKotlinFile> {
+        val sourceSetKey = files.joinToString("\u0000") {
+            it.toPath().toAbsolutePath().normalize().toString()
+        }
+        return AnalysisScope.getOrCompute("compose-source-set", sourceSetKey) {
+            parseSourcesUncached(files)
+        }
+    }
+
+    private fun parseSourcesUncached(files: List<File>): List<ParsedKotlinFile> {
         val parsedFiles = files.map { parse(it) }
         val allComposables = parsedFiles.flatMap { it.composables }
         val resolvedComposables = resolveModuleRelationships(allComposables)
