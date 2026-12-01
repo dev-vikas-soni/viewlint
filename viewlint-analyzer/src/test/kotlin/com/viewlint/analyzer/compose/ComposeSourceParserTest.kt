@@ -161,6 +161,21 @@ class ComposeSourceParserTest {
 
 
     @Test
+    fun `classifies unreadable sources as failed rather than no known gaps`() {
+        val directory = Files.createTempDirectory("viewlint-compose-missing-source").toFile()
+        val missingFile = File(directory, "MissingScreen.kt")
+
+        try {
+            val parsed = ComposeSourceParser.parse(missingFile)
+
+            assertEquals(ComposeParseStatus.FAILED, parsed.status)
+            assertTrue(parsed.error?.contains("does not exist") == true)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `recognizes fully qualified and directly imported composable annotation aliases`() {
         val directory = Files.createTempDirectory("viewlint-compose-annotation-alias").toFile()
         val sourceFile = File(directory, "AliasedAnnotations.kt")
