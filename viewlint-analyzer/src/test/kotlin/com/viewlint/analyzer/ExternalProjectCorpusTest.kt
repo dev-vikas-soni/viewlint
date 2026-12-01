@@ -58,14 +58,17 @@ class ExternalProjectCorpusTest {
     fun `now in android delegated adaptive staggered grid is not reported as missing adaptive handling`() {
         val source = fixturePath("/external-corpus/nowinandroid/BookmarksScreen.kt")
         val parsed = ComposeSourceParser.parseSources(listOf(source.toFile())).single()
-        val grid = parsed.composables.single { it.name == "BookmarksGrid" }
-        val screen = parsed.composables.first {
+        val parsedNames = parsed.composables.map { it.name }
+        val grid = parsed.composables.firstOrNull { it.name == "BookmarksGrid" }
+        assertTrue("BookmarksGrid not parsed; parsed composables: $parsedNames", grid != null)
+        val screen = parsed.composables.firstOrNull {
             it.name == "BookmarksScreen" && it.text.contains("BookmarksGrid(")
         }
+        assertTrue("Delegating BookmarksScreen not parsed; parsed composables: $parsedNames", screen != null)
 
-        assertTrue(grid.hasAdaptiveCues)
+        assertTrue(grid!!.hasAdaptiveCues)
         assertTrue(grid.hasInternalScroll)
-        assertTrue(screen.hasDelegatedAdaptiveCues)
+        assertTrue(screen!!.hasDelegatedAdaptiveCues)
 
         val context = ViewlintContext(
             projectRoot = source.parent,
