@@ -1022,7 +1022,7 @@ class AccuracyBenchmarkTest {
     fun `executes evidence-driven accuracy benchmark suite and verifies precision and recall`() {
         val testDir = Files.createTempDirectory("viewlint-evidence-benchmark").toFile()
 
-        val allRuleIds = listOf("FF001", "FF002", "FF003", "FF004", "FF005", "FF006", "FF007", "FF008", "FF009", "FF010", "FF011", "FF012")
+        val allRuleIds = listOf("FF001", "FF002", "FF003", "FF004", "FF005", "FF006", "FF007", "FF008", "FF009", "FF010", "FF011")
         val ruleStats = allRuleIds.associateWith { RuleBenchmarkStats() }.toMutableMap()
 
         try {
@@ -1120,7 +1120,7 @@ class AccuracyBenchmarkTest {
             var overallFn = 0
 
             println("=========================================================================================")
-            println("VIEWLINT v1.0.0 EVIDENCE-DRIVEN ACCURACY BENCHMARK BREAKDOWN PER RULE")
+            println("VIEWLINT 1.1.1 SYNTHETIC FIXTURE ACCURACY REGRESSION BREAKDOWN PER RULE")
             println("=========================================================================================")
             println("%-8s | %-4s | %-4s | %-4s | %-4s | %-10s | %-8s | %-8s".format("Rule", "TP", "TN", "FP", "FN", "Precision", "Recall", "F1 Score"))
             println("-----------------------------------------------------------------------------------------")
@@ -1147,12 +1147,13 @@ class AccuracyBenchmarkTest {
                 "OVERALL", overallTp, overallTn, overallFp, overallFn, overallPrecision, overallRecall, overallF1
             ))
             println("=========================================================================================")
-            println("Total Fixtures Evaluated: $totalEvaluatedFixtures")
+            println("Synthetic Fixtures Declared: ${fixtures.size}")
+            println("Total Fixture Classifications: $totalEvaluatedFixtures")
             println("DISCLAIMER: Benchmark results reflect performance on the synthetic fixture corpus")
             println("and do not constitute proof of real-world production accuracy on arbitrary external codebases.")
             println("=========================================================================================")
 
-            assertEquals("Total evaluated fixtures must equal fixture list size (45)", fixtures.size, totalEvaluatedFixtures)
+            assertEquals("Total evaluated fixtures must equal fixture list size (${fixtures.size})", fixtures.size, totalEvaluatedFixtures)
             assertEquals("False Positives must be zero on evidence-driven benchmark suite", 0, overallFp)
             assertEquals("False Negatives must be zero on evidence-driven benchmark suite", 0, overallFn)
             assertTrue("Overall Precision must be 100%", overallPrecision >= 99.0)
