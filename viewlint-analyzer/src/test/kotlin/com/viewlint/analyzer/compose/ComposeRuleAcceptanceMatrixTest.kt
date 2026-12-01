@@ -51,8 +51,8 @@ class ComposeRuleAcceptanceMatrixTest {
                 3,
                 findings.size
             )
-            assertTrue(findings.all { it.message.contains("DashboardScreen") })
-            assertTrue(findings.none { it.message.contains("FlexibleDashboardScreen") })
+            assertTrue(findings.all { it.message.contains("Composable 'DashboardScreen'") })
+            assertTrue(findings.none { it.message.contains("Composable 'FlexibleDashboardScreen'") })
             assertTrue(findings.all { it.evidence.matches(Regex("required(?:Width|Height|Size)\\s*\\(.*")) })
         }
     }
