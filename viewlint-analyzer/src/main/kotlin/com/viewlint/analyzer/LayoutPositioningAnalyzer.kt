@@ -55,7 +55,8 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     confidence = Confidence.MEDIUM,
                     file = filePath,
                     evidence = "layout_x / layout_y attributes",
-                    remediation = "Use relative constraints or guideline positioning instead of fixed coordinate attributes."
+                    remediation = "Use relative constraints or guideline positioning instead of fixed coordinate attributes.",
+                    line = node.line
                 )
             )
         }
