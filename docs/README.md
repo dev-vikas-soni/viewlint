@@ -24,6 +24,11 @@ This documentation describes the behavior shipped in ViewLint 1.1.1. Source code
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 
+## Product direction
+
+- [Product roadmap](../ROADMAP.md) — shipped capabilities, planned milestones, and completion criteria.
+- [Target architecture](roadmap/target-architecture.md) — proposed separation of static analysis, scenario planning, runtime execution, and visual evidence.
+
 ## Contribute
 
 - [Contributor onboarding](CONTRIBUTOR_ONBOARDING.md)
@@ -32,4 +37,4 @@ This documentation describes the behavior shipped in ViewLint 1.1.1. Source code
 
 ## Scope
 
-ViewLint 1.1.1 is a static analyzer. Emulator execution, screenshot comparison, runtime hierarchy inspection, and automated UI interaction are not part of this release. They may be considered as future capabilities, but should not be represented as currently available functionality.
+ViewLint 1.1.1 is a static analyzer. Emulator execution, screenshot comparison, runtime hierarchy inspection, and automated UI interaction are not part of this release. Early validation-domain classes exist in the codebase, but they do not yet form an end-to-end runtime verification workflow. Do not represent planned roadmap capabilities as shipped functionality.

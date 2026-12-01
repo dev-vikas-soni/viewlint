@@ -118,6 +118,10 @@ See [architecture](docs/architecture/README.md).
 - The task scans the project directory; it is not a per-variant runtime validation pipeline.
 - A clean report means no configured rule matched the scanned sources, not that the app is universally adaptive.
 
+## Roadmap
+
+ViewLint is evolving from static adaptive-UI risk analysis toward opt-in Android UI compatibility verification. See the [product roadmap](ROADMAP.md) for shipped capabilities, planned milestones, and the target architecture. Runtime emulator execution and screenshot verification are not available in 1.1.1.
+
 ## Contribute
 
 Start with [CONTRIBUTING.md](CONTRIBUTING.md) and [contributor onboarding](docs/CONTRIBUTOR_ONBOARDING.md). Every rule change should include positive, negative, and boundary fixtures and should avoid claims of production-wide accuracy based only on a synthetic corpus.
