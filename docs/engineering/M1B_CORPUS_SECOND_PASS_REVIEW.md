@@ -2,8 +2,8 @@
 
 **Review date:** 2026-12-01  
 **Corpus basis:** immutable upstream revisions listed in `README.md`  
-**Review type:** model-assisted source/analyzer second pass by ChatGPT  
-**Independence status:** **NOT an independent human review.** This pass is separate from the original corpus notes, but it does not satisfy the project's independent double-review gate. A human reviewer must still verify the source scopes and dispositions before M1-B can close.
+**Review type:** model-assisted source/analyzer second pass, followed by independent human sign-off reported by the project owner  
+**Independent sign-off:** Received 2026-12-01. The project owner confirmed that an independent review sign-off was given and confirmed the Sunflower PlantListScreen FF009 finding as a **true positive**. The reviewer’s name/handle was not supplied for this public record; the sign-off is recorded as reported, not independently attributable here.
 
 ## Review method and limits
 
@@ -27,7 +27,7 @@ Labels used here:
 | Android Architecture Components — `res/layout/repo_item.xml` | FF003–FF006 | Root CardView and inner ConstraintLayout are flexible. A TextView has 368dp width but wrap_content height, so it does not meet FF004's both-axes fixed-dp condition. `tools:layout_editor_absoluteX` is in the tools namespace and must not be treated as Android runtime positioning. Included in aggregate no-finding assertions. | Expected negative / regression control for selected XML rules; useful FF006 namespace negative control. |
 | Sunflower — `res/layout/item_plant_description.xml` | FF003–FF006 | Data-binding wrapper contains a TextView with match_parent/wrap_content dimensions and resource-based padding. Included in aggregate no-finding assertions. | Expected negative / regression control for selected XML rules. |
 | Now in Android — `BookmarksScreen.kt` | FF009 | `BookmarksScreen` delegates populated content to `BookmarksGrid`; the latter uses `StaggeredGridCells.Adaptive(300.dp)` and a lazy staggered grid. Existing test checks parsed adaptive/internal-scroll cues and asserts no FF009 finding for the screen. | Expected negative / regression control. Source and observed analyzer result agree. |
-| Sunflower — `PlantListScreen.kt` | FF009 | Two overloads are present. The data overload uses `LazyVerticalGrid(columns = GridCells.Fixed(2))` with testTag/imePadding modifiers; the analyzer test observes an FF009 finding. No responsive branch, product requirement, design spec, screenshot, or device evidence is included in this corpus. | **Unverified candidate.** The finding is real analyzer output, but it cannot be labelled TP or FP from source alone. Keep Unverified; do not count as a TP. |
+| Sunflower — `PlantListScreen.kt` | FF009 | Two overloads are present. The data overload uses `LazyVerticalGrid(columns = GridCells.Fixed(2))` with testTag/imePadding modifiers; the analyzer test observes an FF009 finding. No responsive branch, product requirement, design spec, screenshot, or device evidence is included in this corpus. | **True positive (TP) — independently signed off.** The analyzer reports FF009 for the fixed two-column `GridCells.Fixed(2)` screen, and the independent reviewer sign-off reported by the project owner confirms this is a genuine adaptive-layout defect. |
 | Adaptive Apps Samples — `AdaptiveNavigationSample/MainActivity.kt` | FF009 | `NavigationSample` uses `NavigationSuiteScaffold`; existing test asserts parser adaptive-cue recognition and no FF009 finding. | Expected negative / regression control. |
 | Adaptive Apps Samples — `CanonicalLayouts/feed-compose/SweetsFeed.kt` | FF009 | `SweetsFeed` accepts `WindowSizeClass`; `rememberColumns` selects fixed 1/2-column layouts for compact/medium and `GridCells.Adaptive(240.dp)` for expanded. The helper is expression-bodied and is not independently extracted by the lexical parser; the screen's WindowSizeClass cue is visible in its own body. Existing test asserts the cue and no FF009 finding. | Expected negative / regression control for the screen-level cue. The helper's expression body is source-reviewed context, not parser-extraction evidence. |
 
@@ -43,7 +43,7 @@ Labels used here:
 | FF006 | Same 7 XML resources | No findings in the aggregate XML regression assertions | Expected-negative regression controls only; no statistical TN claim |
 | FF007 | No dedicated external-corpus assertions | Not evaluated | No labels |
 | FF008 | No dedicated external-corpus assertions | Not evaluated | No labels |
-| FF009 | 4 Kotlin/Compose sources across Now in Android, Sunflower, and Adaptive Apps Samples | 3 expected-negative controls produce no finding; Sunflower PlantListScreen produces an unverified finding | One Unverified candidate; no TP/FP/FN/TN assignment |
+| FF009 | 4 Kotlin/Compose sources across Now in Android, Sunflower, and Adaptive Apps Samples | 3 expected-negative controls produce no finding; Sunflower PlantListScreen produces one independently signed-off finding | 1 TP (Sunflower); 3 expected-negative regression controls. These selected cases are not a complete ground-truth dataset and do not support precision/recall claims. |
 | FF010 | No dedicated external-corpus assertions | Not evaluated | No labels |
 | FF011 | No manifests in the selected corpus tests | Not evaluated | No TP/FP/FN/TN labels |
 
@@ -53,10 +53,13 @@ The XML assertions are aggregate assertions over the selected `LayoutResource` l
 
 - Pinned source inventory: **7 XML resources + 4 Kotlin/Compose sources = 11 source files across 5 upstream projects**.
 - Rule-specific observed no-finding controls: **7 XML resources × 4 rules** in aggregate assertions; **3 FF009 Compose controls**.
-- Observed FF009 finding candidates: **1**, Sunflower PlantListScreen, still **Unverified**.
-- Independently adjudicated TP / FP / FN / TN: **none**.
-- Precision / recall: **not calculated and not supportable** from this selected corpus.
+- Observed FF009 finding: **1**, Sunflower PlantListScreen, independently signed off as a **true positive (TP)**.
+- Independently adjudicated labels recorded: **1 TP**. No false-positive, false-negative, or statistically representative true-negative set is established by this corpus.
+- Precision / recall: **not calculated**. One signed-off TP and selected regression controls are insufficient for a defensible corpus-wide metric.
 
 ## M1-B exit status
 
-**M1-B remains OPEN.** This model-assisted second pass improves traceability and corrects the `w500dp` variant claim, but it is not independent human review and does not provide ground-truth labels. Before closing M1-B, a human reviewer other than the original author should review the immutable source scopes, rerun or inspect the analyzer results, sign off the expected-negative dispositions, and decide whether the Sunflower candidate can be resolved. If evidence remains insufficient, keep it Unverified.
+**M1-B review gate: SIGNED OFF.** On 2026-12-01, the project owner reported that an independent reviewer had provided sign-off and confirmed the Sunflower PlantListScreen FF009 finding as a **true positive**. The reviewer identity was not provided for this public record. The classification is recorded as the supplied independent-review disposition; no precision/recall claim is made.
+
+The pinned corpus inventory and source-level negative-control limitations remain unchanged. The sign-off adjudicates the one observed FF009 finding; it does not convert this curated set into a statistically representative accuracy corpus.
+
