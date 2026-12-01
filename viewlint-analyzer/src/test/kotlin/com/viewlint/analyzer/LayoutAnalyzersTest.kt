@@ -201,4 +201,75 @@ class LayoutAnalyzersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `LayoutPositioningAnalyzer ignores coordinate attributes outside Android namespace`() {
+        val dir = Files.createTempDirectory("viewlint-layout-positioning-namespace").toFile()
+        val layoutFile = File(dir, "res/layout/activity_main.xml")
+        layoutFile.parentFile.mkdirs()
+        layoutFile.writeText(
+            """
+            <FrameLayout
+                xmlns:android="http://schemas.android.com/apk/res/android"
+                xmlns:app="http://schemas.android.com/apk/res-auto"
+                xmlns:tools="http://schemas.android.com/tools"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+                <View
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    app:layout_x="12dp"
+                    tools:layout_y="24dp" />
+            </FrameLayout>
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(LayoutResource("activity_main", "layout", layoutFile.toPath()))
+            )
+
+            assertTrue(LayoutPositioningAnalyzer().analyze(context).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `LayoutPositioningAnalyzer recognizes Android coordinate attributes with aliased namespace prefix`() {
+        val dir = Files.createTempDirectory("viewlint-layout-positioning-android-alias").toFile()
+        val layoutFile = File(dir, "res/layout/activity_main.xml")
+        layoutFile.parentFile.mkdirs()
+        layoutFile.writeText(
+            """
+            <FrameLayout
+                xmlns:a="http://schemas.android.com/apk/res/android"
+                a:layout_width="match_parent"
+                a:layout_height="match_parent">
+                <View
+                    a:layout_width="wrap_content"
+                    a:layout_height="wrap_content"
+                    a:layout_x="12dp" />
+            </FrameLayout>
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(LayoutResource("activity_main", "layout", layoutFile.toPath()))
+            )
+
+            val findings = LayoutPositioningAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertEquals("FF006", findings.single().ruleId)
+            assertTrue(findings.single().evidence.contains("layout_x"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }

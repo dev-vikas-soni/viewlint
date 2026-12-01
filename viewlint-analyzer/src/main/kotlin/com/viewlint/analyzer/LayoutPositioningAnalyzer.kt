@@ -45,7 +45,7 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     line = node.line
                 )
             )
-        } else if (node.attributes.keys.any { it.endsWith("layout_x") || it.endsWith("layout_y") }) {
+        } else if (node.attributes.keys.any { it == "android:layout_x" || it == "android:layout_y" }) {
             findings.add(
                 ViewlintFinding(
                     ruleId = id,
