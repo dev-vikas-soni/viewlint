@@ -126,11 +126,23 @@ class MissingAdaptiveHandlingBoundaryTest {
     }
 
     private fun writeComposable(dir: File, fileName: String, functionName: String, targetLength: Int): File {
-        val file = File(dir, fileName)
         val prefix = "@Composable\nfun $functionName() {\n"
         val suffix = "\n}\n"
-        val paddingLength = targetLength - prefix.length - suffix.length
+        var paddingLength = targetLength - prefix.length - suffix.length
         require(paddingLength >= 0)
+
+        // Calibrate against the lexical parser's actual captured span, then write the
+        // final fixture at a fresh path so the parser cache cannot return the probe.
+        val probe = File(dir, "probe-$fileName")
+        probe.writeText(
+            "package com.example\nimport androidx.compose.runtime.Composable\n" +
+                prefix + " ".repeat(paddingLength) + suffix
+        )
+        val measuredLength = ComposeSourceParser.parse(probe).composables.single().text.length
+        paddingLength += targetLength - measuredLength
+        require(paddingLength >= 0)
+
+        val file = File(dir, fileName)
         file.writeText(
             "package com.example\nimport androidx.compose.runtime.Composable\n" +
                 prefix + " ".repeat(paddingLength) + suffix
