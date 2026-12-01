@@ -67,6 +67,6 @@ class RequiredSizeAnalyzer : ViewlintRule {
     }
 
     private companion object {
-        val REQUIRED_SIZE_CALL = Regex("""\\b(?:requiredWidth|requiredHeight|requiredSize)\\s*\\(""")
+        val REQUIRED_SIZE_CALL = Regex("""\b(?:requiredWidth|requiredHeight|requiredSize)\s*\(""")
     }
 }
