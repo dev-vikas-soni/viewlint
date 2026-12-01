@@ -1,5 +1,6 @@
 package com.viewlint.core.reporting
 
+import com.viewlint.api.AndroidVariantContext
 import com.viewlint.api.ViewlintFinding
 import com.viewlint.core.scoring.AdaptiveUiScore
 import com.viewlint.core.qualitygate.QualityGateResult
@@ -26,7 +27,8 @@ data class ViewlintReportMetadata(
     val toolName: String = "Viewlint",
     val toolVersion: String = VIEWLINT_VERSION,
     val generatedAt: String,
-    val projectName: String
+    val projectName: String,
+    val variantContext: AndroidVariantContext? = null
 ) {
     companion object {
         const val VIEWLINT_VERSION = "1.1.1"

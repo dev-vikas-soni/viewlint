@@ -12,6 +12,28 @@ object JsonReportWriter {
         sb.append("  \"toolVersion\": \"${report.metadata.toolVersion}\",\n")
         sb.append("  \"generatedAt\": \"${report.metadata.generatedAt}\",\n")
         sb.append("  \"projectName\": \"${escapeJson(report.metadata.projectName)}\",\n")
+        val variant = report.metadata.variantContext
+        if (variant != null) {
+            sb.append("  \"variant\": {\n")
+            sb.append("    \"name\": \""+escapeJson(variant.variantName)+"\",\n")
+            sb.append("    \"buildType\": "+(variant.buildType.value?.let { "\""+escapeJson(it)+"\"" } ?: "null")+",\n")
+            sb.append("    \"productFlavors\": {")
+            val flavors = variant.productFlavors.value.orEmpty().entries.sortedBy { it.key }
+            if (flavors.isNotEmpty()) sb.append("\n")
+            flavors.forEachIndexed { index, entry ->
+                sb.append("      \""+escapeJson(entry.key)+"\": \""+escapeJson(entry.value)+"\"")
+                if (index < flavors.size - 1) sb.append(",")
+                sb.append("\n")
+            }
+            sb.append(if (flavors.isEmpty()) "},\n" else "    },\n")
+            sb.append("    \"targetSdk\": "+(variant.platform.targetSdk.value?.toString() ?: "null")+",\n")
+            sb.append("    \"targetSdkSource\": \""+variant.platform.targetSdk.source+"\",\n")
+            sb.append("    \"compileSdk\": "+(variant.platform.compileSdk.value?.toString() ?: "null")+",\n")
+            sb.append("    \"compileSdkSource\": \""+variant.platform.compileSdk.source+"\",\n")
+            sb.append("    \"sourceManifest\": "+(variant.sourceManifest.value?.let { "\""+escapeJson(it)+"\"" } ?: "null")+",\n")
+            sb.append("    \"mergedManifest\": "+(variant.mergedManifest.value?.let { "\""+escapeJson(it)+"\"" } ?: "null")+"\n")
+            sb.append("  },\n")
+        }
         
         if (report.score != null) {
             sb.append("  \"score\": {\n")

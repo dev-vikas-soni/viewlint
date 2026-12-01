@@ -1,6 +1,10 @@
 package com.viewlint.core.reporting
 
+import com.viewlint.api.AndroidVariantContext
 import com.viewlint.core.Confidence
+import com.viewlint.core.MetadataField
+import com.viewlint.core.PlatformContext
+import com.viewlint.core.ResolutionSource
 import com.viewlint.core.Severity
 import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.reporting.baseline.ViewlintBaseline
@@ -50,6 +54,42 @@ class ReportingTest {
         assertTrue(json.contains("\"confidence\": \"HIGH\""))
         assertTrue(json.contains("\"priority\": \"HIGH\""))
         assertTrue(json.contains("toolVersion\": \"1.1.1\""))
+    }
+
+
+    @Test
+    fun `JsonReportWriter preserves variant identity and manifest provenance`() {
+        val variantReport = sampleReport.copy(
+            metadata = sampleReport.metadata.copy(
+                variantContext = AndroidVariantContext(
+                    variantName = "demoRelease",
+                    buildType = MetadataField("release", ResolutionSource.AGP_VARIANT),
+                    productFlavors = MetadataField(
+                        mapOf("tier" to "demo", "region" to "eu"),
+                        ResolutionSource.AGP_VARIANT
+                    ),
+                    platform = PlatformContext(
+                        targetSdk = MetadataField(36, ResolutionSource.MANIFEST),
+                        compileSdk = MetadataField(36, ResolutionSource.AGP_VARIANT)
+                    ),
+                    sourceManifest = MetadataField(),
+                    mergedManifest = MetadataField(
+                        "build/intermediates/merged_manifest/demoRelease/AndroidManifest.xml",
+                        ResolutionSource.AGP_VARIANT
+                    )
+                )
+            )
+        )
+
+        val json = JsonReportWriter.write(variantReport)
+        assertTrue(json.contains("\"name\": \"demoRelease\""))
+        assertTrue(json.contains("\"buildType\": \"release\""))
+        assertTrue(json.contains("\"tier\": \"demo\""))
+        assertTrue(json.contains("\"region\": \"eu\""))
+        assertTrue(json.contains("\"targetSdkSource\": \"MANIFEST\""))
+        assertTrue(json.contains("\"compileSdkSource\": \"AGP_VARIANT\""))
+        assertTrue(json.contains("\"sourceManifest\": null"))
+        assertTrue(json.contains("\"mergedManifest\": \"build/intermediates/merged_manifest/demoRelease/AndroidManifest.xml\""))
     }
 
     @Test

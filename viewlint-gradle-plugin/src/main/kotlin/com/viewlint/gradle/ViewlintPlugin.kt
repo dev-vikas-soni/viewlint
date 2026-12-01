@@ -5,6 +5,7 @@ import com.android.build.api.dsl.CommonExtension
 import com.android.build.api.variant.AndroidComponentsExtension
 import com.viewlint.analyzer.ManifestPlatformResolver
 import com.viewlint.analyzer.ViewlintRuleRegistry
+import com.viewlint.api.AndroidVariantContext
 import com.viewlint.api.ViewlintFinding
 import com.viewlint.api.ViewlintRule
 import com.viewlint.core.CustomRuleLoader
@@ -296,7 +297,8 @@ abstract class ViewlintTask : DefaultTask() {
                 manifests = manifests,
                 layouts = layouts,
                 kotlinSources = kotlinSources,
-                platformContext = platformContext
+                platformContext = platformContext,
+                variantContext = createVariantContext(root, platformContext)
             )
         )
 
@@ -360,7 +362,8 @@ abstract class ViewlintTask : DefaultTask() {
         val report = ViewlintReport(
             metadata = ViewlintReportMetadata(
                 generatedAt = Instant.now().toString(),
-                projectName = projectName
+                projectName = projectName,
+                variantContext = createVariantContext(root, platformContext)
             ),
             summary = summary,
             findings = findings,
@@ -450,6 +453,26 @@ abstract class ViewlintTask : DefaultTask() {
         if (!qualityGateResult.passed) {
             throw GradleException("Viewlint quality gate failed!\n" + qualityGateResult.failedReasons.joinToString("\n") { " - $it" })
         }
+    }
+
+    private fun createVariantContext(root: Path, platformContext: PlatformContext): AndroidVariantContext? {
+        if (variantName.getOrElse("project") == "project") return null
+        val flavors = variantProductFlavors.get().associate { entry ->
+            val separator = entry.indexOf('=')
+            if (separator > 0) entry.substring(0, separator) to entry.substring(separator + 1)
+            else "unknown" to entry
+        }
+        val mergedManifest = mergedManifestFile.orNull?.asFile?.toPath()?.let { path ->
+            MetadataField(root.relativize(path).toString().replace('\\', '/'), ResolutionSource.AGP_VARIANT)
+        } ?: MetadataField()
+        return AndroidVariantContext(
+            variantName = variantName.get(),
+            buildType = MetadataField(variantBuildType.get(), ResolutionSource.AGP_VARIANT),
+            productFlavors = MetadataField(flavors, ResolutionSource.AGP_VARIANT),
+            platform = platformContext,
+            sourceManifest = MetadataField(),
+            mergedManifest = mergedManifest
+        )
     }
 
     private fun discoverManifests(root: Path): List<Path> {

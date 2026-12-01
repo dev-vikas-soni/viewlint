@@ -67,8 +67,10 @@ tasks.register("viewlint") {
                 List::class.java,
                 List::class.java,
                 platformContextClass,
+                classLoader.loadClass("com.viewlint.api.AndroidVariantContext"),
                 Map::class.java
-            ).newInstance(rootPath, manifests, emptyList<Any>(), emptyList<Any>(), platformContextInstance, emptyMap<String, String>())
+            // Keep this reflective constructor call aligned with ViewlintRuleContext's public API.
+            ).newInstance(rootPath, manifests, emptyList<Any>(), emptyList<Any>(), platformContextInstance, null, emptyMap<String, String>())
         } catch (_: Exception) {
             val contextConstructor = contextClass.getConstructor(
                 java.nio.file.Path::class.java,
@@ -125,8 +127,9 @@ tasks.register("viewlint") {
             String::class.java,
             String::class.java,
             String::class.java,
-            String::class.java
-        ).newInstance("1.0", "Viewlint", project.version.toString(), java.time.Instant.now().toString(), project.name)
+            String::class.java,
+            classLoader.loadClass("com.viewlint.api.AndroidVariantContext")
+        ).newInstance("1.2", "Viewlint", project.version.toString(), java.time.Instant.now().toString(), project.name, null)
 
         val constructor = reportClass.constructors.first { it.parameterCount == 8 }
         val report = constructor.newInstance(metadata, summary, findings, null, null, null, null, null)
