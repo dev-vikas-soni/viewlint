@@ -31,7 +31,7 @@ class AdaptiveAppsExternalCorpusTest {
 
         val sweetsFeed = composables.single { it.name == "SweetsFeed" }
         assertTrue("WindowSizeClass-aware feed should be recognized as adaptive", sweetsFeed.hasAdaptiveCues)
-        assertTrue("The pinned source should retain its adaptive GridCells.Adaptive branch", sweetsFeed.text.contains("GridCells.Adaptive(240.dp)"))
+        assertTrue("The pinned source should retain its adaptive GridCells.Adaptive branch", sources[1].toFile().readText().contains("GridCells.Adaptive(240.dp)"))
 
         val context = ViewlintContext(
             projectRoot = root,
