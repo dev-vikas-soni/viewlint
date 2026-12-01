@@ -27,7 +27,7 @@ class RequiredSizeAnalyzer : ViewlintRule {
 
                 for (comp in parsed.composables) {
                     for (call in comp.modifierCalls) {
-                        if (call.contains("requiredWidth") || call.contains("requiredHeight") || call.contains("requiredSize")) {
+                        if (REQUIRED_SIZE_CALL.containsMatchIn(call)) {
                             val dpValue = parseDpValue(call) ?: 0.0
 
                             val isContainerOrLarge = comp.role == ComponentRole.SCREEN_OR_CONTAINER || (dpValue > 48.0 && comp.role != ComponentRole.LEAF_OR_SMALL)
@@ -64,5 +64,9 @@ class RequiredSizeAnalyzer : ViewlintRule {
         val match = Regex("(?:requiredWidth|requiredHeight|requiredSize)\\s*\\(\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp").find(call)
             ?: Regex("([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp").find(call)
         return match?.groupValues?.get(1)?.toDoubleOrNull()
+    }
+
+    private companion object {
+        val REQUIRED_SIZE_CALL = Regex("""\\b(?:requiredWidth|requiredHeight|requiredSize)\\s*\\(""")
     }
 }
