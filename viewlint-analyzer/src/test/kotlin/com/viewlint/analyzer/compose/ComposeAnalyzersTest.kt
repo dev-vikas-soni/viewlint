@@ -680,4 +680,63 @@ class ComposeAnalyzersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `FF009 treats adaptive grids as adaptive but fixed column grids as non-adaptive`() {
+        val dir = Files.createTempDirectory("viewlint-ff009-grid-semantics").toFile()
+        val ktFile = File(dir, "src/main/java/com/example/GridSemantics.kt")
+        ktFile.parentFile.mkdirs()
+        ktFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+            import androidx.compose.ui.unit.dp
+            import androidx.compose.foundation.lazy.grid.GridCells
+            import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
+            import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+            import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+
+            @Composable
+            fun FixedColumnGridScreen() {
+                LazyVerticalGrid(
+                    columns = GridCells.Fixed(2),
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                ) {
+                    items(20) { Text("Fixed column content") }
+                }
+            }
+
+            @Composable
+            fun AdaptiveBookmarksScreen() {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Adaptive(300.dp),
+                    modifier = Modifier.fillMaxSize().padding(16.dp),
+                ) {
+                    items(20) { Text("Adaptive bookmark content") }
+                }
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(ktFile)
+            val adaptive = parsed.composables.single { it.name == "AdaptiveBookmarksScreen" }
+            assertTrue(adaptive.hasAdaptiveCues)
+            assertTrue(adaptive.hasInternalScroll)
+
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(ktFile.toPath())
+            )
+
+            val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue(findings.single().message.contains("FixedColumnGridScreen"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }
