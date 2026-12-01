@@ -54,3 +54,33 @@ jobs:
           name: m1-analyzer-benchmark-jdk-${{ matrix['java-version'] }}
           path: viewlint-analyzer/build/reports/viewlint/m1-analyzer-benchmark.json
           if-no-files-found: ignore
+
+      - name: Run M1 scale and process-memory benchmark
+        env:
+          VIEWLINT_BENCHMARK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+        run: bash benchmarks/run_scale_memory_benchmark.sh
+
+      - name: Print M1 scale and memory benchmark reports
+        if: always()
+        run: |
+          for report in \
+            viewlint-analyzer/build/reports/viewlint/m1-scale-benchmark.json \
+            viewlint-analyzer/build/reports/viewlint/m1-scale-process-memory.json; do
+            if [ -f "$report" ]; then
+              echo "===== $report ====="
+              cat "$report"
+            else
+              echo "Report not generated: $report"
+            fi
+          done
+
+      - name: Upload M1 scale and memory benchmark reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-scale-memory-jdk-${{ matrix['java-version'] }}
+          path: |
+            viewlint-analyzer/build/reports/viewlint/m1-scale-benchmark.json
+            viewlint-analyzer/build/reports/viewlint/m1-scale-process-memory.json
+          if-no-files-found: ignore
+
