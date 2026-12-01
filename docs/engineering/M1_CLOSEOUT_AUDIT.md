@@ -1,5 +1,59 @@
 # M1 Closeout Audit — Static Analysis Trust
 
+**Current audit basis:** `main` at `de014f8345719290cabc4f0d6a53c5dc0f3adb13` (M1-D merge, 2026-12-01).
+**M1-E outcome: BLOCKED — M1 remains in progress. Do not start M2.**
+
+This reconciliation supersedes conflicting status statements in the historical audit detail below. It records the current state of M1-A through M1-D and the evidence checked for M1-E. A green build is necessary but does not override outstanding acceptance and corpus-review criteria.
+
+## M1-E milestone reconciliation
+
+| Slice | Current evidence | Audit decision |
+|---|---|---|
+| M1-A — Rule acceptance matrix | PR #39 merged. `RULE_ACCEPTANCE_MATRIX.md` maps FF001–FF011 to canonical tests and explicitly lists unresolved boundary/adversarial cases. | **Open.** The matrix is useful and auditable, but it still records gaps that must be covered by assertions or resolved as explicit bounded non-goals. |
+| M1-B — External corpus | PR #40 merged. Five pinned Apache-2.0 projects; 7 XML resources and 4 Kotlin/Compose sources. Offline regression tests cover selected XML rules and FF009 adaptive controls. | **Open.** The corpus is expanded, but the corpus README explicitly says independent double review has not happened. The Sunflower fixed-grid FF009 result remains unverified. Do not publish precision/recall. |
+| M1-C — Scale and memory | PR #41 merged. Deterministic 1/10/50-module full-engine points (5/50/250 input files), repeated measurements, per-thread allocation, and sampled aggregate Gradle JVM RSS. | **Complete for M1.** The documented decision accepts sampled aggregate RSS for this milestone. Unsampled process-tree peak, retained heap, and native allocation remain out of scope and must not be implied by the measurements. |
+| M1-D — Parser uncertainty | PR #42 merged. `ComposeParseStatus` exposes `FAILED`, `PARTIAL`, and `NO_KNOWN_GAPS`; INPUT diagnostics consume that status; unsupported lexical cases are bounded in the parser contract. | **Complete for the documented lexical contract.** This is not Kotlin compiler validation, and absence of INPUT is not proof of complete discovery or safety. |
+| M1-E — Final audit | Reconciles merged evidence, current gaps, benchmark decisions, and the latest compatibility CI. | **Audit performed; closeout blocked** by M1-A and M1-B. |
+
+## Current CI evidence
+
+- Main push CI run **#124** (`46632694892`) on commit `de014f8`: both **JDK 17** and **JDK 21** jobs completed successfully.
+- M1-D pull-request CI run **#123** (`46632353695`): both JDK jobs completed successfully.
+- M1-C main push CI run **#122** (`46631808356`): both JDK jobs completed successfully, including the scale/memory benchmark step.
+- The workflow runs `./gradlew check viewlint` and the scale/memory benchmark script in each JDK matrix job. These results validate the current merged tree; they do not close the remaining evidence-review gaps.
+
+## Remaining M1 exit work
+
+### M1-A — Resolve the acceptance-matrix gaps
+
+The current matrix still calls out work that must be made auditable. At minimum, review and either add named assertions or explicitly bound the behavior for:
+
+- **FF001 / FF002:** orientation constants, target-SDK branches, inheritance, and platform downgrade paths.
+- **FF003–FF006:** qualifier pairing, exact 299/300dp two-axis boundaries, exact 15/16-node boundaries, and namespace/resource-reference adversarial cases.
+- **FF008:** paired 48dp/49dp role-boundary assertions and argument-expression handling.
+- **FF009:** exact 250/251-character body boundary and explicit same-file versus multi-file delegation expectations.
+- **FF010:** modifier-order permutations and mixed required/fixed/bounded chains.
+- **FF011:** application false inheritance, activity true override, and explicit activity false as separately asserted cases.
+
+A row is not closed merely because a general test exists. The matrix must point to the exact assertion, or clearly state why the case is a bounded non-goal.
+
+### M1-B — Independently adjudicate the pinned corpus
+
+- Perform a second review of the pinned source scopes and recorded analyzer output; distinguish this from the original source review.
+- Record per-file/per-rule expected outcomes with evidence and reviewer disposition.
+- Resolve the Sunflower Compose FF009 candidate as TP, FP, FN, or Unverified; retain Unverified if evidence is insufficient.
+- Reconcile TP/FP/FN/Unverified totals. Do not calculate or market precision/recall from the current selected negative-control subset.
+
+## M1 completion decision
+
+**M1 is not complete.** M1-C, M1-D, and the JDK 17/21 CI gate are evidenced as complete for their documented scope. M1-A still has explicit acceptance-matrix gaps, and M1-B still lacks independent corpus adjudication. Keep the roadmap status as **In progress** and do not start M2 until both blockers are resolved and this audit is refreshed against the resulting commits and CI runs.
+
+---
+
+## Historical audit detail
+
+The sections below retain the earlier detailed inventory and benchmark evidence. Where an earlier status or completion statement conflicts with the M1-E reconciliation above, the reconciliation above is authoritative.
+
 **Audit basis:** ViewLint main after PR #34 (squash commit 480136d925154badccd8a8a8d47d70f45f958c05).
 
 **Status: NOT COMPLETE.** M1 has made substantial progress in parser correctness, rule contracts, external-source regression coverage, incomplete-input reporting, and analyzer benchmarking. The remaining gaps are evidence quality, parser uncertainty boundaries, and scale/memory characterization. This audit intentionally does not convert partial evidence into a completion claim.
