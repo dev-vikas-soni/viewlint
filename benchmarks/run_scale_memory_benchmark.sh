@@ -57,7 +57,7 @@ cat > "$MEMORY_REPORT" <<EOF
   "sampleCount": $SAMPLE_COUNT,
   "peakAggregateGradleJvmRssKiB": $PEAK_RSS_KB,
   "measurementMethod": "Sampled sum of RSS for Gradle launcher/daemon and Gradle test-worker Java processes.",
-  "memoryNote": "This is sampled aggregate Gradle JVM RSS, not an unsampled OS process-tree peak, retained heap, or native-allocation breakdown."
+  "memoryNote": "This is sampled aggregate Gradle JVM RSS; shared pages may be counted in multiple processes. It is not an unsampled OS process-tree peak, retained heap, or native-allocation breakdown."
 }
 EOF
 
