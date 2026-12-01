@@ -43,9 +43,10 @@ object XmlSemanticModelAdapter {
                 rawFacts = attrs,
                 confidence = SemanticConfidence.HIGH
             )
+            val nodeIndex = nodes.size
             nodes.add(semantic)
             val childIds = node.children.map { visit(it, id, insideScrollable || scrollable, false) }
-            nodes[nodes.lastIndex] = semantic.copy(childIds = childIds)
+            nodes[nodeIndex] = semantic.copy(childIds = childIds)
             return id
         }
         visit(root, null, false, true)
