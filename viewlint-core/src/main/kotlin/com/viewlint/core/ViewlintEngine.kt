@@ -6,7 +6,7 @@ class ViewlintEngine @JvmOverloads constructor(
     private val ruleOptionsMap: Map<String, Map<String, String>> = emptyMap()
 ) {
 
-    fun analyze(context: ViewlintContext): List<ViewlintFinding> {
+    fun analyze(context: ViewlintContext): List<ViewlintFinding> = AnalysisScope.withScope {
         val findings = mutableListOf<ViewlintFinding>()
         findings.addAll(initialFindings)
 
