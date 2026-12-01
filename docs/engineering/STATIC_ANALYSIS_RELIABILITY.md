@@ -27,10 +27,12 @@ known limitation, not a positive safety result. Compiler-backed parsing and expl
 diagnostics remain future work.
 
 The XML layout frontend uses namespace-aware SAX traversal and maps elements back to their opening-tag
-line, including multi-line start tags. Manifest analysis uses a shared namespace-aware DOM parser with
-mandatory fail-closed protections: DOCTYPE declarations, external general/parameter entities, external
-DTD loading, XInclude, and external DTD/schema access are disabled. If the active XML provider cannot
-apply a required setting, parser construction fails rather than silently weakening protections.
+line, including multi-line start tags. Layout and manifest parsing now share one XML security utility
+for both SAX and DOM: mandatory fail-closed protections disable DOCTYPE declarations, external
+general/parameter entities, external DTD loading, XInclude, and external DTD/schema access. Required
+features and properties are applied to both parser factories and the SAX reader itself. If the active
+XML provider cannot apply a required setting, parser construction fails rather than silently weakening
+protections.
 Resource-reference resolution and Android resource qualifier semantics remain areas for M1 investigation.
 
 ## Regression corpus requirements
@@ -79,16 +81,18 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 - Added regression coverage for namespace aliases, element line numbers, finding line numbers, and DOCTYPE rejection.
 - CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
 
-### Shared manifest parser hardening slice
+### Shared XML parser hardening slices
 
 - Added one shared manifest DOM parser for FF001, FF002, FF011, and manifest platform-context resolution.
 - Required namespace awareness, secure processing, DOCTYPE rejection, external entity/DTD disabling, XInclude disabling, and empty external DTD/schema access.
 - Removed per-analyzer best-effort parser setup that silently ignored unsupported security settings.
-- Added tests for ordinary Android namespace parsing and rejection of internal/external entity declarations.
+- Extended the same fail-closed security contract to the SAX reader used by XML layout parsing; parser hardening is no longer configured independently in `LayoutParser`.
+- Added DOM and SAX tests for ordinary Android namespace parsing and rejection of internal/external entity declarations.
 
 ### Next investigations
 
-1. Audit FF001–FF011 against current rule code and remove stale or unsupported accuracy claims.
-2. Expand per-rule XML and Compose fixtures, especially false-positive controls and parser uncertainty.
-3. Review manifest inheritance/override semantics and source provenance.
-4. Establish repeatable performance baselines for representative source trees.
+1. Audit rule contracts and identify false-positive/false-negative controls across FF001–FF012.
+2. Review manifest source provenance and merged-manifest inheritance/override semantics.
+3. Establish repeatable performance and memory baselines on representative project fixtures.
+
+
