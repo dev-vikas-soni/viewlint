@@ -302,6 +302,12 @@ object ComposeSourceParser {
 
                 for (j in i until lines.size) {
                     val l = lines[j]
+                    if (funcName != null && !foundFunctionBody && j > i && l.trim().startsWith("@Composable")) {
+                        // An expression-bodied composable has no block opener. Do not absorb the
+                        // next composable's body and misattribute it to the previous declaration.
+                        i = j - 1
+                        break
+                    }
                     funcTextBuilder.append(l).append("\n")
 
                     if (funcName == null && l.contains("fun ")) {
