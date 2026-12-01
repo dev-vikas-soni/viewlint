@@ -174,7 +174,7 @@ class AnalyzerScaleBenchmarkTest {
                 </manifest>
                 """.trimIndent()
             )
-            manifests += manifest.toPath()
+            manifests.add(manifest.toPath())
 
             val layoutDirectory = File(module, "src/main/res/layout").apply { mkdirs() }
             repeat(3) { layoutIndex ->
@@ -245,7 +245,7 @@ class AnalyzerScaleBenchmarkTest {
                 }
                 """.trimIndent()
             )
-            kotlinSources += source.toPath()
+            kotlinSources.add(source.toPath())
         }
 
         val context = ViewlintContext(
