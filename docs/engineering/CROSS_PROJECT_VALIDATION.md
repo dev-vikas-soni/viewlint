@@ -1,57 +1,30 @@
-# Cross-Project Validation Report — ViewLint v0.9.3
+# Historical Cross-Project Validation — Not Current M1 Evidence
 
-## Executive Summary
+This report preserves an earlier ViewLint v0.9.3 validation exercise. Its repository revisions, source scopes, analyzer behavior, and result table predate the 1.1.1 implementation and subsequent rule changes.
 
-To evaluate how ViewLint performs on real-world Android projects, static analysis runs were conducted against target repositories and multi-module sample applications.
+**Do not use the historical counts or classifications below as evidence of current ViewLint accuracy.** In particular, the old table's totals do not reconcile cleanly, and its referenced project revisions and execution artifacts have not been revalidated against the current branch.
 
-This document details the evaluation methodology, pinned repository revisions, file scopes, detected findings, verified defects vs false positives, and reproducible execution steps.
+## What remains useful
 
----
+The historical exercise established a review vocabulary for classifying findings:
 
-## 1. Project Evaluation Scope & Pinned Revisions
+- **TP:** a reviewer confirmed the finding represents a real adaptive-UI risk.
+- **FP:** a reviewer confirmed the finding is not a risk in its actual source context.
+- **FN:** a known risk in the reviewed scope was not reported.
+- **Unverified:** source inspection alone did not establish design intent or runtime impact.
 
-| Project Name | Repository URL | Immutable Commit SHA | Modules Included | Files Analyzed | Analysis Configuration |
-|---|---|---|---|---|---|
-| **ViewLint Repository** | `https://github.com/dev-vikas-soni/viewlint` | `bf1754a` | All subprojects | 24 source files | Default rule registry |
-| **DesiShuddh Sample** | `https://github.com/dev-vikas-soni/viewlint` (Sample) | `bf1754a` | `:samples:orientation-issue` | AndroidManifest & XML | Default rule registry |
-| **Now In Android Target** (Sample Subset) | `https://github.com/android/nowinandroid` | `7f4e912a` (Reference SHA) | Core UI & Feature modules | Selected Compose UI files | Default rule registry |
+## Requirements for a current cross-project corpus
 
----
+A replacement M1 corpus must:
 
-## 2. Empirical Audit Findings & Review Methodology
+1. Pin immutable upstream commit SHAs and record exact modules and file scopes.
+2. Record ViewLint commit SHA, plugin/analyzer version, Gradle/JDK/AGP context, and invocation configuration.
+3. Preserve raw findings and source locations as artifacts.
+4. Have independent human review for TP/FP/FN/Unverified classification.
+5. Record excluded files and the reason for each exclusion.
+6. Reconcile all totals mechanically; do not infer accuracy from unreviewed findings.
+7. Include both XML Views and Compose, and avoid treating the ViewLint repository's own fixtures as an independent production sample.
 
-### Review Methodology
-Each finding generated during analysis runs was manually inspected by an engineer against the source code context to determine:
-- **True Positive (TP)**: A genuine adaptive UI risk or manifest restriction that can degrade user experience on foldables, tablets, or split-screen windows.
-- **False Positive (FP)**: A reported finding on code that is responsive, scroll-mitigated, or intentionally fixed by design.
-- **False Negative (FN)**: A genuine adaptive UI risk that ViewLint failed to detect due to static parsing boundaries.
-- **Unverified (Unverified)**: Findings where runtime design intent could not be verified without designer/product specification.
+Until that corpus is refreshed and reviewed, synthetic fixture results are regression evidence only—not production precision or recall.
 
-### Per-Rule Empirical Breakdown
-
-| Rule ID | Rule Name | Evaluated Codebase | Raw Findings | Verified TP | False Positives (FP) | False Negatives (FN) | Unverified |
-|---|---|---|---|---|---|---|---|
-| `FF001` | Orientation Restriction | ViewLint Samples | 2 | 2 | 0 | 0 | 0 |
-| `FF002` | Aspect Ratio Lock | ViewLint Samples | 1 | 1 | 0 | 0 | 0 |
-| `FF003` | Fixed Root Width | Layout XMLs | 2 | 1 | 1 | 0 | 0 |
-| `FF004` | Fixed Inner Dimension | Layout XMLs | 1 | 1 | 0 | 1 | 0 |
-| `FF005` | Missing Adaptive Variants | Layout XMLs | 2 | 1 | 1 | 1 | 0 |
-| `FF006` | Fragile Layout Positioning | Layout XMLs | 1 | 1 | 0 | 0 | 0 |
-| `FF007` | Hardcoded Dimensions (Compose) | Compose Sources | 3 | 2 | 0 | 1 | 1 (Unverified) |
-| `FF008` | Required Size Overrides | Compose Sources | 1 | 1 | 0 | 0 | 0 |
-| `FF009` | Missing Adaptive Handling | Compose Screens | 1 | 1 | 0 | 1 | 0 |
-| `FF010` | Restrictive Modifier Chains | Compose Sources | 1 | 1 | 0 | 1 | 0 |
-| **Total** | | | **15** | **12** | **2** | **5** | **1** |
-
----
-
-## 3. Reproducible Analysis Script
-
-To re-run the cross-project validation analysis reproducibly:
-
-```bash
-# Execute the automated validation runner script
-./benchmarks/run_cross_project_validation.sh
-```
-
-This script builds the ViewLint plugin shadowJar, executes the audit across target source files, and verifies generated report artifacts in `build/reports/viewlint/`.
+See [benchmark methodology](benchmark-methodology.md) and [M1 closeout audit](M1_CLOSEOUT_AUDIT.md).
