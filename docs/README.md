@@ -24,6 +24,7 @@ This documentation describes the behavior shipped in ViewLint 1.1.1. Source code
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 - [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
+- [M1 closeout audit and remaining evidence gaps](engineering/M1_CLOSEOUT_AUDIT.md)
 
 ## Product direction
 
