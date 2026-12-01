@@ -88,5 +88,5 @@ Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified c
 1. Complete the per-rule acceptance matrix with remaining adversarial and cross-file cases, especially FF008 and FF010.
 2. Continue expanding the external corpus and independently adjudicate TP/TN/FP/FN/Unverified with reconciled accounting; the Adaptive Apps Samples addition is source-reviewed regression evidence, not independent double-review evidence.
 3. Define how to surface unsupported Kotlin constructs that the lexical parser cannot currently recognize as incomplete; evaluate compiler-backed syntax support.
-4. Add a larger whole-project/module scale point and decide whether process-level peak RSS is required for M1.
+4. Capture and review the 1/10/50-module full-engine scale benchmark and sampled aggregate Gradle JVM RSS on JDK 17/21; decide whether unsampled OS-level peak RSS is still required.
 5. Keep parser/cache benchmark measurements tied to exact commits, corpus revisions, and runner environments.
