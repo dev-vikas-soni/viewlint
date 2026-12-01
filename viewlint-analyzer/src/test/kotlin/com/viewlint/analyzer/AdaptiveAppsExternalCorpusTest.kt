@@ -30,9 +30,8 @@ class AdaptiveAppsExternalCorpusTest {
         assertTrue("NavigationSuiteScaffold should be recognized as an adaptive cue", navigationSample.hasAdaptiveCues)
 
         val sweetsFeed = composables.single { it.name == "SweetsFeed" }
-        val adaptiveColumns = composables.single { it.name == "rememberColumns" }
-        assertTrue("WindowSizeClass + GridCells.Adaptive helper should be recognized", adaptiveColumns.hasAdaptiveCues)
-        assertTrue("SweetsFeed should inherit the adaptive cue from its delegated columns helper", sweetsFeed.hasDelegatedAdaptiveCues)
+        assertTrue("WindowSizeClass-aware feed should be recognized as adaptive", sweetsFeed.hasAdaptiveCues)
+        assertTrue("The pinned source should retain its adaptive GridCells.Adaptive branch", sweetsFeed.text.contains("GridCells.Adaptive(240.dp)"))
 
         val context = ViewlintContext(
             projectRoot = root,
