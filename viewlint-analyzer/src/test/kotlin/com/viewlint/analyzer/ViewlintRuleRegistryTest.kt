@@ -8,12 +8,13 @@ import org.junit.Test
 class ViewlintRuleRegistryTest {
 
     @Test
-    fun `defaultRules returns all 11 expected rules in order`() {
+    fun `defaultRules includes input diagnostics and all 11 built-in rules in order`() {
         val rules = ViewlintRuleRegistry.defaultRules()
-        assertEquals(11, rules.size)
+        assertEquals(12, rules.size)
 
         val ruleIds = rules.map { it.id }
         val expectedIds = listOf(
+            "INPUT",
             "FF001",
             "FF002",
             "FF003",
