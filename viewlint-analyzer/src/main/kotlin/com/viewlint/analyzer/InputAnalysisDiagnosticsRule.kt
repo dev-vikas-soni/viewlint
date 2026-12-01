@@ -8,7 +8,7 @@ import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.ViewlintRule
 
 /**
- * Reports source files that could not be parsed and therefore were skipped by the analyzers.
+ * Reports source files that could not be parsed or were only partially extracted by the analyzers.
  *
  * This is an input-completeness diagnostic, not a Kotlin or Android resource compiler.
  * A successful lexical parse does not prove that every construct was understood.
@@ -18,7 +18,7 @@ class InputAnalysisDiagnosticsRule : ViewlintRule {
     override val id = "INPUT"
 
     override val description =
-        "Reports source inputs that could not be parsed and were skipped during static analysis"
+        "Reports source inputs that could not be parsed or were only partially extracted during static analysis"
 
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> = buildList {
         context.layouts.distinctBy { it.path }.forEach { layout ->
