@@ -16,19 +16,23 @@ This matrix describes the lightweight Kotlin/Compose source frontend used by Vie
 | Character literals and escaped characters | Supported lexically | Masks character literals and escaped characters while preserving source positions. |
 | Nested braces / lambdas | Supported heuristically | Uses balanced delimiter tracking; this is not compiler parsing. |
 | Nested function calls | Supported heuristically | Tracks parenthesis depth for common call structures. |
+| Block-bodied composable declarations | Supported heuristically | Locates the function parameter list, skips default lambda braces, and requires a balanced function body. |
+| Expression-bodied composables | Limited / reported | Not analyzed as composables; the non-FF INPUT diagnostic emits a partial-analysis WARNING. |
+| Unclosed or unsupported composable block body | Limited / reported | When the extractor cannot establish a matching body close, INPUT emits a partial-analysis WARNING and retains other successfully extracted declarations.
 | Multiline modifier chains | Supported heuristically | Preserves source offsets and recognizes common line-separated calls. |
 | Modifier variables and aliases | Limited | A modifier stored in a variable is not generally resolved to every use site. |
 | Extension modifiers | Limited | A hardcoded dimension inside an extension can be detected at its declaration, but semantic propagation to call sites is not guaranteed. |
 | Local/member composables | Partial | Annotation and declaration scanning is lexical; compiler scope and overload resolution are not available. |
 | String-template interpolation | Not analyzed | The containing string literal is masked as a whole, including executable interpolation expressions. |
 | Type aliases, overload resolution, imported symbols | Not resolved | The parser does not establish the semantic identity of referenced symbols. |
-| Complex Kotlin grammar / malformed source | Not guaranteed | Unsupported syntax may be missed or heuristically misinterpreted; absence of a finding is not proof of safety. |
+| Complex Kotlin grammar / malformed source | Not guaranteed | Some incomplete composable declarations are surfaced by INPUT, but unsupported syntax may still be missed or heuristically misinterpreted; absence of a finding is not proof of safety. |
 
 ## Parser reliability contract
 
 - Source offsets and line breaks are preserved during lexical masking so findings can point back to the original source.
 - Comments, ordinary strings, raw strings, nested block comments, character literals, and escaped characters must not create phantom modifier or composable matches.
-- Regression tests cover fake declarations and modifier calls embedded in comments and literals.
+- Regression tests cover fake declarations and modifier calls embedded in comments and literals, default lambda parameters, and expression-bodied declarations that must not be mistaken for block bodies.
+- INPUT reports selected extraction gaps (expression-bodied and unclosed block-bodied composables); it is not a general Kotlin parser or compiler diagnostic.
 - This parser does not claim compiler-grade syntax correctness, symbol resolution, or complete analysis of interpolation expressions.
 
 ## Fundamental limitations
