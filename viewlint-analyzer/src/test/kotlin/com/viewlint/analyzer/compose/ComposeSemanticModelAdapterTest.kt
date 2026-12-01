@@ -143,6 +143,25 @@ class ComposeSemanticModelAdapterTest {
         } finally { dir.deleteRecursively() }
     }
 
+    @Test fun \`retains text-content signal required by semantic dimension rules\`() {
+        val dir = Files.createTempDirectory("viewlint-compose-ir-text").toFile()
+        val file = File(dir, "TextContent.kt").apply { writeText(
+            """
+            package sample
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun DynamicTextPanel() {
+                Text("dynamic content")
+            }
+            """.trimIndent()
+        ) }
+        try {
+            val node = ComposeSemanticModelAdapter.project(ComposeSourceParser.parse(file))!!.nodes.single()
+            assertEquals("true", node.rawFacts["hasTextContent"])
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun `returns null for failed parser input`() {
         val missing = File("missing-compose-source.kt")
         assertNull(ComposeSemanticModelAdapter.project(ComposeSourceParser.parse(missing)))

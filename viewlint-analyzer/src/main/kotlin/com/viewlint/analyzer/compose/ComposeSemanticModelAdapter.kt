@@ -45,6 +45,7 @@ object ComposeSemanticModelAdapter {
             modifierFacts["hasAdaptiveCues"] = composable.hasAdaptiveCues.toString()
             modifierFacts["hasDelegatedAdaptiveCues"] = composable.hasDelegatedAdaptiveCues.toString()
             modifierFacts["isStateHolder"] = composable.isStateHolder.toString()
+            modifierFacts["hasTextContent"] = composable.hasTextContent.toString()
             composable.relationship.parentName?.let { modifierFacts["relationship.parentName"] = it }
             composable.relationship.evidence.takeIf { it.isNotBlank() }?.let {
                 modifierFacts["relationship.evidence"] = it
