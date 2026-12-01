@@ -159,4 +159,39 @@ class ComposeSourceParserTest {
         }
     }
 
+
+    @Test
+    fun `reports expression-bodied composables as incomplete without parsing their lambda as a function body`() {
+        val directory = Files.createTempDirectory("viewlint-compose-expression-body").toFile()
+        val sourceFile = File(directory, "ExpressionScreen.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
+
+            @Composable
+            fun SupportedScreen() {
+                Box(modifier = Modifier.fillMaxSize()) { Text("supported") }
+            }
+
+            @Composable
+            fun ExpressionScreen() = Box(modifier = Modifier.fillMaxSize()) {
+                Text("expression body")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertEquals(listOf("SupportedScreen"), parsed.composables.map { it.name })
+            assertEquals(1, parsed.incompleteDeclarations.size)
+            assertTrue(parsed.incompleteDeclarations.single().reason.contains("expression-bodied"))
+            assertTrue(parsed.incompleteDeclarations.single().line > 0)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
