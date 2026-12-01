@@ -5,7 +5,9 @@ import org.xml.sax.Locator
 import org.xml.sax.SAXParseException
 import org.xml.sax.helpers.DefaultHandler
 import java.io.File
+import java.io.StringReader
 import javax.xml.XMLConstants
+import org.xml.sax.InputSource
 import javax.xml.parsers.SAXParserFactory
 
 data class LayoutNode(
@@ -45,7 +47,8 @@ object LayoutParser {
                 setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
             }
 
-            val handler = LayoutHandler()
+            val sourceText = file.readText(Charsets.UTF_8)
+            val handler = LayoutHandler(sourceText)
             val reader = factory.newSAXParser().xmlReader.apply {
                 setFeature("http://xml.org/sax/features/external-general-entities", false)
                 setFeature("http://xml.org/sax/features/external-parameter-entities", false)
@@ -54,7 +57,7 @@ object LayoutParser {
                 contentHandler = handler
                 errorHandler = handler
             }
-            reader.parse(file.toURI().toString())
+            reader.parse(InputSource(StringReader(sourceText)))
 
             val root = handler.root
                 ?: return ParsedLayout(file, null, "Empty document element")
@@ -95,8 +98,14 @@ object LayoutParser {
         }
     }
 
-    private class LayoutHandler : DefaultHandler() {
+    private class LayoutHandler(private val sourceText: String) : DefaultHandler() {
         private val stack = ArrayDeque<MutableLayoutNode>()
+        private val lineStartOffsets = buildList {
+            add(0)
+            sourceText.forEachIndexed { index, character ->
+                if (character == '\n') add(index + 1)
+            }
+        }
         var root: LayoutNode? = null
             private set
         private var locator: Locator? = null
@@ -125,9 +134,36 @@ object LayoutParser {
                 MutableLayoutNode(
                     tagName = tagName,
                     attributes = values,
-                    line = locator?.lineNumber?.coerceAtLeast(1) ?: 1
+                    line = elementStartLine(tagName)
                 )
             )
+        }
+
+        private fun elementStartLine(tagName: String): Int {
+            val currentLocator = locator ?: return 1
+            val lineIndex = (currentLocator.lineNumber - 1).coerceIn(0, lineStartOffsets.lastIndex)
+            val cursorOffset = (
+                lineStartOffsets[lineIndex] + (currentLocator.columnNumber - 1).coerceAtLeast(0)
+            ).coerceIn(0, sourceText.length)
+
+            // SAX reports the cursor after the start tag has been consumed. Walk back to
+            // the opening token so multi-line attributes still point at the element's first line.
+            val token = "<$tagName"
+            val startOffset = sourceText.lastIndexOf(token, cursorOffset.coerceAtMost(sourceText.length - 1))
+            if (startOffset < 0) return currentLocator.lineNumber.coerceAtLeast(1)
+
+            val boundary = startOffset + token.length
+            if (boundary < sourceText.length &&
+                !sourceText[boundary].isWhitespace() &&
+                sourceText[boundary] != '>' &&
+                sourceText[boundary] != '/'
+            ) {
+                return currentLocator.lineNumber.coerceAtLeast(1)
+            }
+
+            val insertionPoint = lineStartOffsets.binarySearch(startOffset)
+            val startLineIndex = if (insertionPoint >= 0) insertionPoint else -insertionPoint - 2
+            return (startLineIndex + 1).coerceAtLeast(1)
         }
 
         override fun endElement(uri: String, localName: String, qName: String) {
