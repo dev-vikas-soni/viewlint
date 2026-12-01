@@ -42,36 +42,43 @@ class InputAnalysisDiagnosticsRule : ViewlintRule {
 
         context.kotlinSources.distinct().forEach { source ->
             val parsed = ComposeSourceParser.parse(source.toFile())
-            if (parsed.error != null) {
-                add(
-                    ViewlintFinding(
-                        ruleId = id,
-                        title = "Compose source analysis incomplete",
-                        message = "ViewLint could not read or lexically process Kotlin source ${source.fileName}; Compose rules may have skipped this file. Reason: ${parsed.error}",
-                        severity = Severity.ERROR,
-                        confidence = Confidence.HIGH,
-                        file = source.toString(),
-                        evidence = parsed.error,
-                        remediation = "Ensure the Kotlin source is present and readable, then rerun ViewLint."
+            when (parsed.status) {
+                com.viewlint.analyzer.compose.ComposeParseStatus.FAILED -> {
+                    val reason = parsed.error ?: "Unknown Kotlin source processing failure"
+                    add(
+                        ViewlintFinding(
+                            ruleId = id,
+                            title = "Compose source analysis incomplete",
+                            message = "ViewLint could not read or lexically process Kotlin source ${source.fileName}; Compose rules may have skipped this file. Reason: $reason",
+                            severity = Severity.ERROR,
+                            confidence = Confidence.HIGH,
+                            file = source.toString(),
+                            evidence = reason,
+                            remediation = "Ensure the Kotlin source is present and readable, then rerun ViewLint."
+                        )
                     )
-                )
-            } else if (parsed.incompleteDeclarations.isNotEmpty()) {
-                val incomplete = parsed.incompleteDeclarations
-                val first = incomplete.first()
-                val evidence = incomplete.take(3).joinToString("; ") { "line ${it.line}: ${it.reason}" }
-                add(
-                    ViewlintFinding(
-                        ruleId = id,
-                        title = "Compose analysis partially incomplete",
-                        message = "ViewLint could not confidently extract ${incomplete.size} @Composable declaration(s) in ${source.fileName}. Findings from supported declarations are retained, but this file may contain unreported UI risks.",
-                        severity = Severity.WARNING,
-                        confidence = Confidence.MEDIUM,
-                        file = source.toString(),
-                        line = first.line,
-                        evidence = evidence,
-                        remediation = "Rewrite unsupported expression-bodied or complex composable declarations as supported block-bodied functions, or review the affected declarations manually."
+                }
+
+                com.viewlint.analyzer.compose.ComposeParseStatus.PARTIAL -> {
+                    val incomplete = parsed.incompleteDeclarations
+                    val first = incomplete.first()
+                    val evidence = incomplete.take(3).joinToString("; ") { "line ${it.line}: ${it.reason}" }
+                    add(
+                        ViewlintFinding(
+                            ruleId = id,
+                            title = "Compose analysis partially incomplete",
+                            message = "ViewLint could not confidently extract ${incomplete.size} @Composable declaration(s) in ${source.fileName}. Findings from supported declarations are retained, but this file may contain unreported UI risks.",
+                            severity = Severity.WARNING,
+                            confidence = Confidence.MEDIUM,
+                            file = source.toString(),
+                            line = first.line,
+                            evidence = evidence,
+                            remediation = "Rewrite the reported declarations using supported block-bodied forms or review them manually. Custom meta-annotations, wrapper annotations, and unresolved Kotlin symbols remain outside the lexical parser contract."
+                        )
                     )
-                )
+                }
+
+                com.viewlint.analyzer.compose.ComposeParseStatus.NO_KNOWN_GAPS -> Unit
             }
         }
     }

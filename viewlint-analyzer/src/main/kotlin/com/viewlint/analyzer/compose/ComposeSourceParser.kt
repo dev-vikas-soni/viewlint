@@ -105,12 +105,31 @@ data class IncompleteComposableDeclaration(
     val reason: String
 )
 
+/**
+ * Describes only the lexical extractor's observable state.
+ *
+ * NO_KNOWN_GAPS means no read failure or unsupported declaration was detected; it does not
+ * mean the Kotlin file was fully parsed or that all Compose declarations were discovered.
+ */
+enum class ComposeParseStatus {
+    FAILED,
+    PARTIAL,
+    NO_KNOWN_GAPS
+}
+
 data class ParsedKotlinFile(
     val file: File,
     val composables: List<ParsedComposable>,
     val error: String? = null,
     val incompleteDeclarations: List<IncompleteComposableDeclaration> = emptyList()
-)
+) {
+    val status: ComposeParseStatus
+        get() = when {
+            error != null -> ComposeParseStatus.FAILED
+            incompleteDeclarations.isNotEmpty() -> ComposeParseStatus.PARTIAL
+            else -> ComposeParseStatus.NO_KNOWN_GAPS
+        }
+}
 
 private data class ComposableExtractionResult(
     val composables: List<ParsedComposable>,
@@ -281,16 +300,35 @@ object ComposeSourceParser {
         return String(masked)
     }
 
+    private fun composableAnnotationAliases(sanitizedText: String): Set<String> =
+        Regex("""(?m)^\s*import\s+androidx\.compose\.runtime\.Composable\s+as\s+([A-Za-z_][A-Za-z0-9_]*)\s*$""")
+            .findAll(sanitizedText)
+            .map { it.groupValues[1] }
+            .toSet()
+
+    private fun isComposableAnnotationLine(line: String, aliases: Set<String>): Boolean {
+        if (
+            Regex("""@Composable\b""").containsMatchIn(line) ||
+            Regex("""@androidx\.compose\.runtime\.Composable\b""").containsMatchIn(line)
+        ) {
+            return true
+        }
+        return aliases.any { alias ->
+            Regex("@" + Regex.escape(alias) + "\\b").containsMatchIn(line)
+        }
+    }
+
     private fun extractComposables(sanitizedText: String): ComposableExtractionResult {
         val rawComposables = mutableListOf<ParsedComposable>()
         val incompleteDeclarations = mutableListOf<IncompleteComposableDeclaration>()
+        val annotationAliases = composableAnnotationAliases(sanitizedText)
         val lines = sanitizedText.lines()
 
         var i = 0
         while (i < lines.size) {
             val line = lines[i].trim()
 
-            if (line.startsWith("@Composable") || (line.contains("@Composable") && line.contains("fun "))) {
+            if (isComposableAnnotationLine(line, annotationAliases)) {
                 var funcName: String? = null
                 val funcTextBuilder = StringBuilder()
                 var braceCount = 0

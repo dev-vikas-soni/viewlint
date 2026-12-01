@@ -17,7 +17,10 @@ This matrix describes the lightweight Kotlin/Compose source frontend used by Vie
 | Nested braces / lambdas | Supported heuristically | Uses balanced delimiter tracking; this is not compiler parsing. |
 | Nested function calls | Supported heuristically | Tracks parenthesis depth for common call structures. |
 | Block-bodied composable declarations | Supported heuristically | Locates the function parameter list, skips default lambda braces, and requires a balanced function body. |
+| Fully-qualified Compose annotation | Supported heuristically | Recognizes `@androidx.compose.runtime.Composable`. |
+| Direct Compose annotation import alias | Supported heuristically | Recognizes `import androidx.compose.runtime.Composable as Alias` when used as `@Alias`; wrapper/meta-annotations are not resolved. |
 | Expression-bodied composables | Limited / reported | Not analyzed as composables; the non-FF INPUT diagnostic emits a partial-analysis WARNING. |
+| Parser coverage status | Explicit / bounded | `FAILED`, `PARTIAL`, and `NO_KNOWN_GAPS`; the last means no known lexical extraction gap, not complete Kotlin parsing. |
 | Unclosed or unsupported composable block body | Limited / reported | When the extractor cannot establish a matching body close, INPUT emits a partial-analysis WARNING and retains other successfully extracted declarations.
 | Multiline modifier chains | Supported heuristically | Preserves source offsets and recognizes common line-separated calls. |
 | Modifier variables and aliases | Limited | A modifier stored in a variable is not generally resolved to every use site. |
@@ -32,8 +35,10 @@ This matrix describes the lightweight Kotlin/Compose source frontend used by Vie
 - Source offsets and line breaks are preserved during lexical masking so findings can point back to the original source.
 - Comments, ordinary strings, raw strings, nested block comments, character literals, and escaped characters must not create phantom modifier or composable matches.
 - Regression tests cover fake declarations and modifier calls embedded in comments and literals, default lambda parameters, and expression-bodied declarations that must not be mistaken for block bodies.
-- INPUT reports selected extraction gaps (expression-bodied and unclosed block-bodied composables); it is not a general Kotlin parser or compiler diagnostic.
-- This parser does not claim compiler-grade syntax correctness, symbol resolution, or complete analysis of interpolation expressions.
+- Direct import aliases and fully-qualified Compose annotations are recognized. Custom wrapper/meta-annotations and re-exported annotation aliases are not resolved.
+- `ParsedKotlinFile.status` distinguishes `FAILED`, `PARTIAL`, and `NO_KNOWN_GAPS`. INPUT emits ERROR for failed inputs and WARNING for detected partial extraction while retaining supported declarations.
+- `NO_KNOWN_GAPS` is not a complete-parse claim. This parser does not provide compiler-grade syntax correctness, symbol resolution, or complete analysis of interpolation expressions.
+- See [Parser Uncertainty Contract](PARSER_UNCERTAINTY_CONTRACT.md) for the exact guarantee and out-of-scope cases.
 
 ## Fundamental limitations
 

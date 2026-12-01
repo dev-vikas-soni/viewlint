@@ -81,6 +81,36 @@ class InputAnalysisDiagnosticsRuleTest {
     }
 
     @Test
+    fun `does not report directly imported Compose annotation aliases as uncertain`() {
+        val root = Files.createTempDirectory("viewlint-input-compose-alias").toFile()
+        val kotlin = File(root, "src/main/java/com/example/AliasedScreen.kt")
+        kotlin.parentFile.mkdirs()
+        kotlin.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable as UiComposable
+
+            @UiComposable
+            fun AliasedScreen() {
+                Text("content")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = root.toPath(),
+                manifests = emptyList(),
+                kotlinSources = listOf(kotlin.toPath())
+            )
+
+            assertTrue(InputAnalysisDiagnosticsRule().analyze(context).isEmpty())
+        } finally {
+            root.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `reports unsupported expression-bodied composables as partial analysis warnings`() {
         val root = Files.createTempDirectory("viewlint-input-compose-uncertainty").toFile()
         val kotlin = File(root, "src/main/java/com/example/ExpressionScreen.kt")

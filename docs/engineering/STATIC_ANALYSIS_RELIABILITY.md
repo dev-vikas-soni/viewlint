@@ -12,9 +12,9 @@ The Compose frontend is a lightweight lexical/source-text analyzer, not a Kotlin
 
 The M1 lexical pre-pass masks line comments, nested block comments, regular string literals, raw triple-quoted strings, and character literals while preserving source newlines and offsets. This prevents declarations and modifier-like text inside those lexical regions from being mistaken for executable composable source.
 
-The parser requires block-bodied composable declarations for analysis. Expression-bodied composables and block bodies whose closing brace cannot be established are recorded as incomplete declarations. The non-FF INPUT diagnostic emits a WARNING for these cases while retaining findings from other supported declarations in the same file. Missing/unreadable Kotlin sources and malformed XML layouts produce ERROR-level INPUT findings.
+The parser recognizes `@Composable`, the fully-qualified Compose annotation, and aliases imported directly from `androidx.compose.runtime.Composable`. It requires supported named block-bodied declarations for analysis. Expression-bodied composables and block bodies whose closing brace cannot be established are recorded as incomplete declarations. `ParsedKotlinFile.status` exposes `FAILED`, `PARTIAL`, or `NO_KNOWN_GAPS`; the non-FF INPUT diagnostic emits ERROR for failed inputs and WARNING for detected partial extraction while retaining findings from supported declarations in the same file. `NO_KNOWN_GAPS` means only that the lexical frontend detected no known extraction gap, not that Kotlin parsing is complete.
 
-This is a bounded uncertainty signal, not Kotlin syntax validation. Unsupported constructs that the lexical frontend does not recognize as incomplete can still be missed. String-template interpolation remains masked with its containing string; calls or adaptive logic that exist only inside $... / ${...} interpolation are not analyzed. Type resolution, overload resolution, imports, extension modifiers, aliases, and complete Kotlin grammar remain unsupported or heuristic. A successful lexical parse is not proof that every construct was understood.
+This is a bounded uncertainty signal, not Kotlin syntax validation. Unsupported constructs that the lexical frontend does not recognize as incomplete can still be missed. String-template interpolation remains masked with its containing string; calls or adaptive logic that exist only inside $... / ${...} interpolation are not analyzed. Type resolution, overload resolution, extension modifiers, custom wrapper/meta-annotations, re-exported annotation aliases, and complete Kotlin grammar remain unsupported or heuristic. String-template interpolation remains masked. Some such constructs cannot be recognized as composables and therefore may not produce INPUT warnings. A successful lexical pass is not proof that every construct was understood. See [Parser Uncertainty Contract](PARSER_UNCERTAINTY_CONTRACT.md).
 
 The XML layout frontend uses namespace-aware SAX traversal and maps elements back to their opening-tag line, including multi-line start tags. Layout and manifest parsing share one XML security utility for both SAX and DOM: mandatory fail-closed protections disable DOCTYPE declarations, external general/parameter entities, external DTD loading, XInclude, and external DTD/schema access. Required features and properties are applied to both parser factories and the SAX reader itself. If the active XML provider cannot apply a required setting, parser construction fails rather than silently weakening protections.
 
@@ -83,10 +83,18 @@ Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified c
 - Added an analysis-scoped parse cache. On the curated corpus, full-engine p50 latency fell by approximately 63–73% and current-thread allocation by approximately 78%.
 - These figures are source-subset measurements, not whole-project, peak-RSS, or production accuracy claims.
 
+### Parser uncertainty contract
+
+- Added explicit `ComposeParseStatus` values: `FAILED`, `PARTIAL`, and `NO_KNOWN_GAPS`. The last is deliberately not named complete/success.
+- INPUT now consumes the explicit status: ERROR for failed inputs, WARNING for detected partial extraction, and no finding only when no known gap was detected.
+- Recognizes fully-qualified `@androidx.compose.runtime.Composable` and direct import aliases of the canonical Compose annotation.
+- Added parser and INPUT tests for alias extraction, partial expression-bodied declarations, and failed/unreadable source status.
+- Documented custom wrapper/meta-annotations, re-exported aliases, string-template interpolation, type resolution, and complete Kotlin grammar as outside the lexical guarantee. Absence of INPUT is not proof of safety.
+
 ## Remaining M1 investigations
 
 1. Complete the per-rule acceptance matrix with remaining adversarial and cross-file cases, especially FF008 and FF010.
 2. Continue expanding the external corpus and independently adjudicate TP/TN/FP/FN/Unverified with reconciled accounting; the Adaptive Apps Samples addition is source-reviewed regression evidence, not independent double-review evidence.
-3. Define how to surface unsupported Kotlin constructs that the lexical parser cannot currently recognize as incomplete; evaluate compiler-backed syntax support.
+3. M1-D defines `FAILED`/`PARTIAL`/`NO_KNOWN_GAPS`, reports detected extraction gaps, and recognizes direct Compose annotation aliases. Custom wrapper/meta-annotations and compiler-semantic constructs remain explicitly outside the lexical guarantee; evaluate compiler-backed syntax support if broader coverage is required.
 4. Completed in CI run #118: 1/10/50-module full-engine scale and sampled aggregate Gradle JVM RSS captured on JDK 17/21. Sampled RSS is accepted for M1; retained-heap and native-allocation profiling remain future work.
 5. Keep parser/cache benchmark measurements tied to exact commits, corpus revisions, and runner environments.

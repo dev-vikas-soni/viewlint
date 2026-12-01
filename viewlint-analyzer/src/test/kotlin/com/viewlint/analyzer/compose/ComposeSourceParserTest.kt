@@ -161,6 +161,53 @@ class ComposeSourceParserTest {
 
 
     @Test
+    fun `classifies unreadable sources as failed rather than no known gaps`() {
+        val directory = Files.createTempDirectory("viewlint-compose-missing-source").toFile()
+        val missingFile = File(directory, "MissingScreen.kt")
+
+        try {
+            val parsed = ComposeSourceParser.parse(missingFile)
+
+            assertEquals(ComposeParseStatus.FAILED, parsed.status)
+            assertTrue(parsed.error?.contains("does not exist") == true)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `recognizes fully qualified and directly imported composable annotation aliases`() {
+        val directory = Files.createTempDirectory("viewlint-compose-annotation-alias").toFile()
+        val sourceFile = File(directory, "AliasedAnnotations.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable as UiComposable
+
+            @UiComposable
+            fun AliasedScreen() {
+                Text("aliased")
+            }
+
+            @androidx.compose.runtime.Composable
+            fun FullyQualifiedScreen() {
+                Text("qualified")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertEquals(listOf("AliasedScreen", "FullyQualifiedScreen"), parsed.composables.map { it.name })
+            assertTrue(parsed.incompleteDeclarations.isEmpty())
+            assertEquals(ComposeParseStatus.NO_KNOWN_GAPS, parsed.status)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `reports expression-bodied composables as incomplete without parsing their lambda as a function body`() {
         val directory = Files.createTempDirectory("viewlint-compose-expression-body").toFile()
         val sourceFile = File(directory, "ExpressionScreen.kt")
@@ -187,6 +234,7 @@ class ComposeSourceParserTest {
 
             assertEquals(listOf("SupportedScreen"), parsed.composables.map { it.name })
             assertEquals(1, parsed.incompleteDeclarations.size)
+            assertEquals(ComposeParseStatus.PARTIAL, parsed.status)
             assertTrue(parsed.incompleteDeclarations.single().reason.contains("expression-bodied"))
             assertTrue(parsed.incompleteDeclarations.single().line > 0)
         } finally {

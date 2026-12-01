@@ -113,7 +113,7 @@
 - Manifest rules analyze source manifests before AGP manifest merging. Library manifest contributions, merger priority, placeholders, and tools:node overrides are not reconstructed here.
 - XML layout parsing is namespace-aware and secure, with source-line mapping, but resource references and Android resource selection are not fully evaluated.
 - Compose parsing masks comments and literals while preserving offsets, but does not implement Kotlin grammar, compiler symbol resolution, overload/type resolution, or complete string-template interpolation analysis.
-- The non-FF `INPUT` diagnostic reports XML layouts that fail secure parsing, Kotlin sources that cannot be read, and `@Composable` declarations that the lexical extractor cannot confidently recognize (including expression-bodied or unclosed block bodies). Partial findings from supported declarations in the same file are retained. This is not Kotlin compiler validation and does not diagnose every unsupported grammar construct or unresolved symbol.
+- The non-FF `INPUT` diagnostic reports XML layouts that fail secure parsing, Kotlin sources that cannot be read, and recognized Compose declarations that the lexical extractor cannot confidently recognize (including expression-bodied or unclosed block bodies). Direct aliases of `androidx.compose.runtime.Composable` and the fully-qualified annotation are recognized. Partial findings from supported declarations in the same file are retained. Custom wrapper/meta-annotations and unresolved symbols remain outside the lexical guarantee; see `PARSER_UNCERTAINTY_CONTRACT.md`.
 - Kotlin source parsing is heuristic. A missing finding means “no recognized pattern was found,” not “the source is proven adaptive.”
 
 ## Test inventory and links
