@@ -100,10 +100,21 @@ data class ParsedComposable(
     val line: Int
 )
 
+data class IncompleteComposableDeclaration(
+    val line: Int,
+    val reason: String
+)
+
 data class ParsedKotlinFile(
     val file: File,
     val composables: List<ParsedComposable>,
-    val error: String? = null
+    val error: String? = null,
+    val incompleteDeclarations: List<IncompleteComposableDeclaration> = emptyList()
+)
+
+private data class ComposableExtractionResult(
+    val composables: List<ParsedComposable>,
+    val incompleteDeclarations: List<IncompleteComposableDeclaration>
 )
 
 object ComposeSourceParser {
@@ -133,8 +144,12 @@ object ComposeSourceParser {
         return try {
             val rawText = file.readText()
             val sanitizedText = sanitizeKotlinSource(rawText)
-            val composables = extractComposables(sanitizedText)
-            ParsedKotlinFile(file, composables)
+            val extraction = extractComposables(sanitizedText)
+            ParsedKotlinFile(
+                file = file,
+                composables = extraction.composables,
+                incompleteDeclarations = extraction.incompleteDeclarations
+            )
         } catch (e: Exception) {
             ParsedKotlinFile(file, emptyList(), e.message ?: "Parsing exception")
         }
@@ -266,8 +281,9 @@ object ComposeSourceParser {
         return String(masked)
     }
 
-    private fun extractComposables(sanitizedText: String): List<ParsedComposable> {
+    private fun extractComposables(sanitizedText: String): ComposableExtractionResult {
         val rawComposables = mutableListOf<ParsedComposable>()
+        val incompleteDeclarations = mutableListOf<IncompleteComposableDeclaration>()
         val lines = sanitizedText.lines()
 
         var i = 0
@@ -279,6 +295,7 @@ object ComposeSourceParser {
                 val funcTextBuilder = StringBuilder()
                 var braceCount = 0
                 var foundFunctionBody = false
+                var bodyComplete = false
                 val startLine = i + 1
 
                 for (j in i until lines.size) {
@@ -308,11 +325,12 @@ object ComposeSourceParser {
 
                     if (foundFunctionBody && braceCount == 0) {
                         i = j
+                        bodyComplete = true
                         break
                     }
                 }
 
-                if (funcName != null && foundFunctionBody) {
+                if (funcName != null && foundFunctionBody && bodyComplete) {
                     val funcText = funcTextBuilder.toString()
                     val chains = extractModifierChains(funcText)
                     val modifierCalls = chains.flatMap { it.calls }
@@ -347,12 +365,22 @@ object ComposeSourceParser {
                             line = startLine
                         )
                     )
+                } else {
+                    val reason = when {
+                        funcName == null -> "Could not locate a supported named composable function declaration."
+                        !foundFunctionBody -> "Could not identify a block body; expression-bodied or unsupported declarations are not analyzed."
+                        else -> "Could not find a matching closing brace for the composable body."
+                    }
+                    incompleteDeclarations += IncompleteComposableDeclaration(startLine, reason)
                 }
             }
             i++
         }
 
-        return resolveModuleRelationships(rawComposables)
+        return ComposableExtractionResult(
+            composables = resolveModuleRelationships(rawComposables),
+            incompleteDeclarations = incompleteDeclarations
+        )
     }
 
     private fun resolveModuleRelationships(composables: List<ParsedComposable>): List<ParsedComposable> {
@@ -417,10 +445,46 @@ object ComposeSourceParser {
     }
 
     private fun composableBody(text: String): String? {
-        // Match the function's closing parameter list followed by its body opener. This avoids
-        // treating default lambda arguments in the signature as the beginning of the body.
-        val bodyOpen = Regex("\\)\\s*\\{").find(text)?.range?.last ?: return null
-        return text.substring(bodyOpen + 1)
+        val functionKeyword = Regex("\\bfun\\b").find(text) ?: return null
+        val parameterOpen = text.indexOf('(', functionKeyword.range.last + 1)
+        if (parameterOpen < 0) return null
+
+        var parameterDepth = 0
+        var parameterClose = -1
+        for (index in parameterOpen until text.length) {
+            when (text[index]) {
+                '(' -> parameterDepth++
+                ')' -> {
+                    parameterDepth--
+                    if (parameterDepth == 0) {
+                        parameterClose = index
+                        break
+                    }
+                }
+            }
+        }
+        if (parameterClose < 0) return null
+
+        var angleDepth = 0
+        var nestedParentheses = 0
+        var bracketDepth = 0
+        var cursor = parameterClose + 1
+        while (cursor < text.length) {
+            when (val character = text[cursor]) {
+                '<' -> angleDepth++
+                '>' -> if (angleDepth > 0) angleDepth--
+                '(' -> nestedParentheses++
+                ')' -> if (nestedParentheses > 0) nestedParentheses--
+                '[' -> bracketDepth++
+                ']' -> if (bracketDepth > 0) bracketDepth--
+                '=' -> if (angleDepth == 0 && nestedParentheses == 0 && bracketDepth == 0) return null
+                '{' -> if (angleDepth == 0 && nestedParentheses == 0 && bracketDepth == 0) {
+                    return text.substring(cursor + 1)
+                }
+            }
+            cursor++
+        }
+        return null
     }
 
     private fun findEnclosingPrimitive(parentText: String, childName: String): Pair<LayoutPrimitive, Boolean> {
