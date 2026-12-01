@@ -708,7 +708,14 @@ class ComposeAnalyzersTest {
             }
 
             @Composable
-            fun BookmarksScreen() {\n                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {\n                    BookmarksGrid()\n                }\n            }\n\n            @Composable\n            fun BookmarksGrid() {
+            fun BookmarksScreen() {
+                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                    BookmarksGrid()
+                }
+            }
+
+            @Composable
+            fun BookmarksGrid() {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Adaptive(300.dp),
                     modifier = Modifier.fillMaxSize().padding(16.dp),
