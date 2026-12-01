@@ -28,17 +28,19 @@ The JSON report is written to viewlint-analyzer/build/reports/viewlint/m1-analyz
 
 ### First captured baseline
 
-The first successful pair of reports came from CI run 46619530274 at commit c6d9efc58ecd426e0fc6bad9456e84e0f9eae745. Both runners reported Linux amd64 and 4 available processors. The artifacts are m1-analyzer-benchmark-jdk-17 and m1-analyzer-benchmark-jdk-21.
+The first successful pair of reports came from CI run 46619530274 at commit c6d9efc58ecd426e0fc6bad9456e84e0f9eae745. After PR #34 introduced analysis-scoped parser caching, a second pair came from CI run 46621327928 at PR head 76380b81a772c9bcbaa5944701471d82c8eba097. Both runs used Linux amd64 runners with 4 available processors. The artifacts are m1-analyzer-benchmark-jdk-17 and m1-analyzer-benchmark-jdk-21.
 
-| Full engine metric | Temurin JDK 17.0.21.1 | Temurin JDK 21.0.13.1 |
-|---|---:|---:|
-| p50 latency | 17.72 ms | 19.37 ms |
-| p95 latency | 27.35 ms | 28.96 ms |
-| p50 current-thread allocation | 12.28 MB | 12.13 MB |
-| p95 current-thread allocation | 12.28 MB | 12.15 MB |
-| Files per second at p50 | 564.26 | 516.33 |
+| Full engine metric | JDK 17 before cache | JDK 17 after cache | JDK 21 before cache | JDK 21 after cache |
+|---|---:|---:|---:|---:|
+| p50 latency | 17.72 ms | 6.52 ms | 19.37 ms | 5.28 ms |
+| p95 latency | 27.35 ms | 7.08 ms | 28.96 ms | 5.66 ms |
+| p50 current-thread allocation | 12.28 MB | 2.66 MB | 12.13 MB | 2.62 MB |
+| p95 current-thread allocation | 12.28 MB | 2.66 MB | 12.15 MB | 2.62 MB |
+| Files per second at p50 | 564.26 | 1,533.22 | 516.33 | 1,894.56 |
 
-Per-analyzer p50 latency (milliseconds):
+PR #34 introduced an analysis-scoped cache for XML layout trees, manifest DOM documents, Compose source files, and resolved multi-file Compose source sets. It is cleared after each ViewlintEngine.analyze call. On this curated input set, full-engine p50 latency improved by approximately 63% on JDK 17 and 73% on JDK 21; current-thread allocated bytes fell by approximately 78% on both.
+
+Per-analyzer p50 latency before the cache (milliseconds):
 
 | Analyzer | JDK 17 | JDK 21 |
 |---|---:|---:|
@@ -56,7 +58,7 @@ Per-analyzer p50 latency (milliseconds):
 | INPUT | 4.41 | 3.19 |
 | ENGINE | 17.72 | 19.37 |
 
-The full-engine case processes a combined context containing one generated manifest, 7 XML resources, and 2 Kotlin sources. The per-rule measurements and allocation values are available in the downloadable CI JSON artifacts.
+The full-engine case processes a combined context containing one generated manifest, 7 XML resources, and 2 Kotlin sources. The per-rule measurements and allocation values before and after caching are available in the downloadable CI JSON artifacts. The per-rule cases call analyzers directly; the ENGINE case measures the analysis-scoped cache path.
 
 ### Measurement limitations
 
@@ -68,13 +70,13 @@ The full-engine case processes a combined context containing one generated manif
 - The CI runner label is ubuntu-latest; runner image revisions can change. Results are specific to the recorded environment and commit. Compare only runs with matching environment and corpus revisions.
 - The full engine allocates approximately 12 MB per analysis for this input set. This is a useful optimization signal, not evidence of a memory leak or retained-heap size.
 
-The captured reports establish the first current analyzer invocation/allocation baseline. Peak RSS and scaling across larger whole-project fixtures remain separate evidence gaps.
+The captured before/after reports establish a current analyzer invocation/allocation baseline and quantify the benefit of avoiding repeated parse work. Peak RSS and scaling across larger whole-project fixtures remain separate evidence gaps.
 
 ## M1 evidence still required
 
 - Add a larger pinned project/module scale point to assess scaling.
 - Decide whether process-level peak RSS is required for the M1 exit gate.
-- Investigate repeated parsing and input-processing allocations before attempting optimization; preserve benchmark output to compare before/after.
+- Continue investigating remaining input-processing allocations; preserve benchmark output to compare before/after optimizations.
 - Keep historical Gradle command timings separate from analyzer throughput/allocation figures.
 
 Configuration-cache and Gradle compatibility are covered separately by the current TestKit integration suite.

@@ -1,6 +1,6 @@
 # M1 Closeout Audit — Static Analysis Trust
 
-**Audit basis:** ViewLint main after PR #30 (squash commit f5c1ce570fe53a3a76eb09cb51024e3b99860d1f).
+**Audit basis:** ViewLint main after PR #34 (squash commit 480136d925154badccd8a8a8d47d70f45f958c05).
 
 **Status: NOT COMPLETE.** M1 has made substantial progress in parser correctness, rule contracts, external-source regression coverage, incomplete-input reporting, and analyzer benchmarking. The remaining gaps are evidence quality, parser uncertainty boundaries, and scale/memory characterization. This audit intentionally does not convert partial evidence into a completion claim.
 
@@ -18,7 +18,7 @@
 | Boundary tests | Dedicated tests cover FF004's 300dp/two-axis threshold, FF005's strict greater-than-15 node threshold and width variants, FF006 namespace boundaries, and FF009 modifier-count/substantial-body triggers. | Expanded; not exhaustive |
 | Input completeness | Non-FF INPUT diagnostic reports XML layouts that fail secure parsing and Kotlin sources that cannot be read/lexically processed. | Complete for explicit parse/read failures; not general syntax uncertainty |
 | External source corpus | PRs #24 and #29 pin selected source files from Google I/O Schedule, Now in Android, Android Architecture Components samples, and Sunflower. | Initial curated corpus established |
-| Analyzer performance | PR #30 adds per-analyzer and full-engine p50/p95 latency and per-thread allocation reports on JDK 17 and JDK 21. | First repeatable source-subset baseline captured |
+| Analyzer performance | PR #30 adds per-analyzer and full-engine p50/p95 latency and per-thread allocation reports on JDK 17 and JDK 21. PR #34 adds an analysis-scoped cache for XML, manifest DOM, and Compose parse results. | Repeatable baseline captured and repeated parsing reduced |
 | CI compatibility | Reliability, corpus, diagnostic, boundary, and benchmark changes pass the repository matrix on JDK 17 and JDK 21. | Complete for tested matrix |
 
 ## Current synthetic benchmark inventory
@@ -59,19 +59,21 @@ This is source-level regression evidence, not a statistically representative pro
 
 ## Current analyzer performance baseline
 
-Source: PR #30 benchmark artifacts from CI run 46619530274, commit c6d9efc58ecd426e0fc6bad9456e84e0f9eae745. Both artifacts used Linux x86_64 runners with 4 available processors, 8 warmups, and 30 measured invocations per analyzer case.
+Sources: before-cache artifacts from CI run 46619530274 (commit c6d9efc58ecd426e0fc6bad9456e84e0f9eae745) and after-cache artifacts from CI run 46621327928 (PR head 76380b81a772c9bcbaa5944701471d82c8eba097; merged as PR #34). Both used Linux amd64 runners with 4 available processors, 8 warmups, and 30 measured invocations per analyzer case.
 
-| Full engine metric | Temurin JDK 17.0.21.1 | Temurin JDK 21.0.13.1 |
-|---|---:|---:|
-| p50 latency | 17.72 ms | 19.37 ms |
-| p95 latency | 27.35 ms | 28.96 ms |
-| p50 current-thread allocation | 12.28 MB | 12.13 MB |
-| p95 current-thread allocation | 12.28 MB | 12.15 MB |
-| Files per second at p50 | 564.26 | 516.33 |
+| Full engine metric | JDK 17 before cache | JDK 17 after cache | JDK 21 before cache | JDK 21 after cache |
+|---|---:|---:|---:|---:|
+| p50 latency | 17.72 ms | 6.52 ms | 19.37 ms | 5.28 ms |
+| p95 latency | 27.35 ms | 7.08 ms | 28.96 ms | 5.66 ms |
+| p50 current-thread allocation | 12.28 MB | 2.66 MB | 12.13 MB | 2.62 MB |
+| p95 current-thread allocation | 12.28 MB | 2.66 MB | 12.15 MB | 2.62 MB |
+| Files per second at p50 | 564.26 | 1,533.22 | 516.33 | 1,894.56 |
 
-The full-engine case processes a combined context containing one generated manifest, 7 XML resources, and 2 Kotlin sources. The per-rule measurements are recorded in the downloadable CI JSON artifacts.
+On this input set, the engine p50 fell by approximately 63% on JDK 17 and 73% on JDK 21. Current-thread allocated bytes fell by approximately 78% on both JDKs.
 
-These values are a baseline for this specific curated input set and CI environment. They are not peak RSS, retained heap, native allocation, whole-project performance, or a universal performance guarantee. The benchmark includes file I/O and the current analyzers' repeated parsing behavior.
+The full-engine case processes a combined context containing one generated manifest, 7 XML resources, and 2 Kotlin sources. The analysis-scoped cache reuses XML layout trees, manifest DOM documents, individual Compose parse results, and resolved multi-file Compose source sets only during one ViewlintEngine.analyze call. The cache is cleared after the call; there is no cross-invocation retention. Per-rule measurements are recorded in the downloadable CI JSON artifacts.
+
+These values are for this specific curated input set and CI environment. They are not peak RSS, retained heap, native allocation, whole-project performance, or a universal performance guarantee. The benchmark includes file I/O. The per-rule cases invoke analyzers directly; the ENGINE case measures the analysis-scoped cache path.
 
 ## Exit-criteria gaps
 
@@ -117,3 +119,4 @@ Until those conditions are met, M1 remains **In progress**. Do not start M2 on t
 - PR #21/#22 — Rule contract matrix and Compose default-lambda parser correction.
 - PR #24/#29 — Pinned four-project external regression corpus.
 - PR #26/#27/#28/#30 — FF009 trigger boundaries, benchmark metadata correction, INPUT diagnostic, and analyzer throughput/allocation benchmark.
+- PR #34 — Analysis-scoped parser cache, reducing repeated XML/manifest/Compose parsing within one engine analysis.
