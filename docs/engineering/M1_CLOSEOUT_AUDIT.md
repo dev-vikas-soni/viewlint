@@ -15,12 +15,33 @@
 | Manifest opt-out scope | Application properties are resolved from application direct children; activity overrides remain activity-scoped; PR #7 regression test protects sibling activities. | Complete for covered cases |
 | CI compatibility | Merged reliability slices passed the repository CI matrix on JDK 17 and JDK 21. | Complete for tested matrix |
 
+## Current synthetic benchmark inventory
+
+Source: `viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AccuracyBenchmarkTest.kt`. Here, `isPositiveFixture=true` means valid code expected not to trigger the target rule; `false` means a defect expected to trigger it.
+
+| Rule | Valid / no-finding controls | Defect / expected-finding fixtures | Total | Coverage note |
+|---|---:|---:|---:|---|
+| FF001 | 1 | 1 | 2 | API 36/37 behavior has additional unit coverage. |
+| FF002 | 1 | 1 | 2 | SDK 23/24/35/36 and manifest inheritance have additional unit coverage. |
+| FF003 | 2 | 1 | 3 | Root variant and fixed-width cases; qualifier/threshold boundaries need expansion. |
+| FF004 | 1 | 1 | 2 | Sparse; add dimension-unit and threshold boundaries. |
+| FF005 | 1 | 1 | 2 | Sparse; add complexity threshold and qualifier/variant boundaries. |
+| FF006 | 1 | 2 | 3 | AbsoluteLayout and coordinate cases; expand negative/adversarial coverage. |
+| FF007 | 9 | 5 | 14 | Strongest synthetic coverage; dedicated tests include 48/64/65/120/121dp boundaries. |
+| FF008 | 1 | 3 | 4 | Role/severity tests exist; add threshold and modifier interaction boundaries. |
+| FF009 | 6 | 1 | 7 | Adaptive cue controls exist; broaden negative and delegated/cross-file boundaries. |
+| FF010 | 3 | 3 | 6 | Dual-axis and leaf-control cases exist; broaden syntax and alias boundaries. |
+| FF011 | 1 | 1 | 2 | Explicit true/false declarations; unit tests cover API 35/36 conditions. |
+| **Total** | **27** | **20** | **47** | Synthetic regression corpus only; not production accuracy evidence. |
+
+This inventory is a snapshot, not a claim of complete boundary coverage. Older documents stating 45 or 46 fixtures are stale.
+
 ## Exit-criteria gaps
 
 | M1 exit criterion | Current evidence | Remaining work |
 |---|---|---|
 | Every built-in rule has a documented detection contract and limitations | Eleven rules are registered and documented in the rule catalog; individual contracts vary in depth. | Cross-check every rule page against implementation, including platform assumptions, false-positive and false-negative boundaries. |
-| Every rule has positive, negative, and boundary tests | Existing unit and synthetic fixture suites cover many cases, but the 45-fixture benchmark is not a complete per-rule boundary matrix; FF011 and some XML/Compose boundaries need explicit matrix review. | Build an auditable per-rule fixture inventory and close uncovered cases. |
+| Every rule has positive, negative, and boundary tests | The synthetic benchmark has 47 fixtures across FF001–FF011 (27 valid/no-finding controls and 20 defect/expected-finding cases). It is not a complete per-rule boundary matrix: FF004, FF005, FF006, and FF009 have sparse boundary coverage. Dedicated unit tests cover additional cases, but are not yet inventoried against a common acceptance matrix. | Maintain an auditable per-rule fixture inventory, add missing negative controls and threshold/platform boundaries, and verify evidence/location assertions. |
 | Regression tests cover known false positives and missed patterns | Compose Reddit-feedback regressions, lexical masking, XML namespace/line, parser security, and manifest opt-out regressions exist. | Expand adversarial fixtures across every rule and parser boundary. |
 | Unsupported/unresolved constructs remain uncertainty, not silently safe | Parser limitations are documented, but not every unsupported or unresolved Kotlin/XML construct produces a first-class uncertainty diagnostic. | Define and implement explicit unsupported/unknown reporting where a silent miss would be misleading; otherwise state precise limitations. |
 | Performance and memory baselines use repeatable project fixtures | Existing performance figures and cross-project validation are historical. The current script measures Gradle command timing over synthetic tests, not representative analyzer throughput or controlled memory. | Build a pinned cross-project corpus and current analyzer-time / memory measurements for both XML and Compose. |
