@@ -5,6 +5,7 @@ import com.viewlint.analyzer.compose.rules.MissingAdaptiveHandlingAnalyzer
 import com.viewlint.core.LayoutResource
 import com.viewlint.core.ViewlintContext
 import java.nio.file.Paths
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
