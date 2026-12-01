@@ -14,6 +14,8 @@ import com.viewlint.analyzer.compose.rules.RequiredSizeAnalyzer
 import com.viewlint.analyzer.compose.rules.RestrictiveModifierChainsAnalyzer
 import com.viewlint.core.LayoutResource
 import com.viewlint.core.ViewlintContext
+import com.viewlint.core.ViewlintEngine
+import com.viewlint.analyzer.ViewlintRuleRegistry
 import java.io.File
 import java.lang.management.ManagementFactory
 import java.nio.file.Path
@@ -105,10 +107,11 @@ class AnalyzerPerformanceBenchmarkTest {
         )
         val allSourceContext = ViewlintContext(
             projectRoot = ioschedRoot,
-            manifests = emptyList(),
+            manifests = listOf(manifest.toPath()),
             layouts = layouts,
             kotlinSources = kotlinSources
         )
+        val engine = ViewlintEngine(ViewlintRuleRegistry.defaultRules())
 
         val cases = listOf(
             AnalyzerCase("FF001", 1) { OrientationRestrictionAnalyzer().analyze(manifestContext).size },
@@ -122,7 +125,8 @@ class AnalyzerPerformanceBenchmarkTest {
             AnalyzerCase("FF008", kotlinSources.size) { RequiredSizeAnalyzer().analyze(composeContext).size },
             AnalyzerCase("FF009", kotlinSources.size) { MissingAdaptiveHandlingAnalyzer().analyze(composeContext).size },
             AnalyzerCase("FF010", kotlinSources.size) { RestrictiveModifierChainsAnalyzer().analyze(composeContext).size },
-            AnalyzerCase("INPUT", layouts.size + kotlinSources.size) { InputAnalysisDiagnosticsRule().analyze(allSourceContext).size }
+            AnalyzerCase("INPUT", layouts.size + kotlinSources.size) { InputAnalysisDiagnosticsRule().analyze(allSourceContext).size },
+            AnalyzerCase("ENGINE", 1 + layouts.size + kotlinSources.size) { engine.analyze(allSourceContext).size }
         )
 
         val allocationBean = (ManagementFactory.getThreadMXBean() as? com.sun.management.ThreadMXBean)
