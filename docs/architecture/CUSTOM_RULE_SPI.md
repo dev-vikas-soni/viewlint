@@ -1,9 +1,13 @@
-# Custom Rule SPI & Extensibility
+# Custom Rule SPI
 
-ViewLint allows organizations to write custom static analysis rules without modifying the core codebase.
+The public SPI lives in `:viewlint-api`. It consists of:
 
-## Mechanism
-1. **API Dependency**: Include `io.github.dev-vikas-soni:viewlint-api` in your custom rule module.
-2. **Implement Rule Provider**: Implement `ViewlintRule` and `ViewlintRuleProvider`.
-3. **Register Service Provider**: Register your provider in `META-INF/services/com.viewlint.api.ViewlintRuleProvider`.
-4. **Declare Dependency**: In consuming Android projects, declare custom rules on the `viewlintRules` Gradle configuration.
+- `ViewlintRule`: stable rule identifier, metadata, and `analyze(context)`.
+- `ViewlintRuleProvider`: factory that returns rules.
+- `ViewlintRuleContext`: project root, manifest paths, layout resources, Kotlin source paths, platform context, and string options.
+- `ViewlintRuleMetadata`: ID, name, description, category, default severity, documentation URL, and API version.
+- `ViewlintFinding`: normalized finding fields used by reports and quality gates.
+
+Providers are discovered with Java `ServiceLoader` from the `viewlintRules` Gradle configuration. Rule exceptions and provider loading errors are isolated into system findings by the custom-rule loader.
+
+Custom rules execute inside the Gradle process. Consumers should only resolve trusted rule artifacts. See the [custom rule guide](../custom-rules.md) and in-repository [sample](../../samples/custom-rules).

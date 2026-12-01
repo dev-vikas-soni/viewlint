@@ -1,8 +1,20 @@
-# Reporting & Baseline Subsystem
+# Reporting and baselines
 
-ViewLint supports multi-format report generation in `build/reports/viewlint/`:
-- **Console Output**: Live CLI summary of findings.
-- **JSON (`viewlint-report.json`)**: Structured summary and findings array for programmatic consumption.
-- **HTML (`viewlint-report.html`)**: Interactive offline visual dashboard with search, filtering, severity/confidence badges, and Top Adaptive Risks ranking.
-- **SARIF (`viewlint-report.sarif`)**: OASIS SARIF 2.1.0 format for native GitHub Code Scanning upload.
-- **Baselines (`ViewlintBaseline`)**: Suppresses known technical debt by recording stable signatures (`ruleId:file:evidence`).
+The task writes selected report formats to the configured output directory (default `build/reports/viewlint`).
+
+| Format | File | Purpose |
+|---|---|---|
+| Console | Terminal output | Human-readable findings, score, category scores, baseline summary, module attribution, and gate status. |
+| JSON | `viewlint-report.json` | Structured report for automation. |
+| HTML | `viewlint-report.html` | Self-contained interactive report with search/filter controls. |
+| SARIF | `viewlint-report.sarif` | SARIF 2.1.0 output for supported code-scanning ingestion. |
+
+## Score
+
+The adaptive UI score is calculated from static findings and priority deductions. The report model explicitly states that it does not measure runtime adaptive UI correctness. Treat it as a prioritization signal, not a benchmark of app quality.
+
+## Baselines
+
+A baseline stores finding signatures. When a configured baseline file does not exist, ViewLint writes the current findings to it. When it exists, current findings are compared against the saved signatures and the report includes unchanged, new, and resolved counts.
+
+Baselines are not a substitute for reviewing findings. Recreate or update them deliberately and commit them to version control when they are part of CI policy.

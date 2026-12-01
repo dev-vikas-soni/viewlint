@@ -1,23 +1,24 @@
 # Baselines
 
-Use baselines to introduce ViewLint into legacy codebases without failing builds on existing technical debt.
+Baselines let a team adopt ViewLint without immediately treating every existing finding as a new regression.
 
-## How Baselines Work
-1. When `baselineFile` points to a non-existent file path, ViewLint generates the file on the first run and records all current findings as signatures (`ruleId:file:evidence`).
-2. On subsequent runs, ViewLint loads the baseline file and filters out baseline findings.
-3. Only **new findings** introduced after baseline creation will trigger quality gate failures when `failOn = "NEW"` or `"WARNING"`.
+## Configure
 
-## Configuration Example
 ```kotlin
 viewlint {
-    failOn = "NEW"
     baselineFile = file("config/viewlint-baseline.txt")
+    failOn = "NEW"
 }
 ```
 
-## Regenerating the Baseline
-To update or regenerate the baseline file after fixing existing issues:
-```bash
-rm config/viewlint-baseline.txt
-./gradlew viewlint
-```
+## First run
+
+If the configured baseline path does not exist, ViewLint writes the current findings to that path. Ensure the parent directory exists if your build setup requires it, then review and commit the generated baseline.
+
+## Later runs
+
+When the file exists, ViewLint compares current findings with the stored signatures. The report summarizes unchanged, new, and resolved findings. With `failOn = "NEW"`, the quality gate rejects newly introduced findings when a baseline comparison is available.
+
+## Updating
+
+Update a baseline intentionally after reviewing the changes. Do not regenerate it automatically on every CI run; doing so would erase the distinction between accepted debt and regressions.

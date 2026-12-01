@@ -1,74 +1,29 @@
-# ViewLint Contributor Onboarding Guide
+# Contributor onboarding
 
-Welcome to ViewLint! This guide walks you through setting up your local environment, understanding the codebase, running tests, modifying a rule, and submitting your first pull request.
+## 1. Understand the project
 
----
+ViewLint is a static adaptive-UI analyzer delivered as a Gradle plugin. Read the [documentation hub](README.md), [architecture overview](architecture/README.md), and [rule catalog](rules/README.md).
 
-## Step 1: Local Environment Setup
+## 2. Build and test
 
-1. **Clone the repository**:
-   ```bash
-   git clone https://github.com/dev-vikas-soni/viewlint.git
-   cd viewlint
-   ```
-2. **Verify Java and Gradle**:
-   - Ensure JDK 21 or JDK 25 is installed and active (`java -version`).
-   - Use the included Gradle wrapper (`./gradlew`).
+```bash
+git clone https://github.com/dev-vikas-soni/viewlint.git
+cd viewlint
+./gradlew clean check
+./gradlew check --configuration-cache
+```
 
-3. **Build the project**:
-   ```bash
-   ./gradlew clean build
-   ```
+## 3. Find the right module
 
----
+- Public contracts: `:viewlint-api`
+- Engine, reporting, baseline, scoring, gates: `:viewlint-core`
+- Built-in rules and parsers: `:viewlint-analyzer`
+- Gradle tasks and integration: `:viewlint-gradle-plugin`
 
-## Step 2: Understanding the Architecture
+## 4. Change a rule
 
-ViewLint is organized into four core Gradle subprojects:
-- `:viewlint-api`: Public SPI contract (`ViewlintRule`, `ViewlintRuleProvider`, `ViewlintRuleContext`).
-- `:viewlint-core`: Core data models, execution engine, custom rule loader, and report writers.
-- `:viewlint-analyzer`: Manifest analyzers, XML layout parser, and Compose analyzers.
-- `:viewlint-gradle-plugin`: Gradle extension, task implementation, discovery, and lifecycle integration.
+Add positive, negative, and boundary fixtures. Assert rule ID, severity, confidence, evidence, and line number. Update the dedicated rule page and rule index. Do not describe a source heuristic as runtime validation.
 
----
+## 5. Submit a pull request
 
-## Step 3: Running Tests and Benchmarks
-
-- **Run all unit and functional tests**:
-  ```bash
-  ./gradlew test
-  ```
-- **Run the accuracy benchmark suite**:
-  ```bash
-  ./gradlew :viewlint-analyzer:test --tests com.viewlint.analyzer.benchmark.AccuracyBenchmarkTest
-  ```
-- **Verify configuration cache compatibility**:
-  ```bash
-  ./gradlew check --configuration-cache
-  ```
-
----
-
-## Step 4: Practical Walkthrough — Adding a Regression Test
-
-Suppose you are investigating a rule behavior or adding a regression test for FF007.
-
-1. **Locate the Rule Analyzer**:
-   Open `viewlint-analyzer/src/main/kotlin/com/viewlint/analyzer/FixedDimensionAnalyzer.kt` (or respective analyzer).
-2. **Locate Benchmark / Unit Tests**:
-   Open `viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AccuracyBenchmarkTest.kt` or unit test files under `viewlint-analyzer/src/test/`.
-3. **Add Test Fixture**:
-   Add positive and negative test cases asserting the exact expected finding (`RuleId`, `Severity`, `Confidence`, and evidence snippet).
-4. **Run Tests**:
-   ```bash
-   ./gradlew test
-   ```
-
----
-
-## Step 5: Opening a Pull Request
-
-1. Create a descriptive feature branch (`git checkout -b feature/my-improvement`).
-2. Commit your changes with clear messages following conventional commit guidelines.
-3. Verify all tests pass (`./gradlew clean check`).
-4. Open a pull request against `main` following the [Pull Request Template](.github/PULL_REQUEST_TEMPLATE.md).
+Run relevant tests plus `./gradlew clean check --configuration-cache`. Explain the behavior change, test coverage, limitations, and any compatibility impact. See [CONTRIBUTING.md](../CONTRIBUTING.md).

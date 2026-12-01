@@ -1,8 +1,11 @@
-# ViewLint Module Architecture
+# Module map
 
-ViewLint is organized into four core Gradle subprojects and a sample module:
-- `:viewlint-api`: Public SPI contract (`ViewlintRule`, `ViewlintRuleProvider`, `ViewlintRuleContext`, metadata contracts, and API version compatibility).
-- `:viewlint-core`: Core data models (`ViewlintFinding`, `Severity`, `Confidence`), execution engine (`ViewlintEngine`), custom rule loader (`CustomRuleLoader`), platform context (`PlatformContext`), and report writers.
-- `:viewlint-analyzer`: Manifest analyzers (`ManifestPlatformResolver`, FF001, FF002, FF011), XML layout parser (`LayoutParser`) & analyzers (FF003–FF006), and Compose source parser & analyzers (FF007–FF010).
-- `:viewlint-gradle-plugin`: Gradle plugin extension, task implementation (`ViewlintTask`), resource discovery, platform resolution adapters, configuration cache wiring, and verification lifecycle integration.
-- `:samples:custom-rules`: Reference implementation of organization-specific custom rules.
+The Gradle build includes four production modules and one sample module.
+
+- `:viewlint-api`: public SPI contracts, finding types, metadata types, and severity/confidence/priority enums.
+- `:viewlint-core`: engine, internal analysis context, custom-rule loader, scoring, baseline comparison, quality gates, module attribution, and report serialization.
+- `:viewlint-analyzer`: manifest and XML analyzers, Compose source parser/analyzers, semantic UI model, and built-in rule registry.
+- `:viewlint-gradle-plugin`: plugin entry point, extension types, task implementation, file discovery, AGP metadata adapter, and task wiring.
+- `:samples:custom-rules`: example custom rule provider and rule implementation.
+
+The analyzer and core modules depend on the API contracts; the Gradle plugin composes the modules into the consumer-facing Gradle task.

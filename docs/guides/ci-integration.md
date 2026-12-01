@@ -1,36 +1,34 @@
-# CI/CD Integration Guide
+# CI integration
 
-Integrate ViewLint into GitHub Actions, GitLab CI, or Bitbucket Pipelines.
+ViewLint can run as a normal Gradle verification task in CI. The plugin does not require an emulator or external service.
 
-## GitHub Actions Integration
+## GitHub Actions example
 
 ```yaml
-name: ViewLint Adaptive UI Audit
-
+name: ViewLint
 on:
-  push:
-    branches: [ main ]
   pull_request:
+  push:
     branches: [ main ]
 
 jobs:
-  audit:
+  adaptive-ui-analysis:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@v4
+      - uses: actions/setup-java@v4
         with:
+          distribution: temurin
           java-version: '21'
-          distribution: 'temurin'
-
-      - name: Run ViewLint Audit
+      - name: Run ViewLint
         run: ./gradlew viewlint
-
-      - name: Upload SARIF Report to GitHub Security Tab
-        uses: github/codeql-action/upload-sarif@v3
+      - name: Upload SARIF
         if: always()
+        uses: github/codeql-action/upload-sarif@v3
         with:
           sarif_file: build/reports/viewlint/viewlint-report.sarif
 ```
+
+To make ViewLint part of the normal verification lifecycle, keep `runOnCheck = true` and run `./gradlew check`.
+
+Configure the desired SARIF output in `reportFormats`. If SARIF is not selected, the upload step will not find a report. Configure an appropriate `failOn` or nested `qualityGate` policy if findings should fail the job.
