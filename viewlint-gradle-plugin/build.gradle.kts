@@ -9,6 +9,7 @@ dependencies {
     implementation(project(":viewlint-api"))
     implementation(project(":viewlint-core"))
     implementation(project(":viewlint-analyzer"))
+    compileOnly("com.android.tools.build:gradle-api:8.13.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation(gradleTestKit())

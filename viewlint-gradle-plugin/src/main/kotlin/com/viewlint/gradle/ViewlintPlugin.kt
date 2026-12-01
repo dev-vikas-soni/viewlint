@@ -1,5 +1,8 @@
 package com.viewlint.gradle
 
+import com.android.build.api.artifact.SingleArtifact
+import com.android.build.api.dsl.CommonExtension
+import com.android.build.api.variant.AndroidComponentsExtension
 import com.viewlint.analyzer.ManifestPlatformResolver
 import com.viewlint.analyzer.ViewlintRuleRegistry
 import com.viewlint.api.ViewlintFinding
@@ -138,6 +141,20 @@ abstract class ViewlintTask : DefaultTask() {
     @get:PathSensitive(RELATIVE)
     abstract val baselineFile: RegularFileProperty
 
+    @get:Input
+    abstract val variantName: Property<String>
+
+    @get:Input
+    abstract val variantBuildType: Property<String>
+
+    @get:Input
+    abstract val variantProductFlavors: ListProperty<String>
+
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val mergedManifestFile: RegularFileProperty
+
     @get:Optional
     @get:Input
     abstract val agpTargetSdk: Property<Int>
@@ -210,7 +227,15 @@ abstract class ViewlintTask : DefaultTask() {
         val baseFile = baselineFile.orNull?.asFile
         val projectName = targetProjectDir.get().asFile.name
 
-        val manifests = discoverManifests(root)
+        val manifests = if (mergedManifestFile.isPresent) {
+            val merged = mergedManifestFile.get().asFile
+            if (!merged.isFile) {
+                throw GradleException("Merged manifest for variant '${variantName.getOrElse("unknown")}' does not exist: ${merged.absolutePath}")
+            }
+            listOf(merged.toPath())
+        } else {
+            discoverManifests(root)
+        }
         val layouts = discoverLayouts(root)
         val kotlinSources = discoverKotlinSources(root)
 
@@ -633,6 +658,9 @@ class ViewlintPlugin : Plugin<Project> {
             task.reportFormats.set(extension.reportFormats)
             task.outputDirectory.set(project.file(extension.outputDir))
             task.failOn.set(extension.failOn)
+            task.variantName.convention("project")
+            task.variantBuildType.convention("")
+            task.variantProductFlavors.convention(emptyList())
             if (extension.baselineFile != null) {
                 task.baselineFile.set(project.file(extension.baselineFile!!))
             }
@@ -640,7 +668,6 @@ class ViewlintPlugin : Plugin<Project> {
             task.customRulesEnabled.set(extension.customRules.enabled)
             task.disabledRuleIds.set(extension.customRules.disabledRules)
             task.ruleOptionsMap.set(extension.customRules.ruleOptions)
-
             task.qgEnabled.set(extension.qualityGate.enabled)
             task.qgMaxCritical.set(extension.qualityGate.maxCriticalFindings)
             task.qgMaxHigh.set(extension.qualityGate.maxHighFindings)
@@ -657,26 +684,15 @@ class ViewlintPlugin : Plugin<Project> {
             task.includeDemos.set(extension.sourceSets.includeDemos)
         }
 
-        val taskProvider = project.tasks.register(
-            "viewlint",
-            ViewlintTask::class.java
-        ) { task ->
+        val taskProvider = project.tasks.register("viewlint", ViewlintTask::class.java) { task ->
             task.description = "Audits Android projects for adaptive UI risks."
             configureTask(task)
         }
-
-        project.tasks.register(
-            "viewlintReport",
-            ViewlintTask::class.java
-        ) { task ->
+        val reportTask = project.tasks.register("viewlintReport", ViewlintTask::class.java) { task ->
             task.description = "Generates ViewLint Adaptive UI reports."
             configureTask(task)
         }
-
-        project.tasks.register(
-            "viewlintQualityGate",
-            ViewlintTask::class.java
-        ) { task ->
+        val qualityGateTask = project.tasks.register("viewlintQualityGate", ViewlintTask::class.java) { task ->
             task.description = "Evaluates ViewLint Adaptive UI quality gates."
             configureTask(task)
         }
@@ -687,60 +703,51 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(taskProvider)
         }
 
-        project.afterEvaluate {
-            val agpPlatform = DefaultAgpPlatformResolverAdapter().resolve(project)
-            val updateAgp: (ViewlintTask) -> Unit = { task ->
-                task.enabled = extension.enabled
-                task.reportFormats.set(extension.reportFormats)
-                task.outputDirectory.set(project.file(extension.outputDir))
-                task.failOn.set(extension.failOn)
-                if (extension.baselineFile != null) {
-                    task.baselineFile.set(project.file(extension.baselineFile!!))
-                }
-                task.ruleClasspath.from(viewlintRulesConfig)
-                task.customRulesEnabled.set(extension.customRules.enabled)
-                task.disabledRuleIds.set(extension.customRules.disabledRules)
-                task.ruleOptionsMap.set(extension.customRules.ruleOptions)
+        val registerAndroidVariants: (String) -> Unit = { pluginId ->
+            project.pluginManager.withPlugin(pluginId) {
+                @Suppress("UNCHECKED_CAST")
+                val androidExtension = project.extensions.getByName("android") as CommonExtension<*, *, *, *, *, *>
+                val compileSdk = DefaultAgpPlatformResolverAdapter()
+                    .resolve(androidExtension.compileSdk)
+                    ?.compileSdk?.value
+                val components = project.extensions.getByType(AndroidComponentsExtension::class.java)
 
-                task.qgEnabled.set(extension.qualityGate.enabled)
-                task.qgMaxCritical.set(extension.qualityGate.maxCriticalFindings)
-                task.qgMaxHigh.set(extension.qualityGate.maxHighFindings)
-                task.qgMaxMedium.set(extension.qualityGate.maxMediumFindings)
-                task.qgMaxLow.set(extension.qualityGate.maxLowFindings)
-                task.qgMinScore.set(extension.qualityGate.minimumScore)
-                task.qgFailOnNew.set(extension.qualityGate.failOnNewFindings)
-                task.qgFailOnSeverity.set(extension.qualityGate.failOnSeverity)
-                task.qgRulePolicies.set(extension.qualityGate.rulePolicies)
-                task.includeTests.set(extension.sourceSets.includeTests)
-                task.includeAndroidTests.set(extension.sourceSets.includeAndroidTests)
-                task.includeBenchmarks.set(extension.sourceSets.includeBenchmarks)
-                task.includeSamples.set(extension.sourceSets.includeSamples)
-                task.includeDemos.set(extension.sourceSets.includeDemos)
-
-                if (agpPlatform?.targetSdk?.value != null) {
-                    task.agpTargetSdk.set(agpPlatform.targetSdk.value)
-                }
-                if (agpPlatform?.compileSdk?.value != null) {
-                    task.agpCompileSdk.set(agpPlatform.compileSdk.value)
-                }
-            }
-
-            project.tasks.withType(ViewlintTask::class.java).configureEach { task ->
-                updateAgp(task)
-            }
-
-            if (extension.enabled && extension.runOnCheck) {
-                val checkTask = project.tasks.findByName("check")
-                if (checkTask != null) {
-                    checkTask.dependsOn(taskProvider)
-                } else {
-                    project.tasks.register("check") { check ->
-                        check.group = "verification"
-                        check.description = "Verification lifecycle task."
-                        check.dependsOn(taskProvider)
+                components.onVariants(components.selector().all()) { variant ->
+                    val suffix = variant.name.replaceFirstChar { it.uppercase() }
+                    val variantTask = project.tasks.register("viewlint$suffix", ViewlintTask::class.java) { task ->
+                        configureTask(task)
+                        task.variantName.set(variant.name)
+                        task.variantBuildType.set(variant.buildType.orEmpty())
+                        task.variantProductFlavors.set(
+                            variant.productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
+                        )
+                        task.mergedManifestFile.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+                        if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
+                        task.outputDirectory.set(
+                            project.layout.buildDirectory.dir("reports/viewlint/${variant.name}")
+                        )
+                        if (extension.baselineFile != null) {
+                            val baseline = project.file(extension.baselineFile!!)
+                            task.baselineFile.set(baseline.resolveSibling(
+                                "${baseline.nameWithoutExtension}-${variant.name}.${baseline.extension}"
+                            ))
+                        }
                     }
+                    taskProvider.configure { it.enabled = false; it.dependsOn(variantTask) }
+                    reportTask.configure { it.enabled = false; it.dependsOn(variantTask) }
+                    qualityGateTask.configure { it.enabled = false; it.dependsOn(variantTask) }
                 }
             }
+        }
+
+        registerAndroidVariants("com.android.application")
+        registerAndroidVariants("com.android.library")
+        registerAndroidVariants("com.android.dynamic-feature")
+
+        // Applying BasePlugin provides the standard check lifecycle task without afterEvaluate.
+        project.pluginManager.apply("base")
+        if (extension.enabled && extension.runOnCheck) {
+            project.tasks.named("check").configure { it.dependsOn(taskProvider) }
         }
     }
 }
