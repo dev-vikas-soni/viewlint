@@ -209,7 +209,7 @@ object ComposeSourceParser {
                     index++
                     while (index < source.length) {
                         when {
-                            source[index] == '\\\\' -> index = (index + 2).coerceAtMost(source.length)
+                            source[index] == '\\' -> index = (index + 2).coerceAtMost(source.length)
                             source[index] == '"' -> {
                                 index++
                                 break
@@ -227,7 +227,7 @@ object ComposeSourceParser {
                     index++
                     while (index < source.length) {
                         when {
-                            source[index] == '\\\\' -> index = (index + 2).coerceAtMost(source.length)
+                            source[index] == '\\' -> index = (index + 2).coerceAtMost(source.length)
                             source[index] == '\'' -> {
                                 index++
                                 break
