@@ -178,7 +178,7 @@ class AnalyzerPerformanceBenchmarkTest {
         val json = buildString {
             appendLine("{")
             appendLine("  \"schemaVersion\": 1,")
-            appendLine("  \"commit\": \"${System.getenv("GITHUB_SHA") ?: "local"}\",")
+            appendLine("  \"commit\": \"${System.getenv("VIEWLINT_BENCHMARK_COMMIT") ?: System.getenv("GITHUB_SHA") ?: "local"}\",")
             appendLine("  \"javaVersion\": \"${System.getProperty("java.version")}\",")
             appendLine("  \"os\": \"${System.getProperty("os.name")}\",")
             appendLine("  \"architecture\": \"${System.getProperty("os.arch")}\",")
