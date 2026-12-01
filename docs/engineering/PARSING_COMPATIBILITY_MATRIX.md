@@ -1,38 +1,38 @@
 # Kotlin Parsing Compatibility Matrix & Parser Boundary Specification
 
-## Executive Summary
+This matrix describes the lightweight Kotlin/Compose source frontend used by ViewLint 1.1.1. It is a lexical/source-text analyzer, not Kotlin PSI/FIR and not a type-resolved compiler frontend.
 
-ViewLint utilizes a lightweight text-sanitization parser (`ComposeSourceParser.kt`) to extract composables and modifier function calls without invoking the full Kotlin compiler frontend.
+## Supported lexical handling
 
-This document details the exact syntax boundary, supported Kotlin constructs, known parsing edge cases, and the architectural limitations of static analysis.
+| Construct | Status | Behavior / limitation |
+|---|---|---|
+| Standard modifier chains | Supported | Recognizes common dot-call modifier sequences. |
+| Named arguments | Supported | Extracts recognized named dimension arguments. |
+| Range sizing modifiers | Supported | Recognizes common widthIn / heightIn constraints as bounded or flexible dimensions. |
+| Single-line comments | Supported | Masks comments while preserving offsets and line breaks. |
+| Nested block comments | Supported | Masks nested block comments while preserving offsets and line breaks. |
+| Ordinary quoted strings | Supported | Masks string literals to avoid matching code-like text inside them. |
+| Raw triple-quoted strings | Supported | Masks the entire raw string as one literal; embedded quotes do not terminate masking. |
+| Character literals and escaped characters | Supported lexically | Masks character literals and escaped characters while preserving source positions. |
+| Nested braces / lambdas | Supported heuristically | Uses balanced delimiter tracking; this is not compiler parsing. |
+| Nested function calls | Supported heuristically | Tracks parenthesis depth for common call structures. |
+| Multiline modifier chains | Supported heuristically | Preserves source offsets and recognizes common line-separated calls. |
+| Modifier variables and aliases | Limited | A modifier stored in a variable is not generally resolved to every use site. |
+| Extension modifiers | Limited | A hardcoded dimension inside an extension can be detected at its declaration, but semantic propagation to call sites is not guaranteed. |
+| Local/member composables | Partial | Annotation and declaration scanning is lexical; compiler scope and overload resolution are not available. |
+| String-template interpolation | Not analyzed | The containing string literal is masked as a whole, including executable interpolation expressions. |
+| Type aliases, overload resolution, imported symbols | Not resolved | The parser does not establish the semantic identity of referenced symbols. |
+| Complex Kotlin grammar / malformed source | Not guaranteed | Unsupported syntax may be missed or heuristically misinterpreted; absence of a finding is not proof of safety. |
 
----
+## Parser reliability contract
 
-## 1. Kotlin Syntax Construct Compatibility Matrix
+- Source offsets and line breaks are preserved during lexical masking so findings can point back to the original source.
+- Comments, ordinary strings, raw strings, nested block comments, character literals, and escaped characters must not create phantom modifier or composable matches.
+- Regression tests cover fake declarations and modifier calls embedded in comments and literals.
+- This parser does not claim compiler-grade syntax correctness, symbol resolution, or complete analysis of interpolation expressions.
 
-| Kotlin Language Feature | Example Construct | Support Status | Parsing Behavior & Limitation |
-|---|---|---|---|
-| **Standard Modifier Chains** | `Modifier.fillMaxWidth().padding(16.dp)` | **Supported** | Cleanly tokenized dot-call sequence. |
-| **Named Arguments** | `Modifier.width(width = 200.dp)` | **Supported** | Recognized via regex parameter matching. |
-| **Range Sizing Modifiers** | `Modifier.widthIn(min = 100.dp, max = 300.dp)` | **Supported** | Recognized as flexible modifier, exempted from `FF007`. |
-| **Single-Line Comments** | `// Modifier.width(300.dp)` | **Supported** | Stripped by `sanitizeKotlinSource`. |
-| **Multi-Line Comments** | `/* Modifier.width(300.dp) */` | **Supported** | Stripped by `sanitizeKotlinSource`. |
-| **Double-Quoted Strings** | `Text("Padding 16.dp")` | **Supported** | Sanitized out to prevent false modifier detection inside strings. |
-| **Triple-Quoted Strings** | `"""val x = "16.dp""""` | **Partial** | Sanitizer treats inner `"` as string boundary. May leave trailing tokens. |
-| **Character Literals** | `val c = '"'` or `val c = '{'` | **Partial** | Escaped quotes or braces in `Char` literals can corrupt brace counting. |
-| **Nested Braces in Lambdas** | `Column { if(x) { Box { ... } } }` | **Supported** | Balanced brace depth tracking `braceCount`. |
-| **Nested Function Calls** | `Modifier.padding(if(x) 8.dp else 16.dp)` | **Supported** | Parenthesis depth balance tracking `parenCount`. |
-| **Modifier Variables** | `val m = Modifier.width(300.dp)` | **Limited** | Modifier tokenized within file, but disconnected from composable call site. |
-| **Extension Modifiers** | `fun Modifier.mySize() = this.width(200.dp)` | **Limited** | Hardcoded dimension detected in extension function, but not at usage site. |
-| **Multiline Modifiers** | `Modifier\n.width(200.dp)\n.height(300.dp)` | **Supported** | Sanitizer joins lines before dot-call extraction. |
-| **Local / Member Composables**| `class Screen { @Composable fun Content() }` | **Supported** | Function scanner tracks `@Composable` annotations regardless of outer class. |
+## Fundamental limitations
 
----
+Even compiler-backed PSI/FIR analysis cannot infer product intent from a fixed dimension alone. ViewLint therefore treats static findings as evidence-based risk signals, not proof of runtime breakage.
 
-## 2. Fundamental Limitations of Static Analysis (PSI / FIR)
-
-> [!IMPORTANT]
-> **Static Analysis & PSI / FIR Boundaries**:
-> While migrating to a full Kotlin Compiler PSI / FIR backend in future major versions will eliminate syntax parsing edge cases (such as multiline trailing lambdas or comment stripping), **PSI / FIR compiler resolution cannot guarantee zero false positives**.
->
-> AST and symbol resolution can determine exact modifier types and variable reference chains, but **cannot establish whether a specific fixed dimension (e.g. `width(320.dp)`) represents an intentional design decision or an adaptive UI defect**. Static analysis provides defensible heuristics, but final adaptation decisions require human design intent.
+For current implementation details and regression requirements, see [Static Analysis Reliability](STATIC_ANALYSIS_RELIABILITY.md).
