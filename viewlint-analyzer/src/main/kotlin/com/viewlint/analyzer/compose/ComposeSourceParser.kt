@@ -102,7 +102,8 @@ data class ParsedComposable(
 data class ParsedKotlinFile(
     val file: File,
     val composables: List<ParsedComposable>,
-    val error: String? = null
+    val error: String? = null,
+    val warnings: List<String> = emptyList()
 )
 
 object ComposeSourceParser {
@@ -128,7 +129,8 @@ object ComposeSourceParser {
             val rawText = file.readText()
             val sanitizedText = sanitizeKotlinSource(rawText)
             val composables = extractComposables(sanitizedText)
-            ParsedKotlinFile(file, composables)
+            val warnings = findUnsupportedComposableWarnings(sanitizedText)
+            ParsedKotlinFile(file, composables, warnings = warnings)
         } catch (e: Exception) {
             ParsedKotlinFile(file, emptyList(), e.message ?: "Parsing exception")
         }
@@ -156,6 +158,38 @@ object ComposeSourceParser {
      * interpolations is intentionally not analyzed until the Compose frontend has structured syntax
      * support for it.
      */
+    /**
+     * Identifies block-bodied extraction gaps that would otherwise look like a clean parse.
+     * This is a lexical warning only; it does not attempt to parse the expression body.
+     */
+    private fun findUnsupportedComposableWarnings(source: String): List<String> {
+        val lines = source.lines()
+        val warnings = linkedSetOf<String>()
+
+        lines.forEachIndexed { annotationLine, line ->
+            if (!line.contains("@Composable")) return@forEachIndexed
+
+            val declarationLine = (annotationLine..minOf(annotationLine + 12, lines.lastIndex))
+                .firstOrNull { lines[it].contains("fun ") } ?: return@forEachIndexed
+            val signature = StringBuilder()
+            val functionName = Regex("fun\\s+([a-zA-Z0-9_]+)")
+                .find(lines[declarationLine])
+                ?.groupValues
+                ?.get(1) ?: return@forEachIndexed
+
+            for (index in declarationLine..minOf(declarationLine + 40, lines.lastIndex)) {
+                signature.append(lines[index]).append('\n')
+                val bodyStart = Regex("\\)\\s*(\\{|=)").find(signature.toString()) ?: continue
+                if (bodyStart.groupValues[1] == "=") {
+                    warnings += "Expression-bodied composable '$functionName' is not analyzed by the current block-body extractor."
+                }
+                break
+            }
+        }
+
+        return warnings.toList()
+    }
+
     private fun sanitizeKotlinSource(source: String): String {
         val masked = CharArray(source.length) { ' ' }
         var index = 0
