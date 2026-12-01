@@ -25,6 +25,7 @@ This documentation describes the behavior shipped in ViewLint 1.1.1. Source code
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 - [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
 - [M1 closeout audit and remaining evidence gaps](engineering/M1_CLOSEOUT_AUDIT.md)
+- [Built-in rule contract matrix (FF001–FF011)](engineering/RULE_CONTRACT_MATRIX.md)
 
 ## Product direction
 
