@@ -39,7 +39,7 @@ class ViewlintEngine @JvmOverloads constructor(
             listOf(finding.ruleId, finding.file, finding.line.toString(), finding.evidence, finding.message.take(60))
         }
 
-        return uniqueFindings.sortedWith(
+        uniqueFindings.sortedWith(
             compareBy(
                 { it.ruleId },
                 { it.file }
