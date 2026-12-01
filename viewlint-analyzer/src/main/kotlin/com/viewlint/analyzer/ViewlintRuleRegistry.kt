@@ -9,6 +9,7 @@ import com.viewlint.core.ViewlintRule
 object ViewlintRuleRegistry {
 
     fun defaultRules(): List<ViewlintRule> = listOf(
+        InputAnalysisDiagnosticsRule(),
         OrientationRestrictionAnalyzer(),
         AspectRatioAnalyzer(),
         FixedRootWidthAnalyzer(),
