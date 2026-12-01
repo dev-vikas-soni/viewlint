@@ -47,7 +47,7 @@ These pieces are **internal groundwork only**. They are not currently connected 
 | Milestone | Focus | Outcome | Status |
 |---|---|---|---|
 | M0 | 1.1.1 stable foundation | Reliable static Gradle plugin and documented boundaries | Shipped |
-| M1 | Static analysis trust | Better parser correctness, false-positive controls, rule evidence, regression corpus | Planned |
+| M1 | Static analysis trust | Better parser correctness, false-positive controls, rule evidence, regression corpus | In progress |
 | M2 | Semantic UI model | Shared normalized representation for XML and Compose | Planned |
 | M3 | Platform and variant intelligence | Variant-aware manifests/resources and explicit environment conditions | Planned |
 | M4 | Scenario planning | Risk-driven adaptive test matrix and preview/screenshot evidence discovery | Planned |
