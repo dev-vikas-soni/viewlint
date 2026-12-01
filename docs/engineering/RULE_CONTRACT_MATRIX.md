@@ -113,7 +113,7 @@
 - Manifest rules analyze source manifests before AGP manifest merging. Library manifest contributions, merger priority, placeholders, and tools:node overrides are not reconstructed here.
 - XML layout parsing is namespace-aware and secure, with source-line mapping, but resource references and Android resource selection are not fully evaluated.
 - Compose parsing masks comments and literals while preserving offsets, but does not implement Kotlin grammar, compiler symbol resolution, overload/type resolution, or complete string-template interpolation analysis.
-- The non-FF `INPUT` diagnostic reports XML layouts that fail secure parsing and Kotlin sources that cannot be read/lexically processed. It does not diagnose arbitrary Kotlin syntax errors or unsupported grammar that the lexical parser does not recognize as an error; those remain bounded by the Compose parser limitations above.
+- The non-FF `INPUT` diagnostic reports XML layouts that fail secure parsing, Kotlin sources that cannot be read, and `@Composable` declarations that the lexical extractor cannot confidently recognize (including expression-bodied or unclosed block bodies). Partial findings from supported declarations in the same file are retained. This is not Kotlin compiler validation and does not diagnose every unsupported grammar construct or unresolved symbol.
 - Kotlin source parsing is heuristic. A missing finding means “no recognized pattern was found,” not “the source is proven adaptive.”
 
 ## Test inventory and links
@@ -122,7 +122,7 @@
 - XML rule tests: `LayoutAnalyzersTest.kt`, `AspectRatioAnalyzerTest.kt`, `OrientationRestrictionAnalyzerTest.kt`, `ResizabilityCompatibilityAnalyzerTest.kt`.
 - Compose rule tests: `ComposeAnalyzersTest.kt`, `ComposeSourceParserTest.kt`.
 - Parser security and manifest scope tests: `SecureXmlParserTest.kt`, `ManifestParserIntegrationTest.kt`, `ManifestOptOutScopeTest.kt`.
-- Input completeness diagnostics: `InputAnalysisDiagnosticsRuleTest.kt`, `ViewlintRuleRegistryTest.kt`.
+- Input completeness and unsupported Compose declaration diagnostics: `InputAnalysisDiagnosticsRuleTest.kt`, `ComposeSourceParserTest.kt`, `ViewlintRuleRegistryTest.kt`.
 - External source regression corpus: `viewlint-analyzer/src/test/resources/external-corpus/README.md` and `ExternalProjectCorpusTest.kt`.
 
 This matrix is an implementation contract snapshot. When a rule changes, update its tests and this matrix together. Do not use it as a substitute for the external corpus, independent review, or measured performance evidence.
