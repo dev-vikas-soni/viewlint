@@ -796,7 +796,7 @@ class ComposeAnalyzersTest {
         val dir = Files.createTempDirectory("viewlint-ff009-substantial-body").toFile()
         val ktFile = File(dir, "src/main/java/com/example/LongContentScreen.kt")
         ktFile.parentFile.mkdirs()
-        val content = (1..24).joinToString("\\n") { """    Text("Content section $it")""" }
+        val content = (1..24).joinToString("\n") { """    Text("Content section $it")""" }
         ktFile.writeText(
             """
             package com.example
