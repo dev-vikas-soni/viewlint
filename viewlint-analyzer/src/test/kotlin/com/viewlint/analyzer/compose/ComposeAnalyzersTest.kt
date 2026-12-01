@@ -708,7 +708,7 @@ class ComposeAnalyzersTest {
             }
 
             @Composable
-            fun AdaptiveBookmarksScreen() {
+            fun BookmarksScreen() {\n                Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {\n                    BookmarksGrid()\n                }\n            }\n\n            @Composable\n            fun BookmarksGrid() {
                 LazyVerticalStaggeredGrid(
                     columns = StaggeredGridCells.Adaptive(300.dp),
                     modifier = Modifier.fillMaxSize().padding(16.dp),
@@ -721,7 +721,7 @@ class ComposeAnalyzersTest {
 
         try {
             val parsed = ComposeSourceParser.parse(ktFile)
-            val adaptive = parsed.composables.single { it.name == "AdaptiveBookmarksScreen" }
+            val adaptive = parsed.composables.single { it.name == "BookmarksGrid" }
             assertTrue(adaptive.hasAdaptiveCues)
             assertTrue(adaptive.hasInternalScroll)
 
