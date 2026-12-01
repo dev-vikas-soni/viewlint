@@ -1,0 +1,29 @@
+# Pinned external Android UI regression corpus
+
+This corpus contains selected, unmodified source files from Apache-2.0 Android projects. The tests exercise the ViewLint analyzers directly against these files; they do not build the upstream applications, execute emulator scenarios, or establish statistically representative production precision/recall.
+
+## Pinned projects and source files
+
+| Project | Immutable commit | Source files | Purpose |
+|---|---|---|---|
+| [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/activity_main.xml`, `mobile/src/main/res/layout-w720dp/activity_main.xml` | Base + wide-window navigation layout pair; negative controls for FF003/FF004/FF005/FF006. |
+| [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/event_card_content.xml`, `mobile/src/main/res/layout-w500dp/event_card_content.xml` | Base + medium-width event-card pair; validates variant pairing and flexible ConstraintLayout sizing. |
+| [Now in Android](https://github.com/android/nowinandroid) | `2982e63cb691ad49cd009aab43dc206fee6699c2` | `feature/bookmarks/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/bookmarks/impl/BookmarksScreen.kt` | Delegated `BookmarksScreen` / `BookmarksGrid` using `StaggeredGridCells.Adaptive`; negative control for FF009 and scroll/adaptive cue extraction. |
+
+The checked-in files retain their upstream Apache-2.0 copyright and license headers. The repository license for each source is Apache-2.0 at the pinned revision.
+
+## Test classifications
+
+- The two I/O Schedule resource pairs are expected to produce no findings for FF003, FF004, FF005, or FF006 in the selected files.
+- The Now in Android Bookmarks screen delegates its adaptive behavior to `BookmarksGrid`, which uses `StaggeredGridCells.Adaptive`. FF009 must not report the screen as lacking adaptive handling.
+- These are source-reviewed negative controls. They do not count as independent reviewer labels or prove the absence of all possible UI defects.
+
+## Reproduction
+
+Run the analyzer test suite using the repository's standard Gradle test task. `ExternalProjectCorpusTest` loads only the pinned files checked into `src/test/resources/external-corpus`; no network access or mutable upstream branch is required.
+
+## Limitations and next additions
+
+- This is an initial curated corpus, not a complete project scan.
+- It currently covers XML Views and Compose, but not every rule or every source file in the pinned projects.
+- The source review is not independent double review. A broader corpus should include more projects, explicit TP/FP/FN/Unverified labels, exact source scopes, raw analyzer output, and reconciled counts before calculating precision or recall.
