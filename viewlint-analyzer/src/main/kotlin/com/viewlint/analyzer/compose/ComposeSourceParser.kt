@@ -262,37 +262,75 @@ object ComposeSourceParser {
             if (line.startsWith("@Composable") || line.contains("@Composable")) {
                 var funcName: String? = null
                 val funcTextBuilder = StringBuilder()
-                var braceCount = 0
-                var foundOpeningBrace = false
+                var foundFunction = false
+                var foundParameterList = false
+                var parameterDepth = 0
+                var signatureComplete = false
+                var foundBody = false
+                var bodyDepth = 0
+                var bodyComplete = false
                 val startLine = i + 1
 
                 for (j in i until lines.size) {
-                    val l = lines[j]
-                    funcTextBuilder.append(l).append("\n")
+                    val currentLine = lines[j]
+                    funcTextBuilder.append(currentLine).append("\n")
 
-                    if (funcName == null && l.contains("fun ")) {
-                        val match = Regex("fun\\s+([a-zA-Z0-9_]+)").find(l)
+                    var scanStart = 0
+                    if (!foundFunction) {
+                        val match = Regex("\\bfun\\s+([a-zA-Z0-9_]+)").find(currentLine)
                         if (match != null) {
                             funcName = match.groupValues[1]
+                            foundFunction = true
+                            scanStart = match.range.last + 1
                         }
                     }
 
-                    for (char in l) {
-                        if (char == '{') {
-                            if (!foundOpeningBrace) foundOpeningBrace = true
-                            braceCount++
-                        } else if (char == '}') {
-                            braceCount--
+                    if (foundFunction && !bodyComplete) {
+                        for (column in scanStart until currentLine.length) {
+                            val char = currentLine[column]
+
+                            if (!signatureComplete) {
+                                if (!foundParameterList) {
+                                    if (char == '(') {
+                                        foundParameterList = true
+                                        parameterDepth = 1
+                                    }
+                                } else {
+                                    when (char) {
+                                        '(' -> parameterDepth++
+                                        ')' -> {
+                                            parameterDepth--
+                                            if (parameterDepth == 0) signatureComplete = true
+                                        }
+                                    }
+                                }
+                            } else if (!foundBody) {
+                                if (char == '{') {
+                                    foundBody = true
+                                    bodyDepth = 1
+                                }
+                            } else {
+                                when (char) {
+                                    '{' -> bodyDepth++
+                                    '}' -> {
+                                        bodyDepth--
+                                        if (bodyDepth == 0) {
+                                            bodyComplete = true
+                                            break
+                                        }
+                                    }
+                                }
+                            }
                         }
                     }
 
-                    if (foundOpeningBrace && braceCount == 0) {
+                    if (bodyComplete) {
                         i = j
                         break
                     }
                 }
 
-                if (funcName != null) {
+                if (funcName != null && bodyComplete) {
                     val funcText = funcTextBuilder.toString()
                     val chains = extractModifierChains(funcText)
                     val modifierCalls = chains.flatMap { it.calls }
