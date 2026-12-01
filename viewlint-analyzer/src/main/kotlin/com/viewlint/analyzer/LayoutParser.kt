@@ -1,10 +1,12 @@
 package com.viewlint.analyzer
 
-import org.w3c.dom.Element
-import org.w3c.dom.Node
+import org.xml.sax.Attributes
+import org.xml.sax.Locator
+import org.xml.sax.SAXParseException
+import org.xml.sax.helpers.DefaultHandler
 import java.io.File
 import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
+import javax.xml.parsers.SAXParserFactory
 
 data class LayoutNode(
     val tagName: String,
@@ -13,7 +15,8 @@ data class LayoutNode(
     val weight: String?,
     val isScrollContainer: Boolean,
     val attributes: Map<String, String>,
-    val children: List<LayoutNode>
+    val children: List<LayoutNode>,
+    val line: Int = 1
 )
 
 data class ParsedLayout(
@@ -24,7 +27,7 @@ data class ParsedLayout(
 
 object LayoutParser {
 
-    private val androidNamespace = "http://schemas.android.com/apk/res/android"
+    private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
     fun parse(file: File): ParsedLayout {
         if (!file.exists() || !file.isFile) {
@@ -32,75 +35,108 @@ object LayoutParser {
         }
 
         return try {
-            val factory = DocumentBuilderFactory.newInstance().apply {
+            val factory = SAXParserFactory.newInstance().apply {
                 isNamespaceAware = true
+                isXIncludeAware = false
                 setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                try {
-                    setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
-                } catch (_: Exception) {
-                }
+                setFeature("http://apache.org/xml/features/disallow-doctype-decl", true)
+                setFeature("http://xml.org/sax/features/external-general-entities", false)
+                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false)
             }
 
-            val doc = factory.newDocumentBuilder().parse(file)
-            val rootElement = doc.documentElement ?: return ParsedLayout(file, null, "Empty document element")
-            val rootNode = parseNode(rootElement)
-            ParsedLayout(file, rootNode)
+            val handler = LayoutHandler()
+            val reader = factory.newSAXParser().xmlReader.apply {
+                setFeature("http://xml.org/sax/features/external-general-entities", false)
+                setFeature("http://xml.org/sax/features/external-parameter-entities", false)
+                setProperty(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+                setProperty(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+                contentHandler = handler
+                errorHandler = handler
+            }
+            reader.parse(file.toURI().toString())
+
+            val root = handler.root
+                ?: return ParsedLayout(file, null, "Empty document element")
+            ParsedLayout(file, root)
+        } catch (e: SAXParseException) {
+            ParsedLayout(file, null, "XML parse error at line ${e.lineNumber}, column ${e.columnNumber}: ${e.message}")
         } catch (e: Exception) {
             ParsedLayout(file, null, e.message ?: "XML parsing exception")
         }
     }
 
-    private fun parseNode(element: Element): LayoutNode {
-        val tagName = element.tagName
-        val width = element.getAttributeNS(androidNamespace, "layout_width")
-            .ifEmpty { element.getAttribute("android:layout_width") }
-        val height = element.getAttributeNS(androidNamespace, "layout_height")
-            .ifEmpty { element.getAttribute("android:layout_height") }
-        val weight = element.getAttributeNS(androidNamespace, "layout_weight")
-            .ifEmpty { element.getAttribute("android:layout_weight") }
+    private class MutableLayoutNode(
+        val tagName: String,
+        val attributes: Map<String, String>,
+        val line: Int,
+        val children: MutableList<LayoutNode> = mutableListOf()
+    ) {
+        fun freeze(): LayoutNode {
+            val width = attributes["android:layout_width"]
+            val height = attributes["android:layout_height"]
+            val weight = attributes["android:layout_weight"]
+            val scrollContainer = tagName.contains("ScrollView", ignoreCase = true) ||
+                tagName.contains("HorizontalScrollView", ignoreCase = true) ||
+                tagName.contains("NestedScrollView", ignoreCase = true) ||
+                tagName.contains("RecyclerView", ignoreCase = true) ||
+                tagName.contains("ViewPager", ignoreCase = true)
 
-        val isScrollContainer = tagName.contains("ScrollView", ignoreCase = true) ||
-            tagName.contains("HorizontalScrollView", ignoreCase = true) ||
-            tagName.contains("NestedScrollView", ignoreCase = true) ||
-            tagName.contains("RecyclerView", ignoreCase = true) ||
-            tagName.contains("ViewPager", ignoreCase = true)
+            return LayoutNode(
+                tagName = tagName,
+                width = width,
+                height = height,
+                weight = weight,
+                isScrollContainer = scrollContainer,
+                attributes = attributes,
+                children = children.toList(),
+                line = line
+            )
+        }
+    }
 
-        val attrs = mutableMapOf<String, String>()
-        val attrMap = element.attributes
-        if (attrMap != null) {
-            for (i in 0 until attrMap.length) {
-                val attr = attrMap.item(i)
-                attrs[attr.nodeName] = attr.nodeValue
-            }
+    private class LayoutHandler : DefaultHandler() {
+        private val stack = ArrayDeque<MutableLayoutNode>()
+        var root: LayoutNode? = null
+            private set
+        private var locator: Locator? = null
+
+        override fun setDocumentLocator(locator: Locator) {
+            this.locator = locator
         }
 
-        val children = mutableListOf<LayoutNode>()
-        val childNodes = element.childNodes
-        if (childNodes != null) {
-            for (i in 0 until childNodes.length) {
-                val child = childNodes.item(i)
-                if (child.nodeType == Node.ELEMENT_NODE) {
-                    children.add(parseNode(child as Element))
+        override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
+            val tagName = qName.ifEmpty { localName }
+            val values = linkedMapOf<String, String>()
+
+            for (index in 0 until attributes.length) {
+                val attributeQName = attributes.getQName(index)
+                val attributeLocalName = attributes.getLocalName(index)
+                val attributeUri = attributes.getURI(index)
+                val value = attributes.getValue(index)
+
+                if (attributeQName.isNotEmpty()) values[attributeQName] = value
+                if (attributeUri == ANDROID_NAMESPACE && attributeLocalName.isNotEmpty()) {
+                    values["android:$attributeLocalName"] = value
                 }
             }
+
+            stack.addLast(
+                MutableLayoutNode(
+                    tagName = tagName,
+                    attributes = values,
+                    line = locator?.lineNumber?.coerceAtLeast(1) ?: 1
+                )
+            )
         }
 
-        return LayoutNode(
-            tagName = tagName,
-            width = width.ifEmpty { null },
-            height = height.ifEmpty { null },
-            weight = weight.ifEmpty { null },
-            isScrollContainer = isScrollContainer,
-            attributes = attrs,
-            children = children
-        )
+        override fun endElement(uri: String, localName: String, qName: String) {
+            val completed = stack.removeLast().freeze()
+            if (stack.isEmpty()) {
+                root = completed
+            } else {
+                stack.last().children.add(completed)
+            }
+        }
     }
 }
