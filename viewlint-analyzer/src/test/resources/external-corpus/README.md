@@ -9,13 +9,17 @@ This corpus contains selected, unmodified source files from Apache-2.0 Android p
 | [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/activity_main.xml`, `mobile/src/main/res/layout-w720dp/activity_main.xml` | Base + wide-window navigation layout pair; negative controls for FF003/FF004/FF005/FF006. |
 | [Google I/O Schedule](https://github.com/google/iosched) | `738e1e008096fad5f36612325275e80c33dbe436` | `mobile/src/main/res/layout/event_card_content.xml`, `mobile/src/main/res/layout-w500dp/event_card_content.xml` | Base + medium-width event-card pair; validates variant pairing and flexible ConstraintLayout sizing. |
 | [Now in Android](https://github.com/android/nowinandroid) | `2982e63cb691ad49cd009aab43dc206fee6699c2` | `feature/bookmarks/impl/src/main/kotlin/com/google/samples/apps/nowinandroid/feature/bookmarks/impl/BookmarksScreen.kt` | Delegated `BookmarksScreen` / `BookmarksGrid` using `StaggeredGridCells.Adaptive`; negative control for FF009 and scroll/adaptive cue extraction. |
+| [Android Architecture Components samples](https://github.com/android/architecture-components-samples) | `e849ce3004ccd1132a121cf513bbcb7996d95c30` | `GithubBrowserSample/app/src/main/res/layout/contributor_item.xml`, `repo_item.xml` | Data-binding and ConstraintLayout negative controls; includes a design-time `tools:layout_editor_absoluteX` attribute that must not be treated as Android runtime positioning. |
+| [Sunflower](https://github.com/android/sunflower) | `2a357a31551bb53f3fe80382a9ce6d30bcc8b960` | `app/src/main/res/layout/item_plant_description.xml` | Simple data-binding XML negative control with resource-based padding and flexible dimensions. |
+| [Sunflower](https://github.com/android/sunflower) | `2a357a31551bb53f3fe80382a9ce6d30bcc8b960` | `app/src/main/java/com/google/samples/apps/sunflower/compose/plantlist/PlantListScreen.kt` | Overloaded Compose screen using `GridCells.Fixed(2)`; retained as an FF009 review candidate, not an adjudicated true positive. |
 
 The checked-in files retain their upstream Apache-2.0 copyright and license headers. The repository license for each source is Apache-2.0 at the pinned revision.
 
 ## Test classifications
 
-- The two I/O Schedule resource pairs are expected to produce no findings for FF003, FF004, FF005, or FF006 in the selected files.
+- The two I/O Schedule resource pairs and the selected Architecture Components / Sunflower XML files are expected to produce no findings for FF003, FF004, FF005, or FF006 in the selected files.
 - The Now in Android Bookmarks screen delegates its adaptive behavior to `BookmarksGrid`, which uses `StaggeredGridCells.Adaptive`. FF009 must not report the screen as lacking adaptive handling.
+- The Sunflower PlantListScreen uses `GridCells.Fixed(2)`. The test records the resulting FF009 finding as an unverified review candidate only; it is not included in any precision/recall calculation.
 - These are source-reviewed negative controls. They do not count as independent reviewer labels or prove the absence of all possible UI defects.
 
 ## Reproduction
