@@ -119,4 +119,47 @@ class ComposeSourceParserTest {
         }
     }
 
+
+    @Test
+    fun `parses composables with default lambda parameters before the function body`() {
+        val directory = Files.createTempDirectory("viewlint-compose-default-lambdas").toFile()
+        val sourceFile = File(directory, "DashboardScreen.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+            import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+            import androidx.compose.ui.unit.dp
+
+            @Composable
+            fun DashboardScreen(
+                onAction: () -> Unit = {},
+                onReset: () -> Unit = {},
+            ) {
+                AdaptiveGrid()
+            }
+
+            @Composable
+            fun AdaptiveGrid() {
+                LazyVerticalStaggeredGrid(
+                    columns = StaggeredGridCells.Adaptive(300.dp),
+                ) {}
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parseSources(listOf(sourceFile))
+            val composables = parsed.single().composables
+            val screen = composables.single { it.name == "DashboardScreen" }
+
+            assertEquals(listOf("DashboardScreen", "AdaptiveGrid"), composables.map { it.name })
+            assertTrue("Default lambda arguments must not terminate the composable declaration", screen.text.contains("AdaptiveGrid()"))
+            assertTrue("Adaptive child behavior should be propagated to the screen", screen.hasDelegatedAdaptiveCues)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
