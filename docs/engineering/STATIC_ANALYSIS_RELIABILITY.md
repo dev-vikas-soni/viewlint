@@ -78,7 +78,7 @@ Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified c
 
 ### External corpus and performance
 
-- Added a pinned source subset from Google I/O Schedule, Now in Android, Android Architecture Components samples, and Sunflower: 7 XML resources and 2 Kotlin/Compose sources.
+- Added a pinned source subset from Google I/O Schedule, Now in Android, Android Architecture Components samples, Sunflower, and Adaptive Apps Samples: 7 XML resources and 4 Kotlin/Compose sources across five upstream projects.
 - Added per-analyzer and full-engine benchmark reports with p50/p95 latency and current-thread allocated bytes on JDK 17 and JDK 21.
 - Added an analysis-scoped parse cache. On the curated corpus, full-engine p50 latency fell by approximately 63–73% and current-thread allocation by approximately 78%.
 - These figures are source-subset measurements, not whole-project, peak-RSS, or production accuracy claims.
@@ -86,7 +86,7 @@ Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified c
 ## Remaining M1 investigations
 
 1. Complete the per-rule acceptance matrix with remaining adversarial and cross-file cases, especially FF008 and FF010.
-2. Expand the external corpus and independently adjudicate TP/TN/FP/FN/Unverified with reconciled accounting.
+2. Continue expanding the external corpus and independently adjudicate TP/TN/FP/FN/Unverified with reconciled accounting; the Adaptive Apps Samples addition is source-reviewed regression evidence, not independent double-review evidence.
 3. Define how to surface unsupported Kotlin constructs that the lexical parser cannot currently recognize as incomplete; evaluate compiler-backed syntax support.
 4. Add a larger whole-project/module scale point and decide whether process-level peak RSS is required for M1.
 5. Keep parser/cache benchmark measurements tied to exact commits, corpus revisions, and runner environments.

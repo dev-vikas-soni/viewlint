@@ -12,6 +12,8 @@ This corpus contains selected, unmodified source files from Apache-2.0 Android p
 | [Android Architecture Components samples](https://github.com/android/architecture-components-samples) | `e849ce3004ccd1132a121cf513bbcb7996d95c30` | `GithubBrowserSample/app/src/main/res/layout/contributor_item.xml`, `repo_item.xml` | Data-binding and ConstraintLayout negative controls; includes a design-time `tools:layout_editor_absoluteX` attribute that must not be treated as Android runtime positioning. |
 | [Sunflower](https://github.com/android/sunflower) | `2a357a31551bb53f3fe80382a9ce6d30bcc8b960` | `app/src/main/res/layout/item_plant_description.xml` | Simple data-binding XML negative control with resource-based padding and flexible dimensions. |
 | [Sunflower](https://github.com/android/sunflower) | `2a357a31551bb53f3fe80382a9ce6d30bcc8b960` | `app/src/main/java/com/google/samples/apps/sunflower/compose/plantlist/PlantListScreen.kt` | Overloaded Compose screen using `GridCells.Fixed(2)`; retained as an FF009 review candidate, not an adjudicated true positive. |
+| [Adaptive Apps Samples](https://github.com/android/adaptive-apps-samples) | `fd63bdc8ea013a526d8f651c1c52ba1b428bf257` | `AdaptiveNavigationSample/app/src/main/java/com/google/sample/adaptivenavigationsample/MainActivity.kt` | Real `NavigationSuiteScaffold` navigation sample; source-reviewed FF009 negative control. |
+| [Adaptive Apps Samples](https://github.com/android/adaptive-apps-samples) | `fd63bdc8ea013a526d8f651c1c52ba1b428bf257` | `CanonicalLayouts/feed-compose/app/src/main/java/com/example/feedcompose/ui/screen/SweetsFeed.kt` | `WindowSizeClass` branches and delegated `GridCells.Adaptive` helper; source-reviewed FF009 negative control. |
 
 The checked-in files retain their upstream Apache-2.0 copyright and license headers. The repository license for each source is Apache-2.0 at the pinned revision.
 
@@ -20,11 +22,12 @@ The checked-in files retain their upstream Apache-2.0 copyright and license head
 - The two I/O Schedule resource pairs and the selected Architecture Components / Sunflower XML files are expected to produce no findings for FF003, FF004, FF005, or FF006 in the selected files.
 - The Now in Android Bookmarks screen delegates its adaptive behavior to `BookmarksGrid`, which uses `StaggeredGridCells.Adaptive`. FF009 must not report the screen as lacking adaptive handling.
 - The Sunflower PlantListScreen uses `GridCells.Fixed(2)`. The test records the resulting FF009 finding as an unverified review candidate only; it is not included in any precision/recall calculation.
-- These are source-reviewed negative controls. They do not count as independent reviewer labels or prove the absence of all possible UI defects.
+- Adaptive Apps Samples adds two FF009 negative controls: a navigation screen using `NavigationSuiteScaffold`, and a feed whose `WindowSizeClass`-aware column helper selects `GridCells.Adaptive` for expanded windows. The regression asserts parser cue recognition and absence of FF009 findings for these declarations. In SweetsFeed, the screen's WindowSizeClass signature is the recognized cue; its expression-bodied helper is retained as source context but is not independently parsed.
+- These are source-reviewed negative controls. They do not count as independent reviewer labels or prove the absence of all possible UI defects. The Adaptive Apps Samples addition is a single-review regression expansion, not independent double-review evidence.
 
 ## Reproduction
 
-Run the analyzer test suite using the repository's standard Gradle test task. `ExternalProjectCorpusTest` loads only the pinned files checked into `src/test/resources/external-corpus`; no network access or mutable upstream branch is required.
+Run the analyzer test suite using the repository's standard Gradle test task. `ExternalProjectCorpusTest` and `AdaptiveAppsExternalCorpusTest` load only the pinned files checked into `src/test/resources/external-corpus`; no network access or mutable upstream branch is required.
 
 ## Limitations and next additions
 
