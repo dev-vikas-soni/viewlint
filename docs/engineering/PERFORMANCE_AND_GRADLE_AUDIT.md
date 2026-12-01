@@ -72,10 +72,32 @@ The full-engine case processes a combined context containing one generated manif
 
 The captured before/after reports establish a current analyzer invocation/allocation baseline and quantify the benefit of avoiding repeated parse work. Peak RSS and scaling across larger whole-project fixtures remain separate evidence gaps.
 
+## M1-C multi-module scale and process-memory benchmark
+
+`viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AnalyzerScaleBenchmarkTest.kt` measures the full default engine against deterministic generated project fixtures:
+
+| Modules | Manifests | XML layouts | Kotlin/Compose sources | Total input files |
+|---:|---:|---:|---:|---:|
+| 1 | 1 | 3 | 1 | 5 |
+| 10 | 10 | 30 | 10 | 50 |
+| 50 | 50 | 150 | 50 | 250 |
+
+Each point uses 2 warmups and 5 measured full-engine invocations. The JSON report includes p50/p95 latency, p50/p95 current-thread allocation when available, and finding-count stability. These are synthetic scale fixtures; they do not represent a complete external Android application or production accuracy sample.
+
+Run the paired latency/allocation and process-memory measurement with:
+
+```bash
+bash benchmarks/run_scale_memory_benchmark.sh
+```
+
+The script invokes the test in a fresh `--no-daemon` Gradle process and samples the sum of RSS for Gradle launcher/daemon/test-worker JVMs every 100ms. It writes `m1-scale-process-memory.json` with the maximum sampled aggregate RSS and sample count. This metric is intentionally named *sampled aggregate Gradle JVM RSS*: it is not an unsampled OS-level process-tree peak, retained heap, or native-allocation breakdown. The Kotlin scale report is written to `m1-scale-benchmark.json`.
+
+CI runs the benchmark separately on Temurin JDK 17 and 21 and uploads both JSON reports per matrix job. Results must be compared only with matching commit, JDK, runner, and benchmark dimensions. The larger point is a deterministic stress/scale characterization, not a production capacity guarantee.
+
 ## M1 evidence still required
 
-- Add a larger pinned project/module scale point to assess scaling.
-- Decide whether process-level peak RSS is required for the M1 exit gate.
+- Capture and review the new 1/10/50-module scale points and sampled aggregate Gradle JVM RSS on JDK 17 and 21.
+- Decide whether sampled aggregate Gradle JVM RSS is sufficient for the M1 exit gate or whether a separate unsampled OS-level peak-RSS profiler is still required.
 - Continue investigating remaining input-processing allocations; preserve benchmark output to compare before/after optimizations.
 - Keep historical Gradle command timings separate from analyzer throughput/allocation figures.
 
