@@ -67,6 +67,30 @@ class LayoutRuleBoundaryTest {
     }
 
     @Test
+    fun `FF004 suppresses fixed dimensions on a scroll container node`() {
+        val dir = Files.createTempDirectory("viewlint-ff004-scroll-container").toFile()
+        try {
+            val layout = File(dir, "res/layout/main.xml")
+            layout.parentFile.mkdirs()
+            layout.writeText(
+                """
+                <ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+                    android:layout_width="400dp"
+                    android:layout_height="500dp" />
+                """.trimIndent()
+            )
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(LayoutResource("main", "layout", layout.toPath()))
+            )
+            assertTrue(FixedDimensionAnalyzer().analyze(context).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `FF004 ignores px sp and resource-reference dimensions`() {
         val dir = Files.createTempDirectory("viewlint-ff004-non-dp").toFile()
         try {
