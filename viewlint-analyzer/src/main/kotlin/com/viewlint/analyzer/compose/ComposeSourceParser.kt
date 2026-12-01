@@ -399,7 +399,7 @@ object ComposeSourceParser {
         val childMatch = Regex("\\b${childName}\\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
         val childIdx = childMatch.range.first
 
-        val blockRegex = Regex("\\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\\b[^{]*\\{")
+        val blockRegex = Regex("\\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|LazyHorizontalStaggeredGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\\b[^{]*\\{")
         val matches = blockRegex.findAll(parentText)
 
         var innermostPrimitive = LayoutPrimitive.UNKNOWN
@@ -441,8 +441,8 @@ object ComposeSourceParser {
         return when (keyword) {
             "LazyColumn", "items", "itemsIndexed" -> LayoutPrimitive.LAZY_COLUMN
             "LazyRow" -> LayoutPrimitive.LAZY_ROW
-            "LazyVerticalGrid" -> LayoutPrimitive.LAZY_VERTICAL_GRID
-            "LazyHorizontalGrid" -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
+            "LazyVerticalGrid", "LazyVerticalStaggeredGrid" -> LayoutPrimitive.LAZY_VERTICAL_GRID
+            "LazyHorizontalGrid", "LazyHorizontalStaggeredGrid" -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
             "Column" -> LayoutPrimitive.COLUMN
             "Row" -> LayoutPrimitive.ROW
             "Box" -> LayoutPrimitive.BOX
@@ -462,8 +462,8 @@ object ComposeSourceParser {
         val lower = funcText.lowercase()
         return when {
             lower.contains("scaffold") -> LayoutPrimitive.SCAFFOLD
-            lower.contains("lazyverticalgrid") -> LayoutPrimitive.LAZY_VERTICAL_GRID
-            lower.contains("lazyhorizontalgrid") -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
+            lower.contains("lazyverticalstaggeredgrid") || lower.contains("lazyverticalgrid") -> LayoutPrimitive.LAZY_VERTICAL_GRID
+            lower.contains("lazyhorizontalstaggeredgrid") || lower.contains("lazyhorizontalgrid") -> LayoutPrimitive.LAZY_HORIZONTAL_GRID
             lower.contains("lazycolumn") -> LayoutPrimitive.LAZY_COLUMN
             lower.contains("lazyrow") -> LayoutPrimitive.LAZY_ROW
             lower.contains("boxwithconstraints") -> LayoutPrimitive.BOX_WITH_CONSTRAINTS
@@ -486,7 +486,7 @@ object ComposeSourceParser {
         if (isInput) return ComponentRole.INPUT_SURFACE
 
         if (isLeaf) {
-            val hasContainerStructures = funcText.contains("Column(") || funcText.contains("Row(") || funcText.contains("Card(") || funcText.contains("LazyColumn(")
+            val hasContainerStructures = funcText.contains("Column(") || funcText.contains("Row(") || funcText.contains("Card(") || funcText.contains("LazyColumn(") || funcText.contains("LazyVerticalStaggeredGrid(") || funcText.contains("LazyHorizontalStaggeredGrid(")
             if (!hasContainerStructures) {
                 return ComponentRole.LEAF_OR_SMALL
             }
@@ -676,7 +676,7 @@ object ComposeSourceParser {
 
     private fun findTargetPrimitiveForChain(funcText: String, chainIndex: Int): String? {
         val textBefore = funcText.substring(0, chainIndex).trimEnd()
-        val primitives = listOf("LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid", "Column", "Row", "Box", "Card", "Scaffold")
+        val primitives = listOf("LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid", "LazyVerticalStaggeredGrid", "LazyHorizontalStaggeredGrid", "Column", "Row", "Box", "Card", "Scaffold")
         for (prim in primitives) {
             if (Regex("$prim\\s*\\(\\s*(?:modifier\\s*=\\s*)?$").containsMatchIn(textBefore)) {
                 return prim
@@ -729,7 +729,6 @@ object ComposeSourceParser {
             lowerText.contains("navigationsuitescaffold") ||
             lowerText.contains("navigationrail") ||
             lowerText.contains("gridcells.adaptive") ||
-            lowerText.contains("gridcells.fixed") ||
             lowerText.contains("listdetailpanescaffold") ||
             lowerText.contains("supportingpanescaffold") ||
             lowerText.contains("threepanescaffold") ||
@@ -799,7 +798,10 @@ object ComposeSourceParser {
             lower.contains("rememberscrollstate()") ||
             lower.contains("lazycolumn") ||
             lower.contains("lazyrow") ||
-            lower.contains("lazyverticalgrid")
+            lower.contains("lazyverticalgrid") ||
+            lower.contains("lazyhorizontalgrid") ||
+            lower.contains("lazyverticalstaggeredgrid") ||
+            lower.contains("lazyhorizontalstaggeredgrid")
     }
 
     private fun hasVariableTextContent(funcText: String): Boolean {
@@ -813,6 +815,8 @@ object ComposeSourceParser {
             lower.contains("lazyrow") ||
             lower.contains("lazyverticalgrid") ||
             lower.contains("lazyhorizontalgrid") ||
+            lower.contains("lazyverticalstaggeredgrid") ||
+            lower.contains("lazyhorizontalstaggeredgrid") ||
             lower.contains("verticalscroll") ||
             lower.contains("horizontalscroll") ||
             lower.contains("items(") ||
