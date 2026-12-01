@@ -40,6 +40,33 @@ class LayoutRuleBoundaryTest {
     }
 
     @Test
+    fun `FF003 does not treat an unsupported w500dp qualifier as an adaptive bucket`() {
+        val dir = Files.createTempDirectory("viewlint-ff003-unsupported-bucket").toFile()
+        try {
+            val base = File(dir, "res/layout/main.xml")
+            val variant = File(dir, "res/layout-w500dp/main.xml")
+            base.parentFile.mkdirs()
+            variant.parentFile.mkdirs()
+            base.writeText(fixedRootXml("400dp"))
+            variant.writeText(fixedRootXml("match_parent"))
+
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(
+                    LayoutResource("main", "layout", base.toPath()),
+                    LayoutResource("main", "layout-w500dp", variant.toPath())
+                )
+            )
+            val findings = FixedRootWidthAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertEquals("FF003", findings.single().ruleId)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `FF003 does not pair a width-qualified resource with a different resource name`() {
         val dir = Files.createTempDirectory("viewlint-ff003-name-pairing").toFile()
         try {
