@@ -237,35 +237,7 @@ class AnalyzerScaleBenchmarkTest {
                         modifier = Modifier
                     ) {
                         items(24) { index ->
-                            Text("Module $moduleIndex item ${'
-                        }
-                    }
-                }
-                """.trimIndent()
-            )
-            kotlinSources += source.toPath()
-        }
-
-        val context = ViewlintContext(
-            projectRoot = root.toPath(),
-            manifests = manifests,
-            layouts = layouts,
-            kotlinSources = kotlinSources
-        )
-        return ScaleFixture(
-            moduleCount = moduleCount,
-            root = root.toPath(),
-            context = context,
-            sourceFileCount = manifests.size + layouts.size + kotlinSources.size
-        )
-    }
-
-    private fun percentile(sorted: List<Long>, fraction: Double): Long {
-        val index = (ceil(sorted.size * fraction).toInt() - 1).coerceIn(0, sorted.lastIndex)
-        return sorted[index]
-    }
-}
-}index")
+                            Text("Module $moduleIndex item ${'$'}index")
                         }
                     }
                 }
