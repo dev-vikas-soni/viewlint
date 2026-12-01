@@ -109,7 +109,7 @@ class HardcodedDimensionAnalyzer : ViewlintRule {
     private fun isInherentlyScrollablePrimitive(primitive: String?): Boolean {
         if (primitive == null) return false
         val p = primitive.lowercase()
-        return p == "lazycolumn" || p == "lazyrow" || p == "lazyverticalgrid" || p == "lazyhorizontalgrid"
+        return p == "lazycolumn" || p == "lazyrow" || p == "lazyverticalgrid" || p == "lazyhorizontalgrid" || p == "lazyverticalstaggeredgrid" || p == "lazyhorizontalstaggeredgrid"
     }
 
     private fun parseDpValue(call: String): Double? {
