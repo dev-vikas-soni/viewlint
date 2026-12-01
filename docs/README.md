@@ -23,6 +23,7 @@ This documentation describes the behavior shipped in ViewLint 1.1.1. Source code
 - [Architecture overview](architecture/README.md)
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
+- [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
 
 ## Product direction
 
