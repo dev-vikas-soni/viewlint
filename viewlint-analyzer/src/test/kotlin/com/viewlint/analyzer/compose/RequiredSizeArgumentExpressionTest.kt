@@ -25,7 +25,7 @@ class RequiredSizeArgumentExpressionTest {
 
                 @Composable
                 fun CheckoutScreen(requiredWidth: Dp) {
-                    Column(modifier = Modifier.requiredWidth(requiredWidth)) {
+                    Scaffold(modifier = Modifier.requiredWidth(requiredWidth)) {
                         Text("Checkout")
                     }
                 }
