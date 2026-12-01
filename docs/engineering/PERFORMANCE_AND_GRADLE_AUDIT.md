@@ -90,7 +90,7 @@ Run the paired latency/allocation and process-memory measurement with:
 bash benchmarks/run_scale_memory_benchmark.sh
 ```
 
-The script invokes the test in a fresh `--no-daemon` Gradle process and samples the sum of RSS for Gradle launcher/daemon/test-worker JVMs every 100ms. It writes `m1-scale-process-memory.json` with the maximum sampled aggregate RSS and sample count. This metric is intentionally named *sampled aggregate Gradle JVM RSS*: it is not an unsampled OS-level process-tree peak, retained heap, or native-allocation breakdown. The Kotlin scale report is written to `m1-scale-benchmark.json`.
+The script invokes the test in a fresh `--no-daemon` Gradle process and samples the sum of RSS for Gradle launcher/daemon/test-worker JVMs every 100ms. It writes `m1-scale-process-memory.json` with the maximum sampled aggregate RSS and sample count. This metric is intentionally named *sampled aggregate Gradle JVM RSS*: summing process RSS can double-count shared pages, and the 100ms sampling interval can miss short peaks. It is not an unsampled OS-level process-tree peak, retained heap, or native-allocation breakdown. The Kotlin scale report is written to `m1-scale-benchmark.json`.
 
 CI runs the benchmark separately on Temurin JDK 17 and 21 and uploads both JSON reports per matrix job. Results must be compared only with matching commit, JDK, runner, and benchmark dimensions. The larger point is a deterministic stress/scale characterization, not a production capacity guarantee.
 
