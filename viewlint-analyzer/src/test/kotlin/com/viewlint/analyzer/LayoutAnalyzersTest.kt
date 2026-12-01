@@ -201,4 +201,103 @@ class LayoutAnalyzersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `FixedDimensionAnalyzer respects the 300dp boundary and requires both axes to be fixed large dp values`() {
+        val dir = Files.createTempDirectory("viewlint-ff004-boundaries").toFile()
+        val layoutFile = File(dir, "res/layout/activity_main.xml")
+        layoutFile.parentFile.mkdirs()
+        layoutFile.writeText(
+            """
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">
+                <View android:layout_width="299.9dp" android:layout_height="600dp" />
+                <View android:layout_width="300dp" android:layout_height="300dp" />
+                <View android:layout_width="600dp" android:layout_height="299dp" />
+                <View android:layout_width="300.5dp" android:layout_height="301dp" />
+            </LinearLayout>
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(LayoutResource("activity_main", "layout", layoutFile.toPath()))
+            )
+
+            val findings = FixedDimensionAnalyzer().analyze(context)
+            assertEquals(2, findings.size)
+            assertTrue(findings.all { it.ruleId == "FF004" })
+            assertTrue(findings.all { it.evidence.contains("layout_width") && it.evidence.contains("layout_height") })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `MissingAdaptiveVariantsAnalyzer uses a strict greater than 15 node threshold`() {
+        val dir = Files.createTempDirectory("viewlint-ff005-threshold").toFile()
+        val atLimit = File(dir, "res/layout/at_limit.xml")
+        val overLimit = File(dir, "res/layout/over_limit.xml")
+        atLimit.parentFile.mkdirs()
+        val rootStart = """<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">"""
+        val child = """<View android:layout_width="match_parent" android:layout_height="wrap_content" />"""
+        atLimit.writeText(rootStart + child.repeat(14) + "</LinearLayout>")
+        overLimit.writeText(rootStart + child.repeat(15) + "</LinearLayout>")
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(
+                    LayoutResource("at_limit", "layout", atLimit.toPath()),
+                    LayoutResource("over_limit", "layout", overLimit.toPath())
+                )
+            )
+
+            val findings = MissingAdaptiveVariantsAnalyzer().analyze(context)
+            assertEquals(1, findings.size)
+            assertTrue(findings.single().message.contains("'over_limit'"))
+            assertTrue(findings.single().evidence.contains("16"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `MissingAdaptiveVariantsAnalyzer accepts a distinct adaptive resource variant`() {
+        val dir = Files.createTempDirectory("viewlint-ff005-variant").toFile()
+        val baseLayout = File(dir, "res/layout/activity_main.xml")
+        val adaptiveLayout = File(dir, "res/layout-sw600dp/activity_main.xml")
+        baseLayout.parentFile.mkdirs()
+        adaptiveLayout.parentFile.mkdirs()
+        val rootStart = """<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="match_parent" android:layout_height="match_parent">"""
+        val child = """<View android:layout_width="match_parent" android:layout_height="wrap_content" />"""
+        baseLayout.writeText(rootStart + child.repeat(16) + "</LinearLayout>")
+        adaptiveLayout.writeText(
+            """
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+            """.trimIndent()
+        )
+
+        try {
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(
+                    LayoutResource("activity_main", "layout", baseLayout.toPath()),
+                    LayoutResource("activity_main", "layout-sw600dp", adaptiveLayout.toPath())
+                )
+            )
+
+            assertTrue(MissingAdaptiveVariantsAnalyzer().analyze(context).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }
