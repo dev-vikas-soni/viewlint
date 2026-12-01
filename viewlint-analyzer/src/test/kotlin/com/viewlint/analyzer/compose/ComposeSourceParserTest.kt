@@ -170,7 +170,7 @@ class ComposeSourceParserTest {
             import androidx.compose.runtime.Composable
 
             @Composable
-            fun InlineLabel() = Text("Inline")
+            fun InlineLabel(): Unit = Text("Inline")
 
             @Composable
             fun BlockScreen() {
