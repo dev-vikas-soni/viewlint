@@ -1,6 +1,6 @@
 # Built-in Rule Contract Matrix (M1)
 
-**Scope:** ViewLint 1.1.1 built-in rules, FF001–FF011. This document describes the implementation's actual static detection boundaries; it is not a promise of complete Android UI correctness.
+**Scope:** ViewLint 1.1.1 built-in rules, FF001–FF011. The registry also includes a non-FF `INPUT` diagnostic for files that cannot be parsed/read; it is not part of the built-in FF rule series. This document describes the implementation's actual static detection boundaries; it is not a promise of complete Android UI correctness.
 
 **Analysis model:** findings are source-level risk signals. ViewLint does not inflate XML layouts, execute Compose measurement, resolve all Android resources, inspect final merged manifests, or observe live window bounds.
 
@@ -113,7 +113,7 @@
 - Manifest rules analyze source manifests before AGP manifest merging. Library manifest contributions, merger priority, placeholders, and tools:node overrides are not reconstructed here.
 - XML layout parsing is namespace-aware and secure, with source-line mapping, but resource references and Android resource selection are not fully evaluated.
 - Compose parsing masks comments and literals while preserving offsets, but does not implement Kotlin grammar, compiler symbol resolution, overload/type resolution, or complete string-template interpolation analysis.
-- XML layout analyzers currently skip a layout when parsing fails; they do not yet emit a dedicated first-class “analysis incomplete” diagnostic for every skipped layout.
+- The non-FF `INPUT` diagnostic reports XML layouts that fail secure parsing and Kotlin sources that cannot be read/lexically processed. It does not diagnose arbitrary Kotlin syntax errors or unsupported grammar that the lexical parser does not recognize as an error; those remain bounded by the Compose parser limitations above.
 - Kotlin source parsing is heuristic. A missing finding means “no recognized pattern was found,” not “the source is proven adaptive.”
 
 ## Test inventory and links
@@ -122,6 +122,7 @@
 - XML rule tests: `LayoutAnalyzersTest.kt`, `AspectRatioAnalyzerTest.kt`, `OrientationRestrictionAnalyzerTest.kt`, `ResizabilityCompatibilityAnalyzerTest.kt`.
 - Compose rule tests: `ComposeAnalyzersTest.kt`, `ComposeSourceParserTest.kt`.
 - Parser security and manifest scope tests: `SecureXmlParserTest.kt`, `ManifestParserIntegrationTest.kt`, `ManifestOptOutScopeTest.kt`.
+- Input completeness diagnostics: `InputAnalysisDiagnosticsRuleTest.kt`, `ViewlintRuleRegistryTest.kt`.
 - External source regression corpus: `viewlint-analyzer/src/test/resources/external-corpus/README.md` and `ExternalProjectCorpusTest.kt`.
 
 This matrix is an implementation contract snapshot. When a rule changes, update its tests and this matrix together. Do not use it as a substitute for the external corpus, independent review, or measured performance evidence.
