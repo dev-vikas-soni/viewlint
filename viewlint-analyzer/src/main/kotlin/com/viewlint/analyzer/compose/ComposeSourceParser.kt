@@ -301,20 +301,20 @@ object ComposeSourceParser {
     }
 
     private fun composableAnnotationAliases(sanitizedText: String): Set<String> =
-        Regex("""(?m)^\\s*import\\s+androidx\\.compose\\.runtime\\.Composable\\s+as\\s+([A-Za-z_][A-Za-z0-9_]*)\\s*$""")
+        Regex("""(?m)^\s*import\s+androidx\.compose\.runtime\.Composable\s+as\s+([A-Za-z_][A-Za-z0-9_]*)\s*$""")
             .findAll(sanitizedText)
             .map { it.groupValues[1] }
             .toSet()
 
     private fun isComposableAnnotationLine(line: String, aliases: Set<String>): Boolean {
         if (
-            Regex("""@Composable\\b""").containsMatchIn(line) ||
-            Regex("""@androidx\\.compose\\.runtime\\.Composable\\b""").containsMatchIn(line)
+            Regex("""@Composable\b""").containsMatchIn(line) ||
+            Regex("""@androidx\.compose\.runtime\.Composable\b""").containsMatchIn(line)
         ) {
             return true
         }
         return aliases.any { alias ->
-            Regex("""@${Regex.escape(alias)}\\b""").containsMatchIn(line)
+            Regex("@" + Regex.escape(alias) + "\\b").containsMatchIn(line)
         }
     }
 
