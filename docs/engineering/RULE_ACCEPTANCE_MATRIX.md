@@ -42,4 +42,4 @@
 5. Pinned external examples are regression controls, not automatically ground-truth TP/TN labels.
 6. This matrix is an index. The referenced test assertions and successful CI runs remain authoritative.
 
-**M1-A status: IN PROGRESS pending CI for PR #45 and final audit reconciliation.** The current matrix now maps the previously called-out cases to named assertions or bounded non-goals. It does not close M1-A until the new tests pass on JDK 17 and JDK 21 and the merged main tree is revalidated.
+**M1-A status: COMPLETE for the documented acceptance scope.** PR #45 is merged, and its final-head JDK 17/21 CI run #140 passed, including the analyzer tests and scale/memory benchmark. The limitations above remain explicit; this status does not claim compiler-level Kotlin analysis or coverage beyond the named assertions.
