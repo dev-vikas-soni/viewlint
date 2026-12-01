@@ -36,6 +36,8 @@ class OrientationRestrictionAnalyzer : ViewlintRule {
         "reverseLandscape",
         "sensorPortrait",
         "sensorLandscape",
+        "userPortrait",
+        "userLandscape",
         "locked"
     )
 

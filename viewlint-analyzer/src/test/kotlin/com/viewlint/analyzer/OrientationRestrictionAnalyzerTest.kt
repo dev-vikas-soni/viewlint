@@ -263,4 +263,31 @@ class OrientationRestrictionAnalyzerTest {
 
         return manifest
     }
+
+    @Test
+    fun `detects user constrained portrait and landscape orientations`() {
+        val manifest = createManifest(listOf("userPortrait", "userLandscape"))
+
+        try {
+            val findings = analyzer.analyze(manifest)
+            assertEquals(2, findings.size)
+            assertTrue(findings.all { it.ruleId == "FF001" })
+            assertTrue(findings.any { it.evidence.contains("userPortrait") })
+            assertTrue(findings.any { it.evidence.contains("userLandscape") })
+        } finally {
+            manifest.parentFile.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `does not report orientation modes that allow sensor or user-selected rotation`() {
+        val manifest = createManifest(listOf("unspecified", "user", "fullUser", "sensor", "fullSensor", "behind"))
+
+        try {
+            assertTrue(analyzer.analyze(manifest).isEmpty())
+        } finally {
+            manifest.parentFile.deleteRecursively()
+        }
+    }
+
 }
