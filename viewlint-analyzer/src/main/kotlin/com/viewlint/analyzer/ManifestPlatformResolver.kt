@@ -4,8 +4,6 @@ import com.viewlint.core.MetadataField
 import com.viewlint.core.PlatformContext
 import com.viewlint.core.ResolutionSource
 import java.io.File
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 import org.w3c.dom.Element
 
 object ManifestPlatformResolver {
@@ -19,27 +17,7 @@ object ManifestPlatformResolver {
         }
 
         return try {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                try {
-                    setFeature(
-                        "http://apache.org/xml/features/disallow-doctype-decl",
-                        true
-                    )
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
-                } catch (_: Exception) {
-                }
-            }
-
-            val document = factory.newDocumentBuilder().parse(manifestFile)
+            val document = SecureXmlParser.parse(manifestFile)
 
             // Extract targetSdkVersion and compileSdkVersion
             var targetSdkVal: Int? = null
