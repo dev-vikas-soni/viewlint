@@ -17,9 +17,13 @@ This matrix describes the lightweight Kotlin/Compose source frontend used by Vie
 | Nested braces / lambdas | Supported heuristically | Uses balanced delimiter tracking; this is not compiler parsing. |
 | Nested function calls | Supported heuristically | Tracks parenthesis depth for common call structures. |
 | Multiline modifier chains | Supported heuristically | Preserves source offsets and recognizes common line-separated calls. |
+| Block-bodied composables with default lambda parameters | Supported | Function-body detection starts after the completed parameter list, so default lambda braces are not mistaken for the body. |
+| Overloaded composables | Supported heuristically | Distinct declarations are tracked by source line and calls are matched within function bodies; overload/type resolution is not performed. |
+| Adaptive lazy grids | Supported heuristically | GridCells.Adaptive and StaggeredGridCells.Adaptive are recognized; vertical/horizontal regular and staggered lazy grids are treated as scrollable primitives. GridCells.Fixed is not an adaptive cue. |
+| Expression-bodied composables | Not extracted | The current extractor requires a block body; composables written as `@Composable fun X() = ...` are not analyzed. |
 | Modifier variables and aliases | Limited | A modifier stored in a variable is not generally resolved to every use site. |
 | Extension modifiers | Limited | A hardcoded dimension inside an extension can be detected at its declaration, but semantic propagation to call sites is not guaranteed. |
-| Local/member composables | Partial | Annotation and declaration scanning is lexical; compiler scope and overload resolution are not available. |
+| Local/member composables | Partial | Annotation and declaration scanning is lexical; lexical call relationships are limited to parsed block-bodied functions, and compiler scope/type resolution is unavailable. |
 | String-template interpolation | Not analyzed | The containing string literal is masked as a whole, including executable interpolation expressions. |
 | Type aliases, overload resolution, imported symbols | Not resolved | The parser does not establish the semantic identity of referenced symbols. |
 | Complex Kotlin grammar / malformed source | Not guaranteed | Unsupported syntax may be missed or heuristically misinterpreted; absence of a finding is not proof of safety. |
@@ -30,6 +34,7 @@ This matrix describes the lightweight Kotlin/Compose source frontend used by Vie
 - Comments, ordinary strings, raw strings, nested block comments, character literals, and escaped characters must not create phantom modifier or composable matches.
 - Regression tests cover fake declarations and modifier calls embedded in comments and literals.
 - This parser does not claim compiler-grade syntax correctness, symbol resolution, or complete analysis of interpolation expressions.
+- Expression-bodied composables are currently skipped; this is a known false-negative boundary rather than a successful analysis result.
 
 ## Fundamental limitations
 
