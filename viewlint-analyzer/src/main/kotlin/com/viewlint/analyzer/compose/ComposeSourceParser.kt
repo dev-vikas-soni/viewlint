@@ -284,7 +284,7 @@ object ComposeSourceParser {
                             val body = composableBody(funcTextBuilder.toString())
                             if (body != null) {
                                 foundFunctionBody = true
-                                braceCount = body.count { it == '{' } - body.count { it == '}' }
+                                braceCount = 1 + body.count { it == '{' } - body.count { it == '}' }
                             }
                         } else {
                             braceCount += l.count { it == '{' } - l.count { it == '}' }
