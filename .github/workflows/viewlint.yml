@@ -35,3 +35,32 @@ jobs:
 
       - name: Run Build, Test Suite & Viewlint Audit
         run: ./gradlew check viewlint
+
+  analyzer-performance:
+    name: Analyzer Performance Baseline
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: 'temurin'
+          java-version: '21'
+          cache: 'gradle'
+
+      - name: Grant execute permission for gradlew
+        run: chmod +x gradlew
+
+      - name: Run in-process analyzer benchmark
+        run: |
+          mkdir -p benchmark-results
+          bash benchmarks/run_analyzer_performance_benchmark.sh 2>&1 | tee benchmark-results/analyzer-performance.txt
+
+      - name: Upload benchmark report
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewlint-analyzer-performance-${{ github.sha }}
+          path: benchmark-results/analyzer-performance.txt
+          retention-days: 30
