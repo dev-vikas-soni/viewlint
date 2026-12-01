@@ -16,13 +16,13 @@ class FixedRootWidthAnalyzer : ViewlintRule {
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> {
         if (context.layouts.isEmpty()) return emptyList()
 
-        val qualifiersToCheck = listOf("sw600dp", "w600dp", "land", "sw720dp")
         val layoutsByName = context.layouts.groupBy { it.name }
 
         return buildList {
             val analyzedFiles = mutableSetOf<String>()
 
             for (layout in context.layouts) {
+                if (layout.qualifier != "layout") continue
                 if (!analyzedFiles.add(layout.path.toString())) continue
 
                 val parsed = LayoutParser.parse(layout.path.toFile())
@@ -34,9 +34,10 @@ class FixedRootWidthAnalyzer : ViewlintRule {
                 val isHardcodedDp = width.matches(Regex("^\\d+(\\.\\d+)?dp$"))
                 if (!isHardcodedDp) continue
 
-                val hasAlternatives = layoutsByName[layout.name]?.any { other ->
-                    qualifiersToCheck.any { q -> other.qualifier.contains(q, ignoreCase = true) }
-                } == true
+                val hasAlternatives = AdaptiveLayoutQualifier.hasDistinctWidthVariant(
+                    layout,
+                    layoutsByName[layout.name].orEmpty()
+                )
 
                 if (hasAlternatives) continue
 
