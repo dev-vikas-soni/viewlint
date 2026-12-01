@@ -1,7 +1,6 @@
 package com.viewlint.analyzer
 
 import java.io.StringReader
-import javax.xml.parsers.ParserConfigurationException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.fail
 import org.junit.Test
