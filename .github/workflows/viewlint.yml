@@ -49,6 +49,6 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: m1-analyzer-benchmark-jdk-${{ matrix.java-version }}
+          name: m1-analyzer-benchmark-jdk-${{ matrix['java-version'] }}
           path: viewlint-analyzer/build/reports/viewlint/m1-analyzer-benchmark.json
           if-no-files-found: ignore
