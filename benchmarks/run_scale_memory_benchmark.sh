@@ -43,6 +43,12 @@ if (( GRADLE_EXIT != 0 )); then
   exit "$GRADLE_EXIT"
 fi
 
+SCALE_REPORT="$REPORT_DIR/m1-scale-benchmark.json"
+if [[ ! -f "$SCALE_REPORT" ]]; then
+  echo "Scale benchmark report was not generated: $SCALE_REPORT" >&2
+  exit 1
+fi
+
 if (( PEAK_RSS_KB <= 0 || SAMPLE_COUNT <= 0 )); then
   echo "No Gradle JVM RSS samples were captured; refusing to publish an empty memory measurement." >&2
   exit 1
