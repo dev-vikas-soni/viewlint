@@ -1,75 +1,119 @@
 # M1 Closeout Audit — Static Analysis Trust
 
-**Audit basis:** ViewLint 1.1.1 source tree after PR #7 (merge commit b915404895974b34f4f78d96c8c8504e6f247102).
+**Audit basis:** ViewLint main after PR #30 (squash commit f5c1ce570fe53a3a76eb09cb51024e3b99860d1f).
 
-**Status: NOT COMPLETE.** The parser-hardening and manifest-scope fixes are merged, but the repository does not yet satisfy every M1 exit criterion. This audit deliberately separates completed engineering from evidence that is still missing.
+**Status: NOT COMPLETE.** M1 has made substantial progress in parser correctness, rule contracts, external-source regression coverage, incomplete-input reporting, and analyzer benchmarking. The remaining gaps are evidence quality, parser uncertainty boundaries, and scale/memory characterization. This audit intentionally does not convert partial evidence into a completion claim.
 
 ## Completed M1 slices
 
 | Area | Evidence | Status |
 |---|---|---|
-| Kotlin lexical masking | Compose pre-pass handles raw strings, nested block comments, character literals, escaped characters, and preserves offsets/line breaks; regression tests cover phantom code in literals/comments. | Complete for documented lexical cases |
-| XML layout parsing | Namespace-aware SAX parsing, opening-tag line mapping for multiline tags, namespace-alias handling, and DOCTYPE rejection. | Complete for covered cases |
-| XML parser security | Shared fail-closed DOM/SAX security configuration; required parser protections cannot silently degrade. | Complete for covered providers |
-| Manifest parser security | FF001, FF002, FF011 and manifest platform resolution use shared secure DOM parsing. | Complete for covered cases |
-| Manifest opt-out scope | Application properties are resolved from application direct children; activity overrides remain activity-scoped; PR #7 regression test protects sibling activities. | Complete for covered cases |
-| CI compatibility | Merged reliability slices passed the repository CI matrix on JDK 17 and JDK 21. | Complete for tested matrix |
+| Kotlin lexical masking | Compose pre-pass masks raw strings, nested block comments, character literals, escaped characters, and preserves offsets/line breaks. Phantom declarations inside comments/literals are covered. | Complete for documented lexical cases |
+| Compose declaration boundaries | PR #22 fixes default lambda parameters being mistaken for function-body braces; regression covers a delegated adaptive staggered grid. | Complete for covered signature forms |
+| XML layout parsing | Namespace-aware SAX parsing, opening-tag line mapping for multiline tags, Android namespace-alias normalization, and DOCTYPE rejection. | Complete for covered cases |
+| XML parser security | Shared fail-closed DOM/SAX security configuration; required protections cannot silently degrade. | Complete for covered providers |
+| Manifest parser security and scope | FF001, FF002, FF011 and manifest platform resolution use shared secure DOM parsing. Application compatibility properties remain application-scoped; activity overrides do not leak to siblings. | Complete for covered cases |
+| Rule contracts | PR #21 adds an implementation-checked contract matrix for FF001–FF011, including trigger conditions, suppressions, platform assumptions, and known limitations. | Complete as a contract snapshot |
+| Rule correctness regressions | Merged fixes cover XML Android-namespace aliases (FF006), adaptive qualifier semantics (FF003/FF005), adaptive Compose grid semantics (FF009), delegated Compose overloads (FF009), and user-constrained orientation behavior (FF001). | Complete for reported regressions |
+| Boundary tests | Dedicated tests cover FF004's 300dp/two-axis threshold, FF005's strict greater-than-15 node threshold and width variants, FF006 namespace boundaries, and FF009 modifier-count/substantial-body triggers. | Expanded; not exhaustive |
+| Input completeness | Non-FF INPUT diagnostic reports XML layouts that fail secure parsing and Kotlin sources that cannot be read/lexically processed. | Complete for explicit parse/read failures; not general syntax uncertainty |
+| External source corpus | PRs #24 and #29 pin selected source files from Google I/O Schedule, Now in Android, Android Architecture Components samples, and Sunflower. | Initial curated corpus established |
+| Analyzer performance | PR #30 adds per-analyzer and full-engine p50/p95 latency and per-thread allocation reports on JDK 17 and JDK 21. | First repeatable source-subset baseline captured |
+| CI compatibility | Reliability, corpus, diagnostic, boundary, and benchmark changes pass the repository matrix on JDK 17 and JDK 21. | Complete for tested matrix |
 
 ## Current synthetic benchmark inventory
 
-Source: `viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AccuracyBenchmarkTest.kt`. Here, `isPositiveFixture=true` means valid code expected not to trigger the target rule; `false` means a defect expected to trigger it.
+Source: viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/AccuracyBenchmarkTest.kt. Here, isPositiveFixture=true means valid code expected not to trigger the target rule; false means a defect expected to trigger it.
 
 | Rule | Valid / no-finding controls | Defect / expected-finding fixtures | Total | Coverage note |
 |---|---:|---:|---:|---|
 | FF001 | 1 | 1 | 2 | API 36/37 behavior has additional unit coverage. |
 | FF002 | 1 | 1 | 2 | SDK 23/24/35/36 and manifest inheritance have additional unit coverage. |
-| FF003 | 2 | 1 | 3 | Root variant and fixed-width cases; qualifier/threshold boundaries need expansion. |
-| FF004 | 1 | 1 | 2 | Sparse; add dimension-unit and threshold boundaries. |
-| FF005 | 1 | 1 | 2 | Sparse; add complexity threshold and qualifier/variant boundaries. |
-| FF006 | 1 | 2 | 3 | AbsoluteLayout and coordinate cases; expand negative/adversarial coverage. |
+| FF003 | 2 | 1 | 3 | Root variant and fixed-width cases; dedicated qualifier and boundary tests add coverage. |
+| FF004 | 1 | 1 | 2 | Dedicated tests cover the strict 300dp threshold and require both dimensions. |
+| FF005 | 1 | 1 | 2 | Dedicated tests cover the strict greater-than-15 node threshold and width-variant behavior. |
+| FF006 | 1 | 2 | 3 | Dedicated tests cover custom namespace negatives and Android namespace aliases. |
 | FF007 | 9 | 5 | 14 | Strongest synthetic coverage; dedicated tests include 48/64/65/120/121dp boundaries. |
-| FF008 | 1 | 3 | 4 | Role/severity tests exist; add threshold and modifier interaction boundaries. |
-| FF009 | 6 | 1 | 7 | Adaptive cue controls exist; broaden negative and delegated/cross-file boundaries. |
+| FF008 | 1 | 3 | 4 | Role/severity tests exist; more threshold and modifier-interaction boundaries remain useful. |
+| FF009 | 6 | 1 | 7 | Added fixed-vs-adaptive grid, delegated adaptive, modifier-count, and substantial-body cases; broader syntax/cross-file coverage remains. |
 | FF010 | 3 | 3 | 6 | Dual-axis and leaf-control cases exist; broaden syntax and alias boundaries. |
 | FF011 | 1 | 1 | 2 | Explicit true/false declarations; unit tests cover API 35/36 conditions. |
 | **Total** | **27** | **20** | **47** | Synthetic regression corpus only; not production accuracy evidence. |
 
-This inventory is a snapshot, not a claim of complete boundary coverage. Older documents stating 45 or 46 fixtures are stale.
+This inventory is a snapshot, not a claim of complete boundary coverage. Older documents stating 45 or 46 fixtures are stale. The default registry contains eleven FF rules (FF001–FF011) plus the non-FF INPUT diagnostic; there is no FF012.
+
+## Pinned external corpus
+
+The checked-in corpus is described in viewlint-analyzer/src/test/resources/external-corpus/README.md.
+
+| Project | Pinned revision | Included source subset | Classification |
+|---|---|---|---|
+| Google I/O Schedule | 738e1e008096fad5f36612325275e80c33dbe436 | 4 XML resources (two base/width-qualified pairs) | Negative controls for selected XML layout rules |
+| Now in Android | 2982e63cb691ad49cd009aab43dc206fee6699c2 | 1 Compose source | Negative control for delegated adaptive handling (FF009) |
+| Android Architecture Components samples | e849ce3004ccd1132a121cf513bbcb7996d95c30 | 2 XML resources | Negative controls, including a design-time tools: coordinate attribute |
+| Sunflower | 2a357a31551bb53f3fe80382a9ce6d30bcc8b960 | 1 XML resource and 1 Compose source | XML negative control; fixed-column Compose screen is an unverified FF009 review candidate |
+
+**Accounting:** 7 XML resources, 2 Kotlin/Compose sources, 4 upstream projects. Tests run against checked-in files; they do not build upstream projects or execute emulator scenarios.
+
+This is source-level regression evidence, not a statistically representative production corpus. The Sunflower Compose finding is explicitly unverified and must not be counted as a true positive. The current corpus has not undergone independent double review and does not support precision/recall claims.
+
+## Current analyzer performance baseline
+
+Source: PR #30 benchmark artifacts from CI run 46619530274, commit c6d9efc58ecd426e0fc6bad9456e84e0f9eae745. Both artifacts used Linux x86_64 runners with 4 available processors, 8 warmups, and 30 measured invocations per analyzer case.
+
+| Full engine metric | Temurin JDK 17.0.21.1 | Temurin JDK 21.0.13.1 |
+|---|---:|---:|
+| p50 latency | 17.72 ms | 19.37 ms |
+| p95 latency | 27.35 ms | 28.96 ms |
+| p50 current-thread allocation | 12.28 MB | 12.13 MB |
+| p95 current-thread allocation | 12.28 MB | 12.15 MB |
+| Files per second at p50 | 564.26 | 516.33 |
+
+The full-engine case processes a combined context containing one generated manifest, 7 XML resources, and 2 Kotlin sources. The per-rule measurements are recorded in the downloadable CI JSON artifacts.
+
+These values are a baseline for this specific curated input set and CI environment. They are not peak RSS, retained heap, native allocation, whole-project performance, or a universal performance guarantee. The benchmark includes file I/O and the current analyzers' repeated parsing behavior.
 
 ## Exit-criteria gaps
 
 | M1 exit criterion | Current evidence | Remaining work |
 |---|---|---|
-| Every built-in rule has a documented detection contract and limitations | Eleven rules are registered and documented in the rule catalog; individual contracts vary in depth. | Cross-check every rule page against implementation, including platform assumptions, false-positive and false-negative boundaries. |
-| Every rule has positive, negative, and boundary tests | The synthetic benchmark has 47 fixtures across FF001–FF011 (27 valid/no-finding controls and 20 defect/expected-finding cases). It is not a complete per-rule boundary matrix: FF004, FF005, FF006, and FF009 have sparse boundary coverage. Dedicated unit tests cover additional cases, but are not yet inventoried against a common acceptance matrix. | Maintain an auditable per-rule fixture inventory, add missing negative controls and threshold/platform boundaries, and verify evidence/location assertions. |
-| Regression tests cover known false positives and missed patterns | Compose Reddit-feedback regressions, lexical masking, XML namespace/line, parser security, and manifest opt-out regressions exist. | Expand adversarial fixtures across every rule and parser boundary. |
-| Unsupported/unresolved constructs remain uncertainty, not silently safe | Parser limitations are documented, but not every unsupported or unresolved Kotlin/XML construct produces a first-class uncertainty diagnostic. | Define and implement explicit unsupported/unknown reporting where a silent miss would be misleading; otherwise state precise limitations. |
-| Performance and memory baselines use repeatable project fixtures | Existing performance figures and cross-project validation are historical. The current script measures Gradle command timing over synthetic tests, not representative analyzer throughput or controlled memory. | Build a pinned cross-project corpus and current analyzer-time / memory measurements for both XML and Compose. |
+| Every built-in rule has an implementation-accurate contract | FF001–FF011 contract matrix and dedicated rule documentation exist. | Continue keeping contracts synchronized with implementation changes; review ambiguous semantics against Android platform behavior. |
+| Every rule has positive, negative, boundary, and adversarial tests | 47 synthetic fixtures plus dedicated unit/parser tests. FF004, FF005, FF006, and FF009 received additional boundary coverage. | Complete a common acceptance matrix mapping each trigger, suppression, boundary, and adversarial input to a test; fill remaining sparse cases, especially FF008/FF010 syntax and Compose cross-file behavior. |
+| Regression corpus has independently reviewed classifications | Four pinned projects, 7 XML resources, 2 Kotlin sources; negative controls and one unverified candidate. | Expand the source sample, record exact source scopes and raw findings, independently adjudicate TP/FP/FN/Unverified, and reconcile totals before any accuracy metric is published. |
+| Unsupported/unresolved constructs remain visible as uncertainty | INPUT reports XML parse failures and unreadable Kotlin sources. Compose lexical-parser limitations are documented. | The lexical parser can still fail to recognize unsupported Kotlin constructs without an error. Define a bounded uncertainty contract or move to structured Kotlin syntax support; do not treat “no recognized pattern” as proof of safety. |
+| Performance and memory baselines use repeatable project fixtures | Per-rule and full-engine p50/p95 and per-thread allocation captured on JDK 17/21. | Add a larger project/module scale point and decide whether process-level peak RSS is required for M1. Keep results tied to exact corpus and runner revisions. |
 
 ## Evidence-quality corrections
 
 - The old cross-project report is v0.9.3-era evidence; its fixture/review counts do not reconcile reliably and must not be presented as current accuracy.
-- The old performance audit is based on a previous implementation/environment. Its timings and heap estimate are not current M1 baselines.
-- The old Kotlin parsing compatibility matrix contradicted the merged lexical hardening; it has been updated to reflect current supported masking and its actual boundaries.
-- The current built-in registry contains eleven rules, FF001–FF011. There is no FF012 in the current default registry.
+- The old performance audit is based on a previous implementation/environment. Its timings and heap estimate are not current baselines.
+- The current run_performance_benchmark.sh reports Gradle command duration only; it must not be described as analyzer-only timing.
+- The current analyzer benchmark reports invocation latency and per-thread allocation, not retained heap or peak RSS.
+- The current FF rule registry contains eleven built-in rules, FF001–FF011. The INPUT diagnostic is non-FF and there is no FF012.
 
 ## Completion gate
 
 M1 can be marked **Complete** only after:
-1. A rule-by-rule contract and fixture matrix is checked against all eleven registered rules.
-2. Missing positive, negative, boundary, and adversarial cases are added and pass on JDK 17 and JDK 21.
-3. The cross-project corpus is pinned, reproducible, reviewed, and its accounting reconciles.
-4. Current analyzer throughput and memory baselines are measured and documented.
-5. Unknown/unsupported behavior is either surfaced explicitly or bounded by precise documented limitations.
 
-Until those conditions are met, M1 remains **In progress**. M2 should not use M1 completion as an assumed prerequisite without revisiting these gaps.
+1. A rule-by-rule contract and acceptance matrix covers every trigger, suppression, boundary, and adversarial case for FF001–FF011.
+2. Remaining test gaps are closed and the full suite passes on JDK 17 and JDK 21.
+3. The external corpus is expanded and independently adjudicated with reconciled TP/FP/FN/Unverified accounting.
+4. The JDK 17/21 performance artifacts are retained, compared, and supplemented with a larger scale point; decide and document the peak-RSS requirement.
+5. Unsupported/unresolved parser behavior is surfaced as explicit uncertainty or bounded by a precise contract that prevents “not recognized” from being interpreted as “safe.”
 
-## Merged M1 reliability changes
+Until those conditions are met, M1 remains **In progress**. Do not start M2 on the assumption that M1's trust and evidence gates are complete.
+
+## Merged M1 changes
 
 - PR #3 — Compose lexical hardening.
 - PR #4 — XML SAX parsing and source locations.
 - PR #5 — Shared fail-closed manifest DOM parser.
 - PR #6 — Shared DOM/SAX parser security configuration.
 - PR #7 — Manifest compatibility opt-out scope correctness.
-
-All were squash-merged. PR #7 merge commit: b915404895974b34f4f78d96c8c8504e6f247102.
+- PR #10/#11 — Fixture inventory and FF011 boundary tests.
+- PR #12 — Android namespace correctness for FF006.
+- PR #14/#15 — Compose grid semantics and XML rule boundary coverage.
+- PR #17/#18/#19 — XML qualifier precision, Compose delegation, and orientation restrictions.
+- PR #21/#22 — Rule contract matrix and Compose default-lambda parser correction.
+- PR #24/#29 — Pinned four-project external regression corpus.
+- PR #26/#27/#28/#30 — FF009 trigger boundaries, benchmark metadata correction, INPUT diagnostic, and analyzer throughput/allocation benchmark.
