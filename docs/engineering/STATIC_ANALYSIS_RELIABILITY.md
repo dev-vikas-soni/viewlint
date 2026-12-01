@@ -67,6 +67,15 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
   escaped quotes, and character literals.
 - The tests have been added but still require CI execution before this slice can be considered verified.
 
+### XML source-location slice
+
+- Replaced the DOM-only tree construction with a namespace-aware SAX traversal. Because SAX reports its cursor after consuming a start tag, the parser maps that cursor back to the opening token so multi-line attributes retain the element's actual first line.
+- Preserved Android layout attribute lookup by namespace URI, including documents that use a non-`android` prefix for the Android namespace.
+- Made XML parser security settings fail closed instead of silently ignoring unsupported hardening features; DOCTYPE declarations and external entity resolution are disabled.
+- Propagated element lines into FF003, FF004, FF005, and FF006 findings.
+- Added regression coverage for namespace aliases, element line numbers, finding line numbers, and DOCTYPE rejection.
+- This slice is committed for CI validation; it is not considered verified until the analyzer test suite passes.
+
 ### Next investigations
 
 1. Run the full analyzer test suite and resolve any regression before merging.

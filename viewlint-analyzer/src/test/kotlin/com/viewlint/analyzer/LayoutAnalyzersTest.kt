@@ -141,4 +141,64 @@ class LayoutAnalyzersTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `LayoutParser preserves XML element lines and resolves Android namespace aliases`() {
+        val dir = Files.createTempDirectory("viewlint-xml-lines").toFile()
+        val layoutFile = File(dir, "activity_main.xml")
+        layoutFile.writeText(
+            listOf(
+                "<?xml version=\"1.0\" encoding=\"utf-8\"?>",
+                "<LinearLayout xmlns:app=\"http://schemas.android.com/apk/res/android\"",
+                "    app:layout_width=\"match_parent\"",
+                "    app:layout_height=\"match_parent\">",
+                "    <View",
+                "        app:layout_width=\"400dp\"",
+                "        app:layout_height=\"500dp\" />",
+                "</LinearLayout>"
+            ).joinToString("\n")
+        )
+
+        try {
+            val parsed = LayoutParser.parse(layoutFile)
+            assertEquals(null, parsed.error)
+            assertEquals(2, parsed.root?.line)
+            assertEquals("match_parent", parsed.root?.width)
+            assertEquals(5, parsed.root?.children?.single()?.line)
+
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(LayoutResource("activity_main", "layout", layoutFile.toPath()))
+            )
+            val finding = FixedDimensionAnalyzer().analyze(context).single()
+            assertEquals(5, finding.line)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `LayoutParser rejects documents with a DOCTYPE declaration`() {
+        val dir = Files.createTempDirectory("viewlint-xml-doctype").toFile()
+        val layoutFile = File(dir, "unsafe.xml")
+        layoutFile.writeText(
+            """
+            <!DOCTYPE layout [
+                <!ENTITY external SYSTEM "file:///etc/passwd">
+            ]>
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent">&external;</LinearLayout>
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = LayoutParser.parse(layoutFile)
+            assertTrue(parsed.error != null)
+            assertEquals(null, parsed.root)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

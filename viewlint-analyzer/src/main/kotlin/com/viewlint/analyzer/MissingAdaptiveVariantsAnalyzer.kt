@@ -48,7 +48,8 @@ class MissingAdaptiveVariantsAnalyzer : ViewlintRule {
                             confidence = Confidence.LOW,
                             file = layout.path.toString(),
                             evidence = "Node count: $nodeCount, variants: ${variants.map { it.qualifier }}",
-                            remediation = "Provide alternative layout qualifiers (e.g. layout-w600dp or layout-sw600dp) for tablets and foldables."
+                            remediation = "Provide alternative layout qualifiers (e.g. layout-w600dp or layout-sw600dp) for tablets and foldables.",
+                            line = parsed.root.line
                         )
                     )
                 }
