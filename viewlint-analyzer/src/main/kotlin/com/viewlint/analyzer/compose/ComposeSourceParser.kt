@@ -729,7 +729,6 @@ object ComposeSourceParser {
             lowerText.contains("navigationsuitescaffold") ||
             lowerText.contains("navigationrail") ||
             lowerText.contains("gridcells.adaptive") ||
-            lowerText.contains("staggeredgridcells.adaptive") ||
             lowerText.contains("listdetailpanescaffold") ||
             lowerText.contains("supportingpanescaffold") ||
             lowerText.contains("threepanescaffold") ||
@@ -800,6 +799,7 @@ object ComposeSourceParser {
             lower.contains("lazycolumn") ||
             lower.contains("lazyrow") ||
             lower.contains("lazyverticalgrid") ||
+            lower.contains("lazyhorizontalgrid") ||
             lower.contains("lazyverticalstaggeredgrid") ||
             lower.contains("lazyhorizontalstaggeredgrid")
     }
