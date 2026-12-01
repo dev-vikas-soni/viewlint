@@ -10,6 +10,7 @@ import java.nio.file.Path
 import java.nio.file.Paths
 import kotlin.math.ceil
 import org.junit.Assert.assertTrue
+import org.junit.Assume.assumeTrue
 import org.junit.Test
 
 /**
@@ -43,6 +44,7 @@ class AnalyzerScaleBenchmarkTest {
 
     @Test
     fun `writes repeatable multi-module analyzer scale baseline`() {
+        assumeTrue("Run through benchmarks/run_scale_memory_benchmark.sh only", System.getenv("VIEWLINT_SCALE_BENCHMARK") == "1")
         val moduleCounts = listOf(1, 10, 50)
         val fixtures = moduleCounts.map(::createFixture)
         val engine = ViewlintEngine(ViewlintRuleRegistry.defaultRules())
