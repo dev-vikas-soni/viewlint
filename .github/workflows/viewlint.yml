@@ -34,4 +34,23 @@ jobs:
         run: chmod +x gradlew
 
       - name: Run Build, Test Suite & Viewlint Audit
+        env:
+          VIEWLINT_BENCHMARK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: ./gradlew check viewlint
+
+      - name: Print M1 analyzer benchmark report
+        if: always()
+        run: |
+          if [ -f viewlint-analyzer/build/reports/viewlint/m1-analyzer-benchmark.json ]; then
+            cat viewlint-analyzer/build/reports/viewlint/m1-analyzer-benchmark.json
+          else
+            echo "M1 analyzer benchmark report was not generated."
+          fi
+
+      - name: Upload M1 analyzer benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m1-analyzer-benchmark-jdk-${{ matrix['java-version'] }}
+          path: viewlint-analyzer/build/reports/viewlint/m1-analyzer-benchmark.json
+          if-no-files-found: ignore
