@@ -1,14 +1,20 @@
-# Finding Model & Deterministic Sorting
+# Finding model
 
-## Data Model (`ViewlintFinding`)
-- `ruleId`: String identifier (e.g., `FF007`)
-- `title`: Short summary of the risk
-- `message`: Detailed description and context
-- `severity`: `INFO`, `WARNING`, `ERROR`
-- `confidence`: `LOW`, `MEDIUM`, `HIGH`
-- `file`: Relative or absolute path to the source file
-- `evidence`: Exact code snippet or attribute value triggering the finding
-- `remediation`: Guidance on resolving the finding
+Built-in and custom rules return `ViewlintFinding` records through the public API.
 
-## Deterministic Sorting
-Findings are sorted deterministically by rule ID, file path, line number, and evidence substring to ensure reproducible report generation and stable baseline signatures.
+| Field | Meaning |
+|---|---|
+| `ruleId` | Stable rule identifier, such as `FF007`. |
+| `title` | Short finding title. |
+| `message` | Explanation of the matched condition. |
+| `severity` | `INFO`, `WARNING`, or `ERROR`. |
+| `confidence` | `LOW`, `MEDIUM`, or `HIGH`. |
+| `priority` | Derived prioritization category. |
+| `file` | Source file path. |
+| `evidence` | Matched source or attribute evidence. |
+| `remediation` | Suggested next step. |
+| `line` | 1-based source line. |
+
+Priority is derived from severity and confidence. In the current API, high-confidence errors are `CRITICAL`; other errors are `HIGH`; high-confidence warnings are `HIGH`; medium-confidence warnings are `MEDIUM`; remaining warnings and informational findings are `LOW`.
+
+The Gradle task normalizes paths relative to the audited project where possible. A finding is a rule match, not a runtime reproduction.

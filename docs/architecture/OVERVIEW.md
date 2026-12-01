@@ -1,8 +1,19 @@
-# ViewLint Architecture Overview
+# Architecture overview
 
-ViewLint is an evidence-backed static analysis engine designed specifically for Android adaptive UI.
+ViewLint is a static, source-oriented analyzer for adaptive Android UI risks. Its purpose is to flag source patterns that deserve engineering review—not to claim that a screen is broken or to prove that a screen works on a particular device.
 
-## Core Objectives
-1. **Detect Layout Risks**: Identify hardcoded dimensions, orientation locks, aspect ratio restrictions, non-resizable activities, and rigid modifier combinations before runtime.
-2. **Platform Intelligence**: Account for Android 16 (API 36) and Android 17 (API 37) large-screen ($sw \ge 600\text{dp}$) behavior changes where orientation and resizability restrictions are ignored by the OS.
-3. **Actionable Evidence**: Provide exact file locations, line numbers, evidence snippets, confidence ratings, and remediation guidance for every finding.
+## Inputs
+
+- Source `AndroidManifest.xml` files located under project `src` directories.
+- XML files inside directories whose names begin with `layout`.
+- Eligible Kotlin `.kt` source files.
+- Optional AGP platform metadata resolved by the Gradle adapter.
+- Optional third-party rule providers from the `viewlintRules` configuration.
+
+## Outputs
+
+A normalized list of findings is used by the console, JSON, HTML, and SARIF writers, baseline comparison, priority scoring, module attribution, and quality-gate evaluation.
+
+## Non-goals in 1.1.1
+
+No emulator launch, APK installation, runtime screenshot capture, accessibility hierarchy inspection, automatic UI crawling, screenshot diffing, or device-matrix execution is performed by the current plugin.

@@ -1,9 +1,6 @@
-# Quickstart Guide
+# Quickstart
 
-Get up and running with ViewLint in 2 minutes.
-
-## 1. Apply Plugin
-Add ViewLint to your app's `build.gradle.kts`:
+## 1. Apply the plugin
 
 ```kotlin
 plugins {
@@ -11,33 +8,28 @@ plugins {
 }
 ```
 
-## 2. Run Audit
-Execute the `viewlint` task from terminal:
+## 2. Run the analysis
 
 ```bash
 ./gradlew viewlint
 ```
 
-## 3. Review Findings
-By default, ViewLint prints findings to the console and generates reports in `build/reports/viewlint/`:
-- `viewlint-report.html` (Interactive visual report with dark/light themes)
-- `viewlint-report.json` (Machine-readable JSON)
-- `viewlint-report.sarif` (OASIS SARIF 2.1.0 for GitHub Code Scanning)
+To run it through the normal verification lifecycle, keep `runOnCheck = true` (the default) and run:
 
-## 4. Example Output
-
+```bash
+./gradlew check
 ```
-Viewlint — Android Adaptive Quality Auditor
-============================================
 
-[WARNING] FF007: Composable uses hardcoded dimensions
-File: app/src/main/java/com/example/HomeScreen.kt
-Evidence: width(320.dp)
-Message: Composable 'HeaderCard' uses a fixed 320dp width ('width(320.dp)') on a layout region without detectable adaptive handling.
-Confidence: HIGH
-Remediation: Review whether 'HeaderCard' needs to expand across foldables, tablets, or split-screen windows.
+## 3. Open the report
 
---------------------------------------------
-Analysis complete. Findings: 1
---------------------------------------------
-```
+The default output directory is `build/reports/viewlint/`. Open `viewlint-report.html` for the interactive report, or consume `viewlint-report.json` and `viewlint-report.sarif` in automation.
+
+## 4. Understand a finding
+
+A finding includes a rule ID, title, message, severity, confidence, priority, file path, evidence, remediation, and line number. Findings are static indications of potential adaptive-UI risk. Review the code and the rule's documented limitations before changing a layout.
+
+## 5. Adopt incrementally
+
+For an existing codebase, configure a baseline file and set `failOn = "NEW"`. Commit the generated baseline so subsequent runs can distinguish known findings from newly introduced ones.
+
+Read the [configuration reference](../configuration.md) before enabling strict quality gates.

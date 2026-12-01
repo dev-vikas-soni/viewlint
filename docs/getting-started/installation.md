@@ -1,31 +1,31 @@
-# Installation & Compatibility
+# Installation
 
-## Plugin Coordinates
-- **Plugin ID**: `io.github.dev-vikas-soni.viewlint`
-- **Gradle Plugin Portal**: `https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint`
-- **Current Stable Version**: `1.1.1`
+## Plugin coordinates
 
-## Applying the Plugin
+- Plugin ID: `io.github.dev-vikas-soni.viewlint`
+- Current release documented here: `1.1.1`
+- Plugin Portal: https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint
 
-### Kotlin DSL (`build.gradle.kts`)
+## Kotlin DSL
+
 ```kotlin
 plugins {
     id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
 }
 ```
 
-### Groovy DSL (`build.gradle`)
+## Groovy DSL
+
 ```groovy
 plugins {
     id 'io.github.dev-vikas-soni.viewlint' version '1.1.1'
 }
 ```
 
-## Compatibility Requirements
+Apply ViewLint to the project/module whose source tree should be analyzed. The task scans that project's directory; applying it to multiple modules creates separate module-scoped audits.
 
-| Requirement | Supported Range | Tested Version |
-| :--- | :--- | :--- |
-| **Gradle** | 8.0 – 9.x | 8.5, 9.5.0 |
-| **Java / JDK** | 17, 21+ | OpenJDK 21 |
-| **Kotlin** | 1.9.0 – 2.x | 2.0.21, 2.3.20 |
-| **Android AGP** | 8.0 – 9.x | 8.2 – 9.0 |
+## Runtime and toolchain notes
+
+The plugin artifact is a Gradle plugin. The repository compiles Kotlin sources to Java 17 bytecode. The project does not bundle Kotlin compiler APIs as a runtime requirement for consumer source parsing.
+
+Compatibility is combination-dependent. Consult [the compatibility matrix](../engineering/compatibility.md) for the repository's actual test evidence. Do not infer that every version inside a major-version range has been tested.

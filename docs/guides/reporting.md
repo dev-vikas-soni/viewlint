@@ -1,17 +1,20 @@
-# Reporting Capabilities
+# Reports
 
-ViewLint generates four distinct report formats:
+Run `./gradlew viewlint` to generate reports. The default output directory is `build/reports/viewlint`; change it with `viewlint.outputDir`.
 
-## 1. Console Output
-Direct terminal output with color-coded severity badges, confidence ratings, exact file locations, and remediation suggestions.
+## Available formats
 
-## 2. Interactive HTML Report (`viewlint-report.html`)
-- **Self-contained**: Zero external script or CSS dependencies (100% offline rendering).
-- **Light/Dark theme**: Adapts automatically to system preferences.
-- **Search & Filtering**: Filter findings by rule ID, severity, file path, or keyword in real-time.
+- **Console**: findings with severity, rule ID, path, evidence, message, confidence, and remediation; followed by score, category scores, baseline comparison, module attribution, and quality-gate status.
+- **HTML**: interactive, self-contained report intended for local review.
+- **JSON**: structured report for custom automation.
+- **SARIF 2.1.0**: interoperable static-analysis format for supported code-scanning systems.
 
-## 3. JSON Report (`viewlint-report.json`)
-Type-safe machine-readable report containing metadata, summary counts by rule, and structured findings.
+Select formats with:
 
-## 4. SARIF 2.1.0 Report (`viewlint-report.sarif`)
-Fully compliant with OASIS SARIF 2.1.0 schema for seamless integration into GitHub Code Scanning security tabs and GitLab SAST.
+```kotlin
+viewlint {
+    reportFormats = listOf("console", "html", "json", "sarif")
+}
+```
+
+A report contains static-analysis results only. It does not include screenshots, runtime device evidence, or measured UI test coverage.

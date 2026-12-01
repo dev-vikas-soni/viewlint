@@ -1,29 +1,33 @@
-# ViewLint Architecture Documentation Hub
+# Architecture
 
-Welcome to the ViewLint Architecture documentation. This hub provides a deep dive into the static analysis engine, module structure, parsing pipelines, platform intelligence, and Gradle integration.
+ViewLint 1.1.1 is a modular Kotlin/JVM Gradle plugin for static adaptive-UI analysis. It does not include a runtime device farm, emulator controller, screenshot engine, or Compose runtime instrumentation.
 
----
+## Modules
 
-## 🏛️ Subsystem Navigation
+| Module | Responsibility |
+|---|---|
+| `:viewlint-api` | Public SPI: rule/provider/context/metadata/finding contracts, severity, confidence, priority, and platform metadata types. |
+| `:viewlint-core` | Analysis context and engine, custom-rule loading, baseline comparison, quality gates, scoring, module attribution, and report writers. |
+| `:viewlint-analyzer` | Built-in manifest, XML layout, and Compose source analyzers; rule registry; semantic heuristics. |
+| `:viewlint-gradle-plugin` | Gradle plugin and extension, task registration, source discovery, optional AGP metadata adapter, and custom-rule configuration. |
 
-| Document | Focus Area | Description |
-| :--- | :--- | :--- |
-| **[Overview](OVERVIEW.md)** | System Design | High-level overview of ViewLint's static analysis architecture and design principles. |
-| **[Modules](MODULES.md)** | Multi-Project Layout | Responsibilities and dependencies of `viewlint-api`, `viewlint-core`, `viewlint-analyzer`, and `viewlint-gradle-plugin`. |
-| **[Analysis Pipeline](ANALYSIS_PIPELINE.md)** | Execution Flow | How source discovery, parsing, rule execution, and finding aggregation work. |
-| **[Compose Analysis](COMPOSE_ANALYSIS.md)** | Kotlin / Compose | Parsing `@Composable` functions, modifier chains, dimension extraction, and semantic heuristics. |
-| **[Platform Context](PLATFORM_CONTEXT.md)** | Android Platform | Android 16 (API 36) and Android 17 (API 37) large-screen behavior overrides and evidence resolution. |
-| **[Finding Model](FINDING_MODEL.md)** | Data Records | Structure of `ViewlintFinding`, Severity, Confidence, Priority computation, and deduplication. |
-| **[Rule Registry](RULE_REGISTRY.md)** | Built-in Rules | Registry and execution model for official rules FF001–FF011. |
-| **[Custom Rule SPI](CUSTOM_RULE_SPI.md)** | Extensibility | Using `viewlint-api`, `ViewlintRuleProvider`, and Java `ServiceLoader` for custom organization rules. |
-| **[Reporting & Baselines](REPORTING.md)** | Outputs & Debt | Console, JSON, HTML, SARIF report writers, and baseline suppression. |
-| **[Gradle Integration](GRADLE_INTEGRATION.md)** | Build Lifecycle | AGP platform metadata resolution, task wiring, and configuration cache compliance. |
+## Analysis flow
 
----
+1. The Gradle task scans the target project directory for source manifests, XML files under layout resource directories, and eligible Kotlin files.
+2. A source manifest is used to resolve platform metadata. An AGP adapter may provide target/compile SDK values where available.
+3. Manifest, XML, and Kotlin source analyzers run through the core engine.
+4. Built-in rules and enabled custom rules produce a shared finding model.
+5. Findings are normalized to project-relative paths, scored, compared with an optional baseline, and attributed to modules.
+6. Selected report writers emit console, JSON, HTML, and/or SARIF output. The quality gate may fail the task.
 
-## Architecture Principles
+## Design boundaries
 
-1. **Evidence-Driven Diagnostics**: Every finding points to an exact file, line number, and code snippet.
-2. **Zero False Positives on Inputs & Small Elements**: Semantic heuristics exempt small elements, touch targets, and input surfaces (OTP fields).
-3. **Deterministic Execution**: Findings are sorted deterministically by rule ID, file path, and line number.
-4. **Configuration Cache Compatibility**: Gradle tasks utilize lazy properties to ensure zero configuration cache violations.
+- Kotlin analysis is based on a lightweight source parser and structural heuristics, not Kotlin compiler PSI/FIR or resolved symbols.
+- XML resources are parsed from source files; ViewLint does not reproduce AAPT2 or Android runtime resource resolution.
+- Manifest analysis examines source manifests before AGP manifest merging.
+- AGP metadata integration is an adapter, not a variant-scoped artifact pipeline.
+- The analyzer is static. It cannot verify actual rendering or behavior on a device.
+
+## Key components
+
+See [analysis pipeline](ANALYSIS_PIPELINE.md), [Compose analysis](COMPOSE_ANALYSIS.md), [platform context](PLATFORM_CONTEXT.md), [finding model](FINDING_MODEL.md), [reporting](REPORTING.md), and [custom rules](CUSTOM_RULE_SPI.md).
