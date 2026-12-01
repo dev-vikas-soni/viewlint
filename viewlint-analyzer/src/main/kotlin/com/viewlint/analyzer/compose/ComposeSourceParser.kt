@@ -290,7 +290,7 @@ object ComposeSourceParser {
         while (i < lines.size) {
             val line = lines[i].trim()
 
-            if (line.startsWith("@Composable") || line.contains("@Composable")) {
+            if (line.startsWith("@Composable") || (line.contains("@Composable") && line.contains("fun "))) {
                 var funcName: String? = null
                 val funcTextBuilder = StringBuilder()
                 var braceCount = 0
@@ -303,7 +303,7 @@ object ComposeSourceParser {
                     funcTextBuilder.append(l).append("\n")
 
                     if (funcName == null && l.contains("fun ")) {
-                        val match = Regex("fun\\s+([a-zA-Z0-9_]+)").find(l)
+                        val match = Regex("fun\\s+(?:<[^>]+>\\s*)?([a-zA-Z0-9_]+)").find(l)
                         if (match != null) {
                             funcName = match.groupValues[1]
                         }
@@ -470,7 +470,7 @@ object ComposeSourceParser {
         var bracketDepth = 0
         var cursor = parameterClose + 1
         while (cursor < text.length) {
-            when (val character = text[cursor]) {
+            when (text[cursor]) {
                 '<' -> angleDepth++
                 '>' -> if (angleDepth > 0) angleDepth--
                 '(' -> nestedParentheses++
