@@ -5,6 +5,7 @@ import com.viewlint.analyzer.compose.rules.MissingAdaptiveHandlingAnalyzer
 import com.viewlint.core.LayoutResource
 import com.viewlint.core.ViewlintContext
 import java.nio.file.Paths
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -77,6 +78,60 @@ class ExternalProjectCorpusTest {
         )
         val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
         assertTrue(findings.none { it.message.contains("BookmarksScreen") })
+    }
+
+
+    @Test
+    fun `architecture samples and sunflower XML controls do not trigger rigid layout rules`() {
+        val architectureRoot = fixturePath("/external-corpus/architecture-components")
+        val sunflowerRoot = fixturePath("/external-corpus/sunflower")
+        val layouts = listOf(
+            LayoutResource(
+                name = "contributor_item",
+                qualifier = "layout",
+                path = architectureRoot.resolve("res/layout/contributor_item.xml")
+            ),
+            LayoutResource(
+                name = "repo_item",
+                qualifier = "layout",
+                path = architectureRoot.resolve("res/layout/repo_item.xml")
+            ),
+            LayoutResource(
+                name = "item_plant_description",
+                qualifier = "layout",
+                path = sunflowerRoot.resolve("res/layout/item_plant_description.xml")
+            )
+        )
+        val context = ViewlintContext(
+            projectRoot = architectureRoot,
+            manifests = emptyList(),
+            layouts = layouts
+        )
+
+        assertTrue(FixedRootWidthAnalyzer().analyze(context).isEmpty())
+        assertTrue(FixedDimensionAnalyzer().analyze(context).isEmpty())
+        assertTrue(MissingAdaptiveVariantsAnalyzer().analyze(context).isEmpty())
+        assertTrue(LayoutPositioningAnalyzer().analyze(context).isEmpty())
+    }
+
+    @Test
+    fun `sunflower fixed column plant list remains a review candidate for FF009`() {
+        val source = fixturePath("/external-corpus/sunflower/PlantListScreen.kt")
+        val parsed = ComposeSourceParser.parseSources(listOf(source.toFile())).single()
+        val screens = parsed.composables.filter { it.name == "PlantListScreen" }
+
+        assertEquals(2, screens.size)
+        assertTrue(screens.any { it.text.contains("GridCells.Fixed(2)") })
+
+        val context = ViewlintContext(
+            projectRoot = source.parent,
+            manifests = emptyList(),
+            kotlinSources = listOf(source)
+        )
+        val findings = MissingAdaptiveHandlingAnalyzer().analyze(context)
+
+        // This is a candidate review signal, not an independently adjudicated true positive.
+        assertTrue(findings.any { it.message.contains("PlantListScreen") })
     }
 
     private fun fixturePath(resource: String) =
