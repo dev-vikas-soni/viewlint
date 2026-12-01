@@ -16,24 +16,15 @@ class MissingAdaptiveVariantsAnalyzer : ViewlintRule {
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> {
         if (context.layouts.isEmpty()) return emptyList()
 
-        val qualifiersToCheck = listOf("sw600dp", "w600dp", "land", "sw720dp")
         val layoutsByName = context.layouts.groupBy { it.name }
 
         return buildList {
-            val analyzedNames = mutableSetOf<String>()
+            for ((name, variants) in layoutsByName) {
+                // Only the default resource is the baseline whose adaptive alternatives are checked.
+                val layout = variants.firstOrNull { it.qualifier == "layout" } ?: continue
 
-            for (layout in context.layouts) {
-                // Only analyze base "layout" or first encountered variant for each name
-                if (!analyzedNames.add(layout.name)) continue
+                if (AdaptiveLayoutQualifier.hasDistinctWidthVariant(layout, variants)) continue
 
-                val variants = layoutsByName[layout.name] ?: continue
-                val hasAdaptiveVariant = variants.any { v ->
-                    qualifiersToCheck.any { q -> v.qualifier.contains(q, ignoreCase = true) }
-                }
-
-                if (hasAdaptiveVariant) continue
-
-                // Check node count complexity
                 val parsed = LayoutParser.parse(layout.path.toFile())
                 if (parsed.error != null || parsed.root == null) continue
 
@@ -43,12 +34,12 @@ class MissingAdaptiveVariantsAnalyzer : ViewlintRule {
                         ViewlintFinding(
                             ruleId = id,
                             title = "Complex layout lacks adaptive variants",
-                            message = "Layout '${layout.name}' has high structural complexity ($nodeCount nodes) but only a single layout variant.",
+                            message = "Layout '$name' has high structural complexity ($nodeCount nodes) but only a single width-adaptive layout variant.",
                             severity = Severity.INFO,
                             confidence = Confidence.LOW,
                             file = layout.path.toString(),
                             evidence = "Node count: $nodeCount, variants: ${variants.map { it.qualifier }}",
-                            remediation = "Provide alternative layout qualifiers (e.g. layout-w600dp or layout-sw600dp) for tablets and foldables.",
+                            remediation = "Provide alternative width qualifiers (e.g. layout-w600dp or layout-sw600dp) for tablets and foldables.",
                             line = parsed.root.line
                         )
                     )

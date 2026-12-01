@@ -69,8 +69,8 @@ class LayoutAnalyzersTest {
                 projectRoot = dir.toPath(),
                 manifests = emptyList(),
                 layouts = listOf(
-                    LayoutResource("activity_main", "layout", baseLayout.toPath()),
-                    LayoutResource("activity_main", "layout-sw600dp", swLayout.toPath())
+                    LayoutResource("activity_main", "layout-sw600dp", swLayout.toPath()),
+                    LayoutResource("activity_main", "layout", baseLayout.toPath())
                 )
             )
 
@@ -360,12 +360,57 @@ class LayoutAnalyzersTest {
                 projectRoot = dir.toPath(),
                 manifests = emptyList(),
                 layouts = listOf(
-                    LayoutResource("activity_main", "layout", baseLayout.toPath()),
-                    LayoutResource("activity_main", "layout-sw600dp", adaptiveLayout.toPath())
+                    LayoutResource("activity_main", "layout-sw600dp", adaptiveLayout.toPath()),
+                    LayoutResource("activity_main", "layout", baseLayout.toPath())
                 )
             )
 
             assertTrue(MissingAdaptiveVariantsAnalyzer().analyze(context).isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun `landscape-only resources do not count as width-adaptive variants`() {
+        val dir = Files.createTempDirectory("viewlint-xml-landscape-only").toFile()
+        val baseLayout = File(dir, "res/layout/activity_main.xml")
+        val landscapeLayout = File(dir, "res/layout-land/activity_main.xml")
+        baseLayout.parentFile.mkdirs()
+        landscapeLayout.parentFile.mkdirs()
+
+        val rootStart = """<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="360dp" android:layout_height="match_parent">"""
+        val child = """<View android:layout_width="match_parent" android:layout_height="wrap_content" />"""
+        baseLayout.writeText(rootStart + child.repeat(15) + "</LinearLayout>")
+        landscapeLayout.writeText(
+            """
+            <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+            """.trimIndent()
+        )
+
+        try {
+            // Deliberately put the qualified resource first to verify that analysis is order-independent.
+            val context = ViewlintContext(
+                projectRoot = dir.toPath(),
+                manifests = emptyList(),
+                layouts = listOf(
+                    LayoutResource("activity_main", "layout-land", landscapeLayout.toPath()),
+                    LayoutResource("activity_main", "layout", baseLayout.toPath())
+                )
+            )
+
+            val rootWidthFindings = FixedRootWidthAnalyzer().analyze(context)
+            assertEquals(1, rootWidthFindings.size)
+            assertEquals("FF003", rootWidthFindings.single().ruleId)
+            assertTrue(rootWidthFindings.single().message.contains("360dp"))
+
+            val variantFindings = MissingAdaptiveVariantsAnalyzer().analyze(context)
+            assertEquals(1, variantFindings.size)
+            assertEquals("FF005", variantFindings.single().ruleId)
+            assertTrue(variantFindings.single().message.contains("16 nodes"))
         } finally {
             dir.deleteRecursively()
         }
