@@ -80,7 +80,7 @@ These values are for this specific curated input set and CI environment. They ar
 
 `AnalyzerScaleBenchmarkTest` adds deterministic generated project-scale points at 1, 10, and 50 modules. Each module contributes one manifest, three XML layout resources, and one Kotlin/Compose source: 5, 50, and 250 input files respectively. The test measures the full default ViewLintEngine path with 2 warmups and 5 measured invocations per point, reporting p50/p95 latency, per-thread allocated bytes, and stable finding counts. These generated fixtures characterize scaling; they are not external-project accuracy evidence.
 
-`benchmarks/run_scale_memory_benchmark.sh` runs the scale test in a fresh `--no-daemon` Gradle invocation and samples aggregate RSS across Gradle launcher/daemon/test-worker JVM processes at 100ms intervals. The companion report records the maximum sampled aggregate RSS and sample count. This is a process-memory characterization, not an unsampled OS-level process-tree peak, retained heap, or native-allocation measurement.
+`benchmarks/run_scale_memory_benchmark.sh` runs the scale test in a fresh `--no-daemon` Gradle invocation and samples aggregate RSS across Gradle launcher/daemon/test-worker JVM processes at 100ms intervals. The companion report records the maximum sampled aggregate RSS and sample count. This is a process-memory characterization; summing per-process RSS can double-count shared pages, and 100ms sampling can miss short peaks. It is not an unsampled OS-level process-tree peak, retained heap, or native-allocation measurement.
 
 JDK 17 and JDK 21 CI artifacts are required before interpreting the new scale and memory baseline. Until those reports are captured and reviewed, M1-C remains in progress.
 
