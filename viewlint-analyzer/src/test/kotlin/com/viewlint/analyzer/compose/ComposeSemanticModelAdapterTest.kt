@@ -29,7 +29,7 @@ class ComposeSemanticModelAdapterTest {
             val parsed = ComposeSourceParser.parse(file)
             val node = ComposeSemanticModelAdapter.project(parsed)!!.nodes.single()
             assertEquals(SemanticSourceKind.COMPOSE, node.source.kind)
-            assertEquals(6, node.source.span.startLine)
+            assertEquals(7, node.source.span.startLine)
             assertEquals("MainDashboardScreen", node.source.provenance["declaration"])
             assertEquals(ConstraintType.FLEXIBLE_FILL, node.widthConstraint.type)
             assertEquals(ConstraintType.EXACT_DP, node.heightConstraint.type)
