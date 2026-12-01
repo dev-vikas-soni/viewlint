@@ -1,0 +1,78 @@
+package com.viewlint.analyzer.compose
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+
+class ComposeSourceParserTest {
+
+    @Test
+    fun `ignores declarations embedded in raw strings and nested comments`() {
+        val directory = Files.createTempDirectory("viewlint-compose-lexer").toFile()
+        val sourceFile = File(directory, "RawStringScreen.kt")
+        sourceFile.writeText(
+            listOf(
+                "package com.example",
+                "import androidx.compose.runtime.Composable",
+                "import androidx.compose.ui.Modifier",
+                "import androidx.compose.ui.unit.dp",
+                "",
+                "val previewTemplate = \"\"\"",
+                "@Composable",
+                "fun FakeScreen() {",
+                "    Column(modifier = Modifier.width(999.dp)) { Text(\"not source\") }",
+                "}",
+                "\"\"\"",
+                "",
+                "/* outer comment",
+                "   /* nested comment containing @Composable fun NestedFake() {} */",
+                "*/",
+                "val annotationText = \"@Composable fun StringFake() {}\"",
+                "",
+                "@Composable",
+                "fun RealScreen() {",
+                "    Column(modifier = Modifier.width(320.dp)) { Text(\"real source\") }",
+                "}"
+            ).joinToString("\n")
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertTrue("Parser should not report an I/O or lexical failure: ${parsed.error}", parsed.error == null)
+            assertEquals(listOf("RealScreen"), parsed.composables.map { it.name })
+            assertEquals(18, parsed.composables.single().line)
+            assertTrue(parsed.composables.single().modifierCalls.any { it.contains("width(320.dp)") })
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `preserves source lines while masking escaped strings and character literals`() {
+        val directory = Files.createTempDirectory("viewlint-compose-lines").toFile()
+        val sourceFile = File(directory, "EscapedLiterals.kt")
+        sourceFile.writeText(
+            listOf(
+                "package com.example",
+                "val escaped = \"text with \\\" @Composable fun Fake() {} \"",
+                "val quote = '\\''",
+                "@Composable",
+                "fun ActualScreen() {",
+                "    Column(modifier = Modifier.width(300.dp)) { Text(\"content\") }",
+                "}"
+            ).joinToString("\n")
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertEquals(listOf("ActualScreen"), parsed.composables.map { it.name })
+            assertEquals(4, parsed.composables.single().line)
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+}

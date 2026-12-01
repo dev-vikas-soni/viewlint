@@ -149,66 +149,106 @@ object ComposeSourceParser {
         }
     }
 
+    /**
+     * Masks comments and literal contents while preserving every source newline and character offset.
+     *
+     * This is a lexical pre-pass, not a Kotlin parser. In particular, code inside string-template
+     * interpolations is intentionally not analyzed until the Compose frontend has structured syntax
+     * support for it.
+     */
     private fun sanitizeKotlinSource(source: String): String {
-        val sb = StringBuilder()
-        var i = 0
-        val len = source.length
-        var inSingleLineComment = false
-        var inMultiLineComment = false
-        var inString = false
+        val masked = CharArray(source.length) { ' ' }
+        var index = 0
 
-        while (i < len) {
-            val c = source[i]
-            val next = if (i + 1 < len) source[i + 1] else ' '
+        while (index < source.length) {
+            when {
+                source[index] == '\n' -> {
+                    masked[index] = '\n'
+                    index++
+                }
 
-            if (inSingleLineComment) {
-                if (c == '\n') {
-                    inSingleLineComment = false
-                    sb.append(c)
-                } else {
-                    sb.append(' ')
+                source.startsWith("//", index) -> {
+                    index += 2
+                    while (index < source.length && source[index] != '\n') index++
                 }
-            } else if (inMultiLineComment) {
-                if (c == '*' && next == '/') {
-                    inMultiLineComment = false
-                    sb.append("  ")
-                    i++
-                } else if (c == '\n') {
-                    sb.append('\n')
-                } else {
-                    sb.append(' ')
+
+                source.startsWith("/*", index) -> {
+                    var depth = 1
+                    index += 2
+                    while (index < source.length && depth > 0) {
+                        when {
+                            source.startsWith("/*", index) -> {
+                                depth++
+                                index += 2
+                            }
+                            source.startsWith("*/", index) -> {
+                                depth--
+                                index += 2
+                            }
+                            else -> {
+                                if (source[index] == '\n') masked[index] = '\n'
+                                index++
+                            }
+                        }
+                    }
                 }
-            } else if (inString) {
-                if (c == '\\' && i + 1 < len) {
-                    sb.append("  ")
-                    i++
-                } else if (c == '"') {
-                    inString = false
-                    sb.append('"')
-                } else if (c == '\n') {
-                    sb.append('\n')
-                } else {
-                    sb.append(' ')
+
+                source.startsWith("\"\"\"", index) -> {
+                    index += 3
+                    while (index < source.length) {
+                        if (source.startsWith("\"\"\"", index)) {
+                            index += 3
+                            break
+                        }
+                        if (source[index] == '\n') masked[index] = '\n'
+                        index++
+                    }
                 }
-            } else {
-                if (c == '/' && next == '/') {
-                    inSingleLineComment = true
-                    sb.append("  ")
-                    i++
-                } else if (c == '/' && next == '*') {
-                    inMultiLineComment = true
-                    sb.append("  ")
-                    i++
-                } else if (c == '"') {
-                    inString = true
-                    sb.append('"')
-                } else {
-                    sb.append(c)
+
+                source[index] == '"' -> {
+                    index++
+                    while (index < source.length) {
+                        when {
+                            source[index] == '\\' -> index = (index + 2).coerceAtMost(source.length)
+                            source[index] == '"' -> {
+                                index++
+                                break
+                            }
+                            source[index] == '\n' -> {
+                                masked[index] = '\n'
+                                index++
+                            }
+                            else -> index++
+                        }
+                    }
+                }
+
+                source[index] == '\'' -> {
+                    index++
+                    while (index < source.length) {
+                        when {
+                            source[index] == '\\' -> index = (index + 2).coerceAtMost(source.length)
+                            source[index] == '\'' -> {
+                                index++
+                                break
+                            }
+                            source[index] == '\n' -> {
+                                masked[index] = '\n'
+                                index++
+                            }
+                            else -> index++
+                        }
+                    }
+                }
+
+                else -> {
+                    masked[index] = source[index]
+                    index++
                 }
             }
-            i++
         }
-        return sb.toString()
+
+        return String(masked)
     }
 
     private fun extractComposables(sanitizedText: String): List<ParsedComposable> {
