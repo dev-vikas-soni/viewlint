@@ -319,9 +319,17 @@ object ComposeSourceParser {
 
                     if (funcName != null) {
                         if (!foundFunctionBody) {
+                            val accumulated = funcTextBuilder.toString()
+                            // Expression-bodied composables may contain calls with trailing lambdas.
+                            // Detect the signature's '=' before a nested call's ") {" can look like
+                            // the function body opener.
+                            if (Regex("\\)\\s*(?::[^\\n=\\{]+)?\\s*=").containsMatchIn(accumulated)) {
+                                i = j
+                                break
+                            }
                             // Ignore braces in default lambda arguments; the body begins after
                             // the function parameter list, not at the first opening brace.
-                            val body = composableBody(funcTextBuilder.toString())
+                            val body = composableBody(accumulated)
                             if (body != null) {
                                 foundFunctionBody = true
                                 braceCount = 1 + body.count { it == '{' } - body.count { it == '}' }
