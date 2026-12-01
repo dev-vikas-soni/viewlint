@@ -81,9 +81,9 @@ class InputAnalysisDiagnosticsRuleTest {
     }
 
     @Test
-    fun `reports unsupported expression bodied composables as incomplete analysis warnings`() {
-        val root = Files.createTempDirectory("viewlint-input-expression-body").toFile()
-        val kotlin = File(root, "src/main/java/com/example/InlineScreen.kt")
+    fun `reports unsupported expression-bodied composables as partial analysis warnings`() {
+        val root = Files.createTempDirectory("viewlint-input-compose-uncertainty").toFile()
+        val kotlin = File(root, "src/main/java/com/example/ExpressionScreen.kt")
         kotlin.parentFile.mkdirs()
         kotlin.writeText(
             """
@@ -91,7 +91,9 @@ class InputAnalysisDiagnosticsRuleTest {
             import androidx.compose.runtime.Composable
 
             @Composable
-            fun InlineScreen() = Text("Hello")
+            fun ExpressionScreen() = Box {
+                Text("content")
+            }
             """.trimIndent()
         )
 
@@ -106,8 +108,10 @@ class InputAnalysisDiagnosticsRuleTest {
 
             assertEquals(1, findings.size)
             assertEquals("INPUT", findings.single().ruleId)
+            assertEquals("Compose analysis partially incomplete", findings.single().title)
             assertEquals(Severity.WARNING, findings.single().severity)
-            assertTrue(findings.single().message.contains("InlineScreen"))
+            assertTrue(findings.single().line > 0)
+            assertTrue(findings.single().evidence.contains("expression-bodied"))
         } finally {
             root.deleteRecursively()
         }

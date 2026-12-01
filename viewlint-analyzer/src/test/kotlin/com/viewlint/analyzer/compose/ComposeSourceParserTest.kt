@@ -161,20 +161,23 @@ class ComposeSourceParserTest {
 
 
     @Test
-    fun `surfaces expression bodied composables as unsupported rather than clean`() {
+    fun `reports expression-bodied composables as incomplete without parsing their lambda as a function body`() {
         val directory = Files.createTempDirectory("viewlint-compose-expression-body").toFile()
-        val sourceFile = File(directory, "InlineComposable.kt")
+        val sourceFile = File(directory, "ExpressionScreen.kt")
         sourceFile.writeText(
             """
             package com.example
             import androidx.compose.runtime.Composable
+            import androidx.compose.ui.Modifier
 
             @Composable
-            fun InlineLabel(): Unit = Column(modifier = Modifier.fillMaxSize()) { Text("Inline") }
+            fun SupportedScreen() {
+                Box(modifier = Modifier.fillMaxSize()) { Text("supported") }
+            }
 
             @Composable
-            fun BlockScreen() {
-                Text("Block")
+            fun ExpressionScreen() = Box(modifier = Modifier.fillMaxSize()) {
+                Text("expression body")
             }
             """.trimIndent()
         )
@@ -182,9 +185,10 @@ class ComposeSourceParserTest {
         try {
             val parsed = ComposeSourceParser.parse(sourceFile)
 
-            assertEquals(listOf("BlockScreen"), parsed.composables.map { it.name })
-            assertEquals(1, parsed.warnings.size)
-            assertTrue(parsed.warnings.single().contains("InlineLabel"))
+            assertEquals(listOf("SupportedScreen"), parsed.composables.map { it.name })
+            assertEquals(1, parsed.incompleteDeclarations.size)
+            assertTrue(parsed.incompleteDeclarations.single().reason.contains("expression-bodied"))
+            assertTrue(parsed.incompleteDeclarations.single().line > 0)
         } finally {
             directory.deleteRecursively()
         }

@@ -8,7 +8,7 @@ import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.ViewlintRule
 
 /**
- * Reports source files that could not be parsed and therefore were skipped by the analyzers.
+ * Reports source files that could not be parsed or were only partially extracted by the analyzers.
  *
  * This is an input-completeness diagnostic, not a Kotlin or Android resource compiler.
  * A successful lexical parse does not prove that every construct was understood.
@@ -18,7 +18,7 @@ class InputAnalysisDiagnosticsRule : ViewlintRule {
     override val id = "INPUT"
 
     override val description =
-        "Reports source inputs that could not be parsed and were skipped during static analysis"
+        "Reports source inputs that could not be parsed or were only partially extracted during static analysis"
 
     override fun analyze(context: ViewlintContext): List<ViewlintFinding> = buildList {
         context.layouts.distinctBy { it.path }.forEach { layout ->
@@ -55,19 +55,21 @@ class InputAnalysisDiagnosticsRule : ViewlintRule {
                         remediation = "Ensure the Kotlin source is present and readable, then rerun ViewLint."
                     )
                 )
-            }
-
-            parsed.warnings.forEach { warning ->
+            } else if (parsed.incompleteDeclarations.isNotEmpty()) {
+                val incomplete = parsed.incompleteDeclarations
+                val first = incomplete.first()
+                val evidence = incomplete.take(3).joinToString("; ") { "line ${it.line}: ${it.reason}" }
                 add(
                     ViewlintFinding(
                         ruleId = id,
-                        title = "Compose source analysis partially incomplete",
-                        message = "ViewLint skipped one or more composables in ${source.fileName}: $warning",
+                        title = "Compose analysis partially incomplete",
+                        message = "ViewLint could not confidently extract ${incomplete.size} @Composable declaration(s) in ${source.fileName}. Findings from supported declarations are retained, but this file may contain unreported UI risks.",
                         severity = Severity.WARNING,
-                        confidence = Confidence.LOW,
+                        confidence = Confidence.MEDIUM,
                         file = source.toString(),
-                        evidence = warning,
-                        remediation = "Convert the expression-bodied composable to a block body for current analyzer coverage, or treat findings for this source as incomplete."
+                        line = first.line,
+                        evidence = evidence,
+                        remediation = "Rewrite unsupported expression-bodied or complex composable declarations as supported block-bodied functions, or review the affected declarations manually."
                     )
                 )
             }
