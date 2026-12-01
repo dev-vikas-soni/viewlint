@@ -7,8 +7,6 @@ import com.viewlint.core.ViewlintContext
 import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.ViewlintRule
 import java.io.File
-import javax.xml.XMLConstants
-import javax.xml.parsers.DocumentBuilderFactory
 
 class OrientationRestrictionAnalyzer : ViewlintRule {
 
@@ -55,27 +53,7 @@ class OrientationRestrictionAnalyzer : ViewlintRule {
         } ?: manifestResolved
 
         return try {
-            val factory = DocumentBuilderFactory.newInstance().apply {
-                isNamespaceAware = true
-                setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
-                try {
-                    setFeature(
-                        "http://apache.org/xml/features/disallow-doctype-decl",
-                        true
-                    )
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
-                } catch (_: Exception) {
-                }
-                try {
-                    setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
-                } catch (_: Exception) {
-                }
-            }
-
-            val document = factory.newDocumentBuilder().parse(manifest)
+            val document = SecureXmlParser.parse(manifest)
             val applications = document.getElementsByTagName("application")
             val appElement = if (applications.length > 0) applications.item(0) as? org.w3c.dom.Element else null
             val appOptOut = ManifestPlatformResolver.extractProperty(

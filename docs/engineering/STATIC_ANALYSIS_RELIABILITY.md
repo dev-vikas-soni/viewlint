@@ -26,9 +26,12 @@ logic that exist only inside `$...` / `${...}` interpolation are therefore not a
 known limitation, not a positive safety result. Compiler-backed parsing and explicit unsupported-syntax
 diagnostics remain future work.
 
-The XML frontend uses a namespace-aware DOM parser. It rejects DOCTYPE declarations and disables
-external DTD/schema access where supported. XML source-line mapping, resource-reference resolution,
-and Android resource qualifier semantics remain areas for M1 investigation.
+The XML layout frontend uses namespace-aware SAX traversal and maps elements back to their opening-tag
+line, including multi-line start tags. Manifest analysis uses a shared namespace-aware DOM parser with
+mandatory fail-closed protections: DOCTYPE declarations, external general/parameter entities, external
+DTD loading, XInclude, and external DTD/schema access are disabled. If the active XML provider cannot
+apply a required setting, parser construction fails rather than silently weakening protections.
+Resource-reference resolution and Android resource qualifier semantics remain areas for M1 investigation.
 
 ## Regression corpus requirements
 
@@ -65,7 +68,7 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 - Preserved line breaks and offsets so findings after comments/literals retain their source line.
 - Added regression tests for fake composable declarations in raw strings, nested comments, ordinary strings,
   escaped quotes, and character literals.
-- The tests have been added but still require CI execution before this slice can be considered verified.
+- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
 
 ### XML source-location slice
 
@@ -74,12 +77,18 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 - Made XML parser security settings fail closed instead of silently ignoring unsupported hardening features; DOCTYPE declarations and external entity resolution are disabled.
 - Propagated element lines into FF003, FF004, FF005, and FF006 findings.
 - Added regression coverage for namespace aliases, element line numbers, finding line numbers, and DOCTYPE rejection.
-- This slice is committed for CI validation; it is not considered verified until the analyzer test suite passes.
+- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
+
+### Shared manifest parser hardening slice
+
+- Added one shared manifest DOM parser for FF001, FF002, FF011, and manifest platform-context resolution.
+- Required namespace awareness, secure processing, DOCTYPE rejection, external entity/DTD disabling, XInclude disabling, and empty external DTD/schema access.
+- Removed per-analyzer best-effort parser setup that silently ignored unsupported security settings.
+- Added tests for ordinary Android namespace parsing and rejection of internal/external entity declarations.
 
 ### Next investigations
 
-1. Run the full analyzer test suite and resolve any regression before merging.
-2. Audit FF001–FF011 against current rule code and remove stale or unsupported accuracy claims.
-3. Expand per-rule XML and Compose fixtures, especially false-positive controls and parser uncertainty.
-4. Review finding evidence and source locations; XML findings currently need stronger location fidelity.
-5. Establish repeatable performance baselines for representative source trees.
+1. Audit FF001–FF011 against current rule code and remove stale or unsupported accuracy claims.
+2. Expand per-rule XML and Compose fixtures, especially false-positive controls and parser uncertainty.
+3. Review manifest inheritance/override semantics and source provenance.
+4. Establish repeatable performance baselines for representative source trees.

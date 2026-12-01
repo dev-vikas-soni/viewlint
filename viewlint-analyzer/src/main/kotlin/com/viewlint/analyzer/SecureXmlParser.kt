@@ -1,0 +1,44 @@
+package com.viewlint.analyzer
+
+import java.io.File
+import org.w3c.dom.Document
+import javax.xml.XMLConstants
+import javax.xml.parsers.DocumentBuilder
+import javax.xml.parsers.DocumentBuilderFactory
+
+/**
+ * Creates namespace-aware DOM parsers with mandatory XXE/DTD protections.
+ *
+ * Parser hardening is intentionally fail-closed: if the active XML provider cannot
+ * apply any required setting, parser construction fails rather than silently
+ * continuing with weaker security guarantees.
+ */
+internal object SecureXmlParser {
+
+    private const val DISALLOW_DOCTYPE =
+        "http://apache.org/xml/features/disallow-doctype-decl"
+    private const val EXTERNAL_GENERAL_ENTITIES =
+        "http://xml.org/sax/features/external-general-entities"
+    private const val EXTERNAL_PARAMETER_ENTITIES =
+        "http://xml.org/sax/features/external-parameter-entities"
+    private const val LOAD_EXTERNAL_DTD =
+        "http://apache.org/xml/features/nonvalidating/load-external-dtd"
+
+    fun newDocumentBuilder(): DocumentBuilder {
+        val factory = DocumentBuilderFactory.newInstance().apply {
+            isNamespaceAware = true
+            isXIncludeAware = false
+            isExpandEntityReferences = false
+            setFeature(XMLConstants.FEATURE_SECURE_PROCESSING, true)
+            setFeature(DISALLOW_DOCTYPE, true)
+            setFeature(EXTERNAL_GENERAL_ENTITIES, false)
+            setFeature(EXTERNAL_PARAMETER_ENTITIES, false)
+            setFeature(LOAD_EXTERNAL_DTD, false)
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_DTD, "")
+            setAttribute(XMLConstants.ACCESS_EXTERNAL_SCHEMA, "")
+        }
+        return factory.newDocumentBuilder()
+    }
+
+    fun parse(file: File): Document = newDocumentBuilder().parse(file)
+}
