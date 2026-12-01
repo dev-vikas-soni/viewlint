@@ -1,43 +1,34 @@
 # Static-analysis reliability work (M1)
 
-This document tracks the engineering standard for M1. It is deliberately separate from the historical
-[v0.9 static-analysis audit](STATIC_ANALYSIS_AUDIT.md) and the historical
-[cross-project validation report](CROSS_PROJECT_VALIDATION.md); neither historical report should be
-read as a current production-accuracy claim.
+This document tracks the engineering standard for M1. It is deliberately separate from the historical v0.9 static-analysis audit and historical cross-project validation report; neither historical report should be read as a current production-accuracy claim.
 
 ## M1 principle
 
-A finding is a source-backed risk signal, not proof of a runtime defect. A clean result means only that
-the enabled rules did not match the analyzed inputs. When the analyzer cannot understand an input, that
-uncertainty must not be silently interpreted as evidence that the UI is safe.
+A finding is a source-backed risk signal, not proof of a runtime defect. A clean result means only that the enabled rules did not match the analyzed inputs. When the analyzer cannot understand an input, that uncertainty must not be silently interpreted as evidence that the UI is safe.
 
 ## Current parser boundary
 
-The Compose frontend is a lightweight lexical/source-text analyzer, not a Kotlin compiler frontend,
-PSI parser, or type-resolved semantic model.
+The Compose frontend is a lightweight lexical/source-text analyzer, not a Kotlin compiler frontend, PSI parser, or type-resolved semantic model.
 
-The M1 lexical pre-pass masks line comments, nested block comments, regular string literals, raw
-triple-quoted strings, and character literals while preserving source newlines and offsets. This
-prevents declarations and modifier-like text inside those lexical regions from being mistaken for
-executable composable source.
+The M1 lexical pre-pass masks line comments, nested block comments, regular string literals, raw triple-quoted strings, and character literals while preserving source newlines and offsets. This prevents declarations and modifier-like text inside those lexical regions from being mistaken for executable composable source.
 
-String-template interpolation is currently masked with its containing string. Calls or adaptive
-logic that exist only inside `$...` / `${...}` interpolation are therefore not analyzed. This is a
-known limitation, not a positive safety result. Compiler-backed parsing and explicit unsupported-syntax
-diagnostics remain future work.
+The parser requires block-bodied composable declarations for analysis. Expression-bodied composables and block bodies whose closing brace cannot be established are recorded as incomplete declarations. The non-FF INPUT diagnostic emits a WARNING for these cases while retaining findings from other supported declarations in the same file. Missing/unreadable Kotlin sources and malformed XML layouts produce ERROR-level INPUT findings.
 
-The XML layout frontend uses namespace-aware SAX traversal and maps elements back to their opening-tag
-line, including multi-line start tags. Layout and manifest parsing now share one XML security utility
-for both SAX and DOM: mandatory fail-closed protections disable DOCTYPE declarations, external
-general/parameter entities, external DTD loading, XInclude, and external DTD/schema access. Required
-features and properties are applied to both parser factories and the SAX reader itself. If the active
-XML provider cannot apply a required setting, parser construction fails rather than silently weakening
-protections.
-Resource-reference resolution and Android resource qualifier semantics remain areas for M1 investigation.
+This is a bounded uncertainty signal, not Kotlin syntax validation. Unsupported constructs that the lexical frontend does not recognize as incomplete can still be missed. String-template interpolation remains masked with its containing string; calls or adaptive logic that exist only inside $... / ${...} interpolation are not analyzed. Type resolution, overload resolution, imports, extension modifiers, aliases, and complete Kotlin grammar remain unsupported or heuristic. A successful lexical parse is not proof that every construct was understood.
+
+The XML layout frontend uses namespace-aware SAX traversal and maps elements back to their opening-tag line, including multi-line start tags. Layout and manifest parsing share one XML security utility for both SAX and DOM: mandatory fail-closed protections disable DOCTYPE declarations, external general/parameter entities, external DTD loading, XInclude, and external DTD/schema access. Required features and properties are applied to both parser factories and the SAX reader itself. If the active XML provider cannot apply a required setting, parser construction fails rather than silently weakening protections.
+
+Resource-reference resolution and Android resource qualifier semantics remain incomplete.
+
+## Analysis lifecycle and parser reuse
+
+ViewlintEngine opens an analysis-scoped, thread-local parse cache for each synchronous analyze call. XML layout trees, manifest DOM documents, individual Compose source parses, and resolved multi-file Compose source sets can be reused across rules within that call. The cache is cleared when the call returns, including exceptional exits. Direct analyzer calls outside ViewlintEngine remain uncached. No parsed project data is retained across engine invocations or Gradle tasks.
+
+This cache assumes source inputs remain stable during one analysis call. It is not a cross-build cache.
 
 ## Regression corpus requirements
 
-Each built-in rule must accumulate fixtures in these categories:
+Each built-in rule FF001–FF011 must accumulate fixtures in these categories:
 
 | Category | Expected result | Purpose |
 |---|---|---|
@@ -47,9 +38,7 @@ Each built-in rule must accumulate fixtures in these categories:
 | Adversarial | Similar-looking syntax in comments, strings, unrelated scopes, or unsupported constructs | Catch lexical false positives |
 | Uncertain / unsupported | Explicitly documented limitation or diagnostic | Prevent unknown input from being treated as safe |
 
-Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified cases are not silently
-counted as true positives or true negatives. Synthetic fixture metrics describe only that fixture
-corpus; they are not estimates of accuracy on arbitrary production repositories.
+Fixture outcomes must be reviewed as TP, TN, FP, FN, or unverified. Unverified cases are not silently counted as true positives or true negatives. Synthetic fixture metrics describe only that fixture corpus; they are not estimates of accuracy on arbitrary production repositories.
 
 ## Required evidence for a rule change
 
@@ -63,36 +52,41 @@ corpus; they are not estimates of accuracy on arbitrary production repositories.
 
 ## M1 work log
 
-### Initial slice — Compose lexical masking
+### Compose lexical masking and declaration boundaries
 
-- Fixed the Kotlin source pre-pass so raw triple-quoted strings are masked as a single literal.
-- Added nested block-comment handling and character-literal masking.
-- Preserved line breaks and offsets so findings after comments/literals retain their source line.
-- Added regression tests for fake composable declarations in raw strings, nested comments, ordinary strings,
-  escaped quotes, and character literals.
-- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
+- Fixed raw triple-quoted string masking, nested block-comment handling, character-literal masking, and source line/offset preservation.
+- Added regressions for fake composable declarations in strings/comments and escaped literals.
+- Corrected function-body detection so default lambda arguments are not mistaken for the composable body.
+- Added an incomplete-declaration signal for expression-bodied or unclosed composable declarations; the INPUT diagnostic warns while retaining supported declarations.
+- CI passed on JDK 17 and JDK 21 for the merged slices.
 
-### XML source-location slice
+### XML source-location and parser security
 
-- Replaced the DOM-only tree construction with a namespace-aware SAX traversal. Because SAX reports its cursor after consuming a start tag, the parser maps that cursor back to the opening token so multi-line attributes retain the element's actual first line.
-- Preserved Android layout attribute lookup by namespace URI, including documents that use a non-`android` prefix for the Android namespace.
-- Made XML parser security settings fail closed instead of silently ignoring unsupported hardening features; DOCTYPE declarations and external entity resolution are disabled.
-- Propagated element lines into FF003, FF004, FF005, and FF006 findings.
-- Added regression coverage for namespace aliases, element line numbers, finding line numbers, and DOCTYPE rejection.
-- CI passed on JDK 17 and JDK 21 before the slice was squash-merged.
-
-### Shared XML parser hardening slices
-
+- Replaced DOM-only layout tree construction with namespace-aware SAX traversal. The parser maps SAX's post-start-tag cursor back to the opening token so multi-line attributes retain the element's actual first line.
+- Preserved Android layout attribute lookup by namespace URI, including documents that use a non-android prefix for the Android namespace.
+- Made XML parser security settings fail closed; DOCTYPE declarations and external entity resolution are disabled.
 - Added one shared manifest DOM parser for FF001, FF002, FF011, and manifest platform-context resolution.
-- Required namespace awareness, secure processing, DOCTYPE rejection, external entity/DTD disabling, XInclude disabling, and empty external DTD/schema access.
-- Removed per-analyzer best-effort parser setup that silently ignored unsupported security settings.
-- Extended the same fail-closed security contract to the SAX reader used by XML layout parsing; parser hardening is no longer configured independently in `LayoutParser`.
-- Added DOM and SAX tests for ordinary Android namespace parsing and rejection of internal/external entity declarations.
+- Extended the same fail-closed security contract to the SAX reader used by XML layout parsing.
+- Added DOM and SAX tests for namespace parsing and rejection of internal/external entity declarations.
 
-### Next investigations
+### Rule correctness and evidence
 
-1. Audit rule contracts and identify false-positive/false-negative controls across FF001–FF012.
-2. Review manifest source provenance and merged-manifest inheritance/override semantics.
-3. Establish repeatable performance and memory baselines on representative project fixtures.
+- Added an implementation-checked rule contract matrix for FF001–FF011.
+- Fixed reported XML namespace, adaptive qualifier, Compose grid, delegated overload, and orientation false-positive/false-negative cases.
+- Expanded boundary tests for FF004, FF005, FF006, FF009, and FF011.
+- Added the non-FF INPUT diagnostic for malformed XML, unreadable Kotlin sources, and supported classes of incomplete Compose extraction.
 
+### External corpus and performance
 
+- Added a pinned source subset from Google I/O Schedule, Now in Android, Android Architecture Components samples, and Sunflower: 7 XML resources and 2 Kotlin/Compose sources.
+- Added per-analyzer and full-engine benchmark reports with p50/p95 latency and current-thread allocated bytes on JDK 17 and JDK 21.
+- Added an analysis-scoped parse cache. On the curated corpus, full-engine p50 latency fell by approximately 63–73% and current-thread allocation by approximately 78%.
+- These figures are source-subset measurements, not whole-project, peak-RSS, or production accuracy claims.
+
+## Remaining M1 investigations
+
+1. Complete the per-rule acceptance matrix with remaining adversarial and cross-file cases, especially FF008 and FF010.
+2. Expand the external corpus and independently adjudicate TP/TN/FP/FN/Unverified with reconciled accounting.
+3. Define how to surface unsupported Kotlin constructs that the lexical parser cannot currently recognize as incomplete; evaluate compiler-backed syntax support.
+4. Add a larger whole-project/module scale point and decide whether process-level peak RSS is required for M1.
+5. Keep parser/cache benchmark measurements tied to exact commits, corpus revisions, and runner environments.
