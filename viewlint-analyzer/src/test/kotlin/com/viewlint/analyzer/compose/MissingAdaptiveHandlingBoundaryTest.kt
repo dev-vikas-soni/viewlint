@@ -14,8 +14,8 @@ class MissingAdaptiveHandlingBoundaryTest {
     fun `FF009 body length threshold is strictly greater than 250 characters`() {
         val dir = Files.createTempDirectory("viewlint-ff009-body-boundary").toFile()
         try {
-            val atBoundary = writeComposable(dir, "AtBoundary.kt", "BoundaryScreen", 250)
-            val aboveBoundary = writeComposable(dir, "AboveBoundary.kt", "BoundaryScreen", 251)
+            val atBoundary = writeComposable(dir, "AtBoundary.kt", "AtBoundaryScreen", 250)
+            val aboveBoundary = writeComposable(dir, "AboveBoundary.kt", "AboveBoundaryScreen", 251)
 
             val parsed = ComposeSourceParser.parseSources(listOf(atBoundary, aboveBoundary))
             assertEquals(250, parsed.single { it.file.name == "AtBoundary.kt" }.composables.single().text.length)
@@ -29,7 +29,7 @@ class MissingAdaptiveHandlingBoundaryTest {
                 )
             )
             assertEquals(1, findings.size)
-            assertTrue(findings.single().message.contains("BoundaryScreen"))
+            assertTrue(findings.single().message.contains("AboveBoundaryScreen"))
             assertTrue(findings.single().evidence.contains("251 chars"))
         } finally {
             dir.deleteRecursively()
