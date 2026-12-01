@@ -31,17 +31,17 @@ Source: viewlint-analyzer/src/test/kotlin/com/viewlint/analyzer/benchmark/Accura
 | FF008 | 1 | 3 | 4 | Role/severity tests exist; add explicit threshold and modifier interaction boundaries. |
 | FF009 | 6 | 1 | 7 | Adaptive cue controls exist; broaden negative and delegated/cross-file boundaries. |
 | FF010 | 3 | 3 | 6 | Dual-axis and leaf-control cases exist; broaden syntax and alias boundaries. |
-| FF011 | 0 | 1 | 1 | Benchmark has no valid/no-finding control; unit tests cover true values and API 35/36 conditions. |
-| **Total** | **26** | **20** | **46** | Synthetic regression corpus only; not production accuracy evidence. |
+| FF011 | 1 | 1 | 2 | Explicit true/false declarations exist; unit tests cover API 35/36 conditions. |
+| **Total** | **27** | **20** | **47** | Synthetic regression corpus only; not production accuracy evidence. |
 
-This inventory is a snapshot, not a claim that every rule has complete boundary coverage. The benchmark test itself currently has 46 fixtures; older historical documents that state 45 fixtures are stale.
+This inventory is a snapshot, not a claim that every rule has complete boundary coverage. The benchmark test itself currently has 47 fixtures; older historical documents that state 45 fixtures are stale.
 
 ## Exit-criteria gaps
 
 | M1 exit criterion | Current evidence | Remaining work |
 |---|---|---|
 | Every built-in rule has a documented detection contract and limitations | Eleven rules are registered and documented in the rule catalog; individual contracts vary in depth. | Cross-check every rule page against implementation, including platform assumptions, false-positive and false-negative boundaries. |
-| Every rule has positive, negative, and boundary tests | The current synthetic benchmark has 46 fixtures across FF001–FF011 (26 valid/no-finding controls and 20 defect/expected-finding cases). It is not a complete per-rule boundary matrix: FF011 has only one benchmark defect fixture and no benchmark negative control; FF004, FF005, FF006, and FF009 have sparse boundary coverage. Dedicated unit tests cover additional cases, but those are not yet inventoried against a common acceptance matrix. | Build and maintain an auditable per-rule fixture inventory, add explicit negative controls and threshold/platform boundaries where missing, and verify every rule's evidence/location assertions. |
+| Every rule has positive, negative, and boundary tests | The current synthetic benchmark has 47 fixtures across FF001–FF011 (27 valid/no-finding controls and 20 defect/expected-finding cases). It is not a complete per-rule boundary matrix: FF011 has one valid control and one defect fixture; FF004, FF005, FF006, and FF009 have sparse boundary coverage. Dedicated unit tests cover additional cases, but those are not yet inventoried against a common acceptance matrix. | Build and maintain an auditable per-rule fixture inventory, add explicit negative controls and threshold/platform boundaries where missing, and verify every rule's evidence/location assertions. |
 | Regression tests cover known false positives and missed patterns | Compose Reddit-feedback regressions, lexical masking, XML namespace/line, parser security, and manifest opt-out regressions exist. | Expand adversarial fixtures across every rule and parser boundary. |
 | Unsupported/unresolved constructs remain uncertainty, not silently safe | Parser limitations are documented, but not every unsupported or unresolved Kotlin/XML construct produces a first-class uncertainty diagnostic. | Define and implement explicit unsupported/unknown reporting where a silent miss would be misleading; otherwise state precise limitations. |
 | Performance and memory baselines use repeatable project fixtures | Existing performance figures and cross-project validation are historical. The current script measures Gradle command timing over synthetic tests, not representative analyzer throughput or controlled memory. | Build a pinned cross-project corpus and current analyzer-time / memory measurements for both XML and Compose. |
