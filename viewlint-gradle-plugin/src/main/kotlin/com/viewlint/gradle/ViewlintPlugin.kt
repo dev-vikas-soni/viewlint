@@ -17,6 +17,7 @@ import com.viewlint.core.module.ModuleAttribution
 import com.viewlint.core.qualitygate.QualityGateConfig
 import com.viewlint.core.qualitygate.QualityGateEvaluator
 import com.viewlint.core.reporting.ViewlintReport
+import com.viewlint.core.reporting.insights.FindingInsightEngine
 import com.viewlint.core.reporting.ViewlintReportMetadata
 import com.viewlint.core.reporting.ViewlintSummary
 import com.viewlint.core.reporting.baseline.RegressionAnalyzer
@@ -435,7 +436,12 @@ abstract class ViewlintTask : DefaultTask() {
                 println("Evidence: ${finding.evidence}")
                 println("Message: ${finding.message}")
                 println("Confidence: ${finding.confidence}")
-                println("Remediation: ${finding.remediation}")
+                val insight = FindingInsightEngine.enrich(finding)
+                println("Root cause: ${insight.rootCause}")
+                println("User impact: ${insight.userImpact}")
+                println("Recommended action: ${insight.recommendedAction}")
+                println("How to verify:")
+                insight.verificationSteps.forEach { step -> println("  - $step") }
             }
 
             println()
