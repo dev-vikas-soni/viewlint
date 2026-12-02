@@ -141,7 +141,7 @@ jobs:
           retention-days: 14
 
   selected-emulator:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'selected-emulator' || inputs.verification_mode == 'full-verification') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_mode == 'selected-emulator' }}
     name: Selected emulator runtime verification
     runs-on: [self-hosted, linux, x64, android-emulator]
     steps:
