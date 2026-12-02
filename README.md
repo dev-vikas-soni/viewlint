@@ -33,6 +33,10 @@ M5, M6, and M7 implementation work is merged to main. Developer-controlled emula
 
 The plugin targets Java 17 bytecode. The checked-in TestKit suite explicitly verifies AGP 8.7.3 with Gradle 8.9 and AGP 8.13.2 with Gradle 8.13. CI runs the repository suite on JDK 17 and JDK 21. These tested points do not guarantee every Gradle/AGP/JDK/Kotlin Gradle Plugin combination. See [compatibility notes](docs/engineering/compatibility.md).
 
+## User manual
+
+New to ViewLint? Start with the [complete user manual](docs/getting-started/USER_MANUAL.md), which walks through installation, first analysis, findings, configuration, baselines, quality gates, CI, runtime verification boundaries, and troubleshooting.
+
 ## Install
 
 Kotlin DSL:
