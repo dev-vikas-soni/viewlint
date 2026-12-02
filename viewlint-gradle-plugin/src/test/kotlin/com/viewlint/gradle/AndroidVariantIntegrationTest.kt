@@ -19,6 +19,75 @@ class AndroidVariantIntegrationTest {
         verifyVariantIsolation(agpVersion = "8.7.3", gradleVersion = "8.9")
     }
 
+
+    @Test
+    fun `supports Android library flavors and build types with variant isolated reports`() {
+        val projectDir = Files.createTempDirectory("viewlint-android-library").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """
+                pluginManagement {
+                    repositories {
+                        google()
+                        mavenCentral()
+                        gradlePluginPortal()
+                    }
+                }
+                dependencyResolutionManagement {
+                    repositories {
+                        google()
+                        mavenCentral()
+                    }
+                }
+                rootProject.name = "viewlint-android-library"
+                """.trimIndent()
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("com.android.library") version "8.13.2"
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                android {
+                    namespace = "com.example.viewlintlibrary"
+                    compileSdk = 35
+
+                    flavorDimensions += "tier"
+                    productFlavors {
+                        create("free") { dimension = "tier" }
+                        create("paid") { dimension = "tier" }
+                    }
+                    buildTypes {
+                        getByName("debug")
+                        getByName("release")
+                    }
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText("""<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application /></manifest>""")
+
+            val result = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            listOf("freeDebug", "freeRelease", "paidDebug", "paidRelease").forEach { variant ->
+                val report = File(projectDir, "build/reports/viewlint/$variant/viewlint-report.json")
+                assertTrue("Missing $variant report. Output:\n${result.output}", report.isFile)
+                assertTrue("Report should identify $variant", report.readText().contains("\"\"name\": \"$variant\"\""))
+            }
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
     private fun verifyVariantIsolation(agpVersion: String, gradleVersion: String) {
         val projectDir = Files.createTempDirectory("viewlint-android-variants").toFile()
 
