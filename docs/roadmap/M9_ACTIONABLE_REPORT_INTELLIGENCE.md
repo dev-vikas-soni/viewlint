@@ -40,8 +40,8 @@ Each enriched finding exposes:
 - [x] JSON per-finding `insight` object while preserving existing finding fields.
 - [x] Unit tests for built-in rule coverage and fallback behavior.
 - [x] Reporting tests asserting the new report content.
-- [ ] Console output integration.
-- [ ] SARIF properties and source region improvements.
+- [x] Console output integration.
+- [x] SARIF insight properties; source region improvements remain follow-up.
 - [ ] Root-cause grouping across multiple findings.
 - [ ] Evidence-aware affected-configuration inference from scenario plans/runtime results.
 - [ ] Baseline-aware before/after report comparison and explicit risk delta.
