@@ -451,22 +451,22 @@ object HtmlReportWriter {
                 sb.append("            <div class=\"detail-section-title\">Why This Affects Adaptive UI</div>\n")
                 sb.append("            <div class=\"detail-text\">$adaptiveImpact</div>\n")
 
-                sb.append("            <div class=\"detail-section-title\">Root Cause</div>\\n")
-                sb.append("            <div class=\"detail-text\">${escapeHtml(insight.rootCause)}</div>\\n")
-                sb.append("            <div class=\"detail-section-title\">Recommended Action</div>\\n")
-                sb.append("            <div class=\"remediation-box\">💡 <strong>Recommended change:</strong> ${escapeHtml(insight.recommendedAction)}</div>\\n")
-                sb.append("            <div class=\"detail-section-title\">How to Verify</div>\\n")
-                sb.append("            <ol class=\"detail-text\">\\n")
+                sb.append("            <div class=\"detail-section-title\">Root Cause</div>\n")
+                sb.append("            <div class=\"detail-text\">${escapeHtml(insight.rootCause)}</div>\n")
+                sb.append("            <div class=\"detail-section-title\">Recommended Action</div>\n")
+                sb.append("            <div class=\"remediation-box\">💡 <strong>Recommended change:</strong> ${escapeHtml(insight.recommendedAction)}</div>\n")
+                sb.append("            <div class=\"detail-section-title\">How to Verify</div>\n")
+                sb.append("            <ol class=\"detail-text\">\n")
                 insight.verificationSteps.forEach { step ->
-                    sb.append("              <li>${escapeHtml(step)}</li>\\n")
+                    sb.append("              <li>${escapeHtml(step)}</li>\n")
                 }
-                sb.append("            </ol>\\n")
-                sb.append("            <div class=\"detail-section-title\">Configurations to Review</div>\\n")
-                sb.append("            <ul class=\"detail-text\">\\n")
+                sb.append("            </ol>\n")
+                sb.append("            <div class=\"detail-section-title\">Configurations to Review</div>\n")
+                sb.append("            <ul class=\"detail-text\">\n")
                 insight.affectedConfigurations.forEach { configuration ->
-                    sb.append("              <li>${escapeHtml(configuration)}</li>\\n")
+                    sb.append("              <li>${escapeHtml(configuration)}</li>\n")
                 }
-                sb.append("            </ul>\\n")
+                sb.append("            </ul>\n")
                 sb.append("          </div>\n")
 
                 sb.append("          <div>\n")
