@@ -53,7 +53,7 @@ class ScreenshotImportException(message: String, cause: Throwable? = null) :
 
 interface ScreenshotProducerAdapter {
     val producer: ScreenshotProducer
-    fun import(
+    fun importBaselines(
         manifest: ScreenshotImportManifest,
         sourceRoot: File,
         destinationDirectory: File,
@@ -64,7 +64,7 @@ interface ScreenshotProducerAdapter {
 abstract class ManifestScreenshotAdapter(
     final override val producer: ScreenshotProducer
 ) : ScreenshotProducerAdapter {
-    final override fun import(
+    final override fun importBaselines(
         manifest: ScreenshotImportManifest,
         sourceRoot: File,
         destinationDirectory: File,

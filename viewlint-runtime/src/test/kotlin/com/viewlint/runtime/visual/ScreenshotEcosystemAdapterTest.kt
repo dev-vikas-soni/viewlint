@@ -17,7 +17,7 @@ import javax.imageio.ImageIO
 class ScreenshotEcosystemAdapterTest {
     @Test fun paparazziImportCreatesCanonicalBaselineAndProvenance() {
         withFixture { _, source, destination ->
-            val imported = PaparazziScreenshotAdapter().import(manifest(ScreenshotProducer.PAPARAZZI), source, destination)
+            val imported = PaparazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.PAPARAZZI), source, destination)
             assertEquals(1, imported.size)
             assertEquals("tablet-landscape", imported.single().scenarioId)
             assertEquals("paparazzi", imported.single().producer.manifestValue)
@@ -30,7 +30,7 @@ class ScreenshotEcosystemAdapterTest {
 
     @Test fun roborazziUsesSameCanonicalBaselineContract() {
         withFixture { _, source, destination ->
-            val imported = RoborazziScreenshotAdapter().import(manifest(ScreenshotProducer.ROBORAZZI), source, destination)
+            val imported = RoborazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.ROBORAZZI), source, destination)
             assertEquals("roborazzi", imported.single().producer.manifestValue)
             assertTrue(File(destination, "tablet-landscape.png").isFile)
         }
@@ -39,7 +39,7 @@ class ScreenshotEcosystemAdapterTest {
     @Test fun rejectsPathTraversalAndDuplicateScenarioIds() {
         withFixture { _, source, destination ->
             assertImportFailure {
-                PaparazziScreenshotAdapter().import(manifest(ScreenshotProducer.PAPARAZZI, "../outside.png"), source, destination)
+                PaparazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.PAPARAZZI, "../outside.png"), source, destination)
             }
             val duplicate = ScreenshotImportManifest(
                 1, ScreenshotProducer.PAPARAZZI, "1.0", "debug",
@@ -48,7 +48,7 @@ class ScreenshotEcosystemAdapterTest {
                     ScreenshotImportDeclaration("same", "snapshots/home.png")
                 )
             )
-            assertImportFailure { PaparazziScreenshotAdapter().import(duplicate, source, destination) }
+            assertImportFailure { PaparazziScreenshotAdapter().importBaselines(duplicate, source, destination) }
             assertTrue("invalid batch must not leave a partial baseline", !File(destination, "same.png").exists())
         }
     }
@@ -56,10 +56,10 @@ class ScreenshotEcosystemAdapterTest {
     @Test fun rejectsProducerMismatchAndBadChecksum() {
         withFixture { _, source, destination ->
             assertImportFailure {
-                PaparazziScreenshotAdapter().import(manifest(ScreenshotProducer.ROBORAZZI), source, destination)
+                PaparazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.ROBORAZZI), source, destination)
             }
             assertImportFailure {
-                PaparazziScreenshotAdapter().import(manifest(ScreenshotProducer.PAPARAZZI, hash = "0".repeat(64)), source, destination)
+                PaparazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.PAPARAZZI, hash = "0".repeat(64)), source, destination)
             }
         }
     }
@@ -70,10 +70,10 @@ class ScreenshotEcosystemAdapterTest {
             target.parentFile.mkdirs()
             target.writeText("existing")
             assertImportFailure {
-                PaparazziScreenshotAdapter().import(manifest(ScreenshotProducer.PAPARAZZI), source, destination)
+                PaparazziScreenshotAdapter().importBaselines(manifest(ScreenshotProducer.PAPARAZZI), source, destination)
             }
             assertEquals("existing", target.readText())
-            val imported = PaparazziScreenshotAdapter().import(
+            val imported = PaparazziScreenshotAdapter().importBaselines(
                 manifest(ScreenshotProducer.PAPARAZZI), source, destination, overwriteExisting = true
             )
             assertTrue(imported.single().destination.length() > 0)

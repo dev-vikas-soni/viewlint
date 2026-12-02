@@ -82,7 +82,7 @@ abstract class ViewlintImportVisualBaselinesTask : DefaultTask() {
         }
         val manifest = ScreenshotImportManifest(schemaVersion, producer, producerVersion, variant, declarations)
         val imported = try {
-            ScreenshotProducerAdapters.forProducer(producer).import(
+            ScreenshotProducerAdapters.forProducer(producer).importBaselines(
                 manifest,
                 sourceDirectory.get().asFile,
                 destinationDirectory.get().asFile,
