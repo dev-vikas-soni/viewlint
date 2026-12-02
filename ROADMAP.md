@@ -1,80 +1,87 @@
 # ViewLint Roadmap
 
-> Product direction: Android UI Compatibility Verification for XML Views and Jetpack Compose. This roadmap distinguishes completed main-branch work from published release capabilities.
+> Product direction: Android UI compatibility analysis for XML Views and Jetpack Compose. This roadmap distinguishes merged main-branch implementation, validation acceptance, and published release capabilities.
 
 ## Product goal
 
-Identify adaptive-UI risks in Android source, explain which environments may be affected, and progressively validate those risks with runtime evidence. XML Views and Compose remain equal targets with independent frontends and shared reasoning where parity is demonstrated.
+Identify adaptive-UI risks in Android source, explain which environments may be affected, and progressively validate selected risks with runtime evidence. XML Views and Compose remain independent source frontends, with shared reasoning only where parity is demonstrated.
 
 ## Release boundary
 
-The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M4 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
+The documented published plugin release is **1.1.1**. Main contains merged development beyond that artifact. Runtime, visual verification, and CI integration described below are main-branch capabilities and must not be assumed to exist in the published 1.1.1 plugin.
 
-ViewLint main includes opt-in local runtime execution and visual evidence capture for explicitly selected scenarios. These capabilities are not part of the published 1.1.1 release; emulator-backed validation remains a separate acceptance gate.
+M5, M6, and M7 implementation changes are merged. Their remaining acceptance work is explicitly called out below. M8 screenshot-ecosystem import work was developed on PR #70, then closed without merging; it is not part of main and must not be described as supported functionality.
 
 ## Main-branch milestone status
 
-| Milestone | Focus | Outcome | Status |
+| Milestone | Focus | Main-branch implementation | Remaining validation / status |
 |---|---|---|---|
-| M0 | Stable static foundation | Plugin, rules, reports, baselines, gates, custom-rule SPI | Complete |
-| M1 | Static analysis trust | Rule acceptance matrix, external corpus review, scale/memory evidence, parser uncertainty contract | Complete |
-| M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete |
-| M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete |
-| M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
-| M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | In progress — CI and emulator validation pending |
-| M6 | Visual and semantic comparison | Per-scenario screenshots, secure hierarchy evidence, deterministic pixel diffs, source/runtime correlation and Gradle reporting | In progress — implementation on this PR; emulator-backed validation pending |
-| M7 | CI and ecosystem integration | Explicit static/emulator CI profiles, reusable runtime action, checksummed evidence bundles and consumer extension points | In progress — implementation on this PR; self-hosted emulator validation pending |
+| M0 | Static foundation | Plugin, rules, reports, baselines, quality gates, custom-rule SPI | Complete for shipped static scope |
+| M1 | Static analysis trust | Rule acceptance matrix, external corpus review, scale/memory evidence, parser uncertainty contract | Complete for agreed M1 scope; fixture/corpus results are not production-wide accuracy claims |
+| M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete for agreed M2 scope |
+| M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete for agreed M3 scope |
+| M4 | Risk-driven scenario planning | Deterministic bounded selection of phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete for agreed M4 scope; selection is a plan, not execution evidence |
+| M5 | Runtime verification | Runtime contract/module, local ADB emulator adapter, install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | Implementation merged; developer-controlled emulator validation remains pending |
+| M6 | Visual and hierarchy evidence | Per-scenario screenshots, UIAutomator hierarchy XML, deterministic pixel comparison, source/runtime correlation, Gradle reporting | Implementation merged; developer-controlled emulator capture and comparison validation remains pending |
+| M7 | CI and evidence packaging | Static/emulator CI profiles, reusable runtime action, checksummed evidence packaging and consumer extension points | Implementation merged; static workflow/packaging validation is distinct from runtime-action execution on a configured self-hosted emulator runner, which remains pending |
+| M8 | Screenshot ecosystem import | Paparazzi/Roborazzi manifest-driven baseline import was proposed on PR #70 | Closed without merge; not implemented on main |
 
-Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
+Milestones are capability and evidence gates, not calendar commitments. “Implementation merged” does not mean every environment-specific acceptance test has passed.
 
 ## M1 — Static analysis trust
 
-**Complete for the documented scope.** M1 closed the rule acceptance matrix, pinned external corpus review, repeatable scale/process-memory characterization, and parser uncertainty contract. The curated corpus does not support production-wide precision/recall claims. See [M1 closeout audit](docs/engineering/M1_CLOSEOUT_AUDIT.md).
+**Complete for the agreed scope.** M1 established a rule acceptance matrix, pinned corpus review, repeatable scale/process-memory characterization, and parser uncertainty contract. Curated fixtures and external corpus samples do not support universal production precision/recall claims. See [M1 closeout audit](docs/engineering/M1_CLOSEOUT_AUDIT.md) and [static-analysis reliability](docs/engineering/STATIC_ANALYSIS_RELIABILITY.md).
 
 ## M2 — Shared semantic UI model
 
-**Complete.** M2 introduced internal schema v1 while retaining independent XML and Compose parsers. Both frontends project source spans, provenance, axis constraints, relationships, scroll context, adaptive evidence, raw facts, and explicit uncertainty. Compose FF007 consumes semantic nodes. Parity tests cover equivalent content-container roles and exact dimensions, unknown-dimension preservation, independent provenance, and source locations. The migration did not replace either parser or migrate every rule. See [semantic UI model contract](docs/architecture/SEMANTIC_UI_MODEL.md).
+**Complete for the agreed scope.** M2 introduced internal schema v1 while retaining independent XML and Compose parsers. Both frontends project source spans, provenance, axis constraints, relationships, scroll context, adaptive evidence, raw facts, and explicit uncertainty. Compose FF007 consumes semantic nodes. The migration did not replace either parser or migrate every rule. See [semantic UI model contract](docs/architecture/SEMANTIC_UI_MODEL.md).
 
 ## M3 — Platform and variant intelligence
 
-**Complete (M3-A through M3-I).** M3 introduced public AGP variant/artifact integration, per-variant merged manifests and platform context, source-manifest provenance, variant-scoped Kotlin/resource discovery, aggregate task wiring, compatibility fixtures, isolated variant baselines, and deterministic aggregate quality-gate failures. Java-only/non-Android projects retain their project-level path.
+**Complete for the agreed scope (M3-A through M3-I).** M3 introduced public AGP variant/artifact integration, per-variant merged manifests and platform context, source-manifest provenance, variant-scoped Kotlin/resource discovery, aggregate task wiring, compatibility fixtures, isolated variant baselines, and deterministic aggregate quality-gate failures. Java-only/non-Android projects retain their project-level path.
 
 Explicitly tested Android pairs: AGP 8.7.3 + Gradle 8.9, and AGP 8.13.2 + Gradle 8.13. See [M3 variant context](docs/architecture/M3_VARIANT_CONTEXT.md) and [compatibility](docs/engineering/compatibility.md).
 
 ## M4 — Plan adaptive scenarios from risk
 
-**Complete for the agreed M4 scope.** Main now provides a deterministic, bounded planner with explicit risk areas and a stable catalog of phone, tablet, foldable posture, split-screen/resizable-window, landscape, and font-scale scenarios. Risk severity drives greedy selection; tie-breaking is stable, duplicate IDs are rejected, selection reasons are retained, and unaddressed risks are reported when the budget is exhausted. See [M4 scenario planning](docs/architecture/M4_SCENARIO_PLANNING.md).
+**Complete for the agreed M4 scope.** The planner produces a deterministic, bounded selection from a stable scenario catalog. Risk severity drives selection; tie-breaking is stable, duplicate IDs are rejected, selection reasons are retained, and unaddressed risks are reported when the budget is exhausted. See [M4 scenario planning](docs/architecture/M4_SCENARIO_PLANNING.md).
 
-M4 deliberately did not redesign adaptive-profile or coverage semantics, Compose Preview discovery, screenshot-tool discovery, resource-qualifier resolution, or runtime execution. Those are separate capabilities and must not be inferred from scenario selection. A selected scenario is a plan, not evidence that it ran or passed.
+A selected scenario is a plan only: it is not evidence that it ran or passed. M4 does not imply automatic Preview discovery, screenshot-tool discovery, resource-qualifier resolution, or runtime execution.
 
 ## M5 — Opt-in runtime verification
 
-**In progress — M5-A through M5-F implementation is on the single draft PR.** The runtime-neutral contract and tests live in `viewlint-runtime`, which depends on `viewlint-core` for M4 scenario input types. The static core does not depend on the runtime module. The local ADB adapter discovers ready local emulators and probes observed capabilities; install/launch/force-stop is explicit, with uninstall disabled unless opted in. Scenario execution consumes the selected M4 plan without invoking the planner again and loads only explicit `ScenarioDriver` service providers. The opt-in `viewlintRuntime` and `viewlintVerify` tasks are not wired into `check` or `assemble`. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
+**Implementation merged; emulator acceptance pending.** The viewlint-runtime module owns runtime contracts and adapters and depends on viewlint-core only for M4 scenario input types. The static core does not depend on the runtime module. The local ADB adapter discovers/inspects local emulators; install/launch/force-stop is explicit, with uninstall disabled unless opted in. Scenario execution consumes the selected M4 plan without invoking the planner again and loads only explicit ScenarioDriver service providers.
 
-M5 remains incomplete until the full CI matrix passes and emulator-backed validation evidence is recorded (or the lack of emulator infrastructure is explicitly documented).
+The opt-in viewlintRuntime, viewlintRuntime<Variant>, and viewlintVerify tasks are not wired into check or assemble. M5 is not fully accepted until a developer-controlled emulator run validates discovery, install, launch, driver execution, result reporting, and cleanup. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
 
-## M6 — Visual and semantic verification
+## M6 — Visual and hierarchy evidence
 
-**Implementation in progress on the M6 PR.** The runtime module defines evidence metadata, captures PNG screenshots and UIAutomator hierarchy XML after each executed scenario, compares PNGs with explicit per-channel and changed-pixel thresholds, securely parses hierarchy nodes, and exposes confidence-labelled source-anchor correlation. The opt-in runtime task writes per-scenario evidence under `build/reports/viewlint/runtime/<variant>/visual`; baseline PNGs are named `<scenarioId>.png` and configured through `viewlintRuntimeConfig.visualBaselineDirectory`. Capture is disabled by default. Set `captureVisualEvidence = true`, optionally configure `visualDiffAllowedChangedPixelRatio` (default 0.0), and provide a source-anchor JSON file through `sourceAnchorsFile`. See [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md).
+**Implementation merged; emulator acceptance pending.** When viewlintRuntimeConfig.captureVisualEvidence is enabled, the runtime task captures a PNG screenshot and UIAutomator hierarchy XML for executed scenarios. It records screenshot digests and scenario/variant/device provenance, supports configured PNG baselines and deterministic pixel comparison, and can correlate explicit static source anchors with hierarchy nodes.
 
-The comparator is pixel-based, not layout normalization: dimensions must match and no automatic resizing/alignment is performed. UIAutomator hierarchy is not a complete Compose semantics tree; missing attributes remain unknown. Source/runtime correlation requires explicit source anchors and reports confidence; it does not infer causal ownership. M6 remains incomplete until CI and developer-emulator validation pass.
+Capture is disabled by default. The comparator requires matching image dimensions and does not resize or align images. UIAutomator hierarchy is not a complete Compose semantics tree. A missing baseline is reported as missing, not as a passing comparison. M6 still requires a developer-controlled emulator run that produces and validates real evidence. See [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md).
 
 ## M7 — CI, reporting, and ecosystem
 
-**Implementation in progress on the M7 PR.** The CI workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates a selected adb target, invokes a consumer-configured Gradle runtime task, and uploads evidence. CI packages report checksums and metadata separately from static SARIF findings. Runtime execution remains opt-in and requires a configured self-hosted runner labelled `android-emulator`; see [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Hosted CI does not claim emulator validation. M7 remains incomplete until the static matrix and packaging tests pass and the runtime action is exercised on a configured emulator runner.
+**Implementation merged; runtime-action validation pending.** The workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates an explicitly selected ADB target, invokes a consumer-configured Gradle runtime task, and uploads evidence. Static findings, test outputs, runtime evidence, and evidence checksums remain separate artifacts.
+
+The runtime profile requires a configured self-hosted runner labelled android-emulator; the action does not provision system images or boot a device farm. Static CI and packaging checks do not prove that the runtime action has been exercised on a real emulator. See [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md).
+
+## M8 — Screenshot ecosystem adapters
+
+**Not merged.** PR #70 proposed explicit manifest-driven import of Paparazzi/Roborazzi PNG baselines. It was closed without merge after repeated CI fixture failures. No M8 adapter support is claimed on main. Revisit only after the PR's fixture and CI issues are independently resolved and a new change is proposed.
 
 ## Architecture principles
 
-1. Static first, runtime opt-in.
-2. Views and Compose parity with separate source frontends.
-3. Public Gradle/AGP contracts only.
-4. Evidence before scores.
-5. Unknown is not safe.
-6. Risk-driven, bounded scenarios.
-7. Reproducibility of tool, variant, environment, and artifacts.
-8. Runtime dependencies remain modular.
-9. No unsafe automatic UI crawling.
-10. Platform behavior is versioned and traceable.
+1. Static analysis remains useful without an emulator.
+2. Runtime verification is opt-in and isolated from the static core.
+3. Views and Compose use separate source frontends.
+4. Public Gradle/AGP contracts only.
+5. Evidence types remain distinct; unknown is not safe.
+6. Scenario selection is risk-driven and bounded.
+7. Tool, variant, environment, and artifact provenance are reproducible.
+8. No unsafe automatic UI crawling.
+9. Platform behavior is versioned and traceable.
+10. Claims of completion follow observed test evidence, not implementation intent.
 
 ## Non-goals
 
