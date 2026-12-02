@@ -776,6 +776,13 @@ class ViewlintPlugin : Plugin<Project> {
         task.scenarioTimeoutMillis.set(extension.scenarioTimeoutMillis)
         task.commandTimeoutMillis.set(extension.commandTimeoutMillis)
         task.uninstallAfterRun.set(extension.uninstallAfterRun)
+        task.captureVisualEvidence.set(extension.captureVisualEvidence)
+        task.visualBaselineDirectory.set(extension.visualBaselineDirectory)
+        task.visualEvidenceDirectory.set(
+            extension.visualEvidenceDirectory.orElse(project.layout.buildDirectory.dir("reports/viewlint/runtime/$variantName/visual"))
+        )
+        task.sourceAnchorsFile.set(extension.sourceAnchorsFile)
+        task.visualDiffAllowedChangedPixelRatio.set(extension.visualDiffAllowedChangedPixelRatio)
         task.driverClasspath.from(driverClasspath)
         task.resultFile.set(project.layout.buildDirectory.file("reports/viewlint/runtime/$variantName/runtime-results.json"))
     }

@@ -35,15 +35,22 @@ class RuntimeHierarchyParser {
         val document = file.inputStream().use { factory.newDocumentBuilder().parse(it) }
         val nodes = mutableListOf<RuntimeHierarchyNode>()
         fun visit(element: Element) {
-            val index = nodes.size
-            fun attr(name: String) = element.getAttribute(name).takeIf { it.isNotBlank() }
-            nodes += RuntimeHierarchyNode(
-                index, attr("class") ?: "UNKNOWN", attr("resource-id"), attr("text"),
-                attr("content-desc"), attr("bounds"), attr("clickable")?.toBooleanStrictOrNull(),
-                attr("scrollable")?.toBooleanStrictOrNull(), attr("tag")
-            )
+            // UIAutomator wraps its actual nodes in a <hierarchy> container.
+            // Only <node> elements represent runtime views; recording the wrapper
+            // would create a synthetic UNKNOWN node and corrupt node counts/indices.
+            if (element.tagName == "node") {
+                val index = nodes.size
+                fun attr(name: String) = element.getAttribute(name).takeIf { it.isNotBlank() }
+                nodes += RuntimeHierarchyNode(
+                    index, attr("class") ?: "UNKNOWN", attr("resource-id"), attr("text"),
+                    attr("content-desc"), attr("bounds"), attr("clickable")?.toBooleanStrictOrNull(),
+                    attr("scrollable")?.toBooleanStrictOrNull(), attr("tag")
+                )
+            }
             val children = element.childNodes
-            for (i in 0 until children.length) if (children.item(i) is Element) visit(children.item(i) as Element)
+            for (i in 0 until children.length) {
+                if (children.item(i) is Element) visit(children.item(i) as Element)
+            }
         }
         visit(document.documentElement)
         return RuntimeHierarchy(nodes)

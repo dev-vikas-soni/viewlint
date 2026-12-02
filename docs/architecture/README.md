@@ -9,6 +9,7 @@ ViewLint is a modular Kotlin/JVM Gradle plugin for static adaptive-UI risk analy
 | `:viewlint-api` | Public SPI: rule/provider/context/metadata/finding contracts, severity, confidence, priority, and platform metadata types. |
 | `:viewlint-core` | Analysis context and engine, custom-rule loading, baseline comparison, quality gates, scoring, module attribution, and report writers. |
 | `:viewlint-analyzer` | Independent manifest, XML layout, and Compose source frontends; semantic UI model and projections; built-in rules. |
+| `:viewlint-runtime` | Opt-in ADB runtime execution, per-scenario screenshot/hierarchy evidence, deterministic visual comparison, and source/runtime correlation contracts. |
 | `:viewlint-gradle-plugin` | Gradle plugin and extension, project and Android variant task registration, AGP artifact/source integration, platform metadata, and custom-rule configuration. |
 
 ## Analysis flow
@@ -39,7 +40,7 @@ See [semantic UI model](SEMANTIC_UI_MODEL.md) and [M3 variant context](M3_VARIAN
 - Kotlin analysis is source-based and heuristic, not compiler PSI/FIR or full resolved-symbol/data-flow analysis.
 - XML parsing does not reproduce all AAPT2/runtime resource-selection behavior.
 - AGP integration uses public variant and artifact APIs; tested pairs are listed in [compatibility](../engineering/compatibility.md).
-- Analysis is static and cannot verify actual rendering or behavior on a device.
+- Static analysis remains independent; actual rendering and behavior require explicit opt-in runtime scenarios and captured evidence.
 - Preview declarations and screenshot-framework references are not evidence that a scenario executed or passed.
 
 See [analysis pipeline](ANALYSIS_PIPELINE.md), [Compose analysis](COMPOSE_ANALYSIS.md), [platform context](PLATFORM_CONTEXT.md), [finding model](FINDING_MODEL.md), [reporting](REPORTING.md), and [custom rules](CUSTOM_RULE_SPI.md).

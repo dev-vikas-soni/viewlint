@@ -1,5 +1,6 @@
 package com.viewlint.gradle
 
+import com.viewlint.core.runtime.ExecutionState
 import com.viewlint.core.runtime.ExecutionTimeouts
 import com.viewlint.core.runtime.RuntimeScenarioDescriptor
 import com.viewlint.core.runtime.ScenarioDriver
@@ -8,6 +9,13 @@ import com.viewlint.runtime.adb.AndroidAppSession
 import com.viewlint.runtime.adb.LocalEmulatorAdapter
 import com.viewlint.runtime.adb.ProcessAdbCommandRunner
 import com.viewlint.runtime.engine.ScenarioExecutionEngine
+import com.viewlint.runtime.visual.AdbVisualEvidenceCollector
+import com.viewlint.runtime.visual.DeterministicScreenshotComparator
+import com.viewlint.runtime.visual.EvidenceSource
+import com.viewlint.runtime.visual.RuntimeHierarchyParser
+import com.viewlint.runtime.visual.SourceRuntimeCorrelator
+import com.viewlint.runtime.visual.StaticSourceAnchor
+import com.viewlint.runtime.visual.VisualDiffConfig
 import groovy.json.JsonOutput
 import groovy.json.JsonSlurper
 import org.gradle.api.DefaultTask
@@ -21,6 +29,7 @@ import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
 import org.gradle.api.tasks.InputFile
 import org.gradle.api.tasks.Optional
+import org.gradle.api.tasks.OutputDirectory
 import org.gradle.api.tasks.OutputFile
 import org.gradle.api.tasks.PathSensitive
 import org.gradle.api.tasks.PathSensitivity
@@ -47,6 +56,13 @@ abstract class ViewlintRuntimeTask : DefaultTask() {
     @get:Input abstract val uninstallAfterRun: Property<Boolean>
     @get:Classpath abstract val driverClasspath: ConfigurableFileCollection
     @get:OutputFile abstract val resultFile: RegularFileProperty
+    @get:Input abstract val captureVisualEvidence: Property<Boolean>
+    @get:Optional @get:InputDirectory @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val visualBaselineDirectory: DirectoryProperty
+    @get:OutputDirectory abstract val visualEvidenceDirectory: DirectoryProperty
+    @get:Optional @get:InputFile @get:PathSensitive(PathSensitivity.RELATIVE)
+    abstract val sourceAnchorsFile: RegularFileProperty
+    @get:Input abstract val visualDiffAllowedChangedPixelRatio: Property<Double>
 
     @TaskAction
     fun verifyRuntime() {
@@ -70,14 +86,81 @@ abstract class ViewlintRuntimeTask : DefaultTask() {
         var runResult: com.viewlint.core.runtime.RuntimeRunResult? = null
         var primaryFailure: Throwable? = null
         var cleanupDiagnostics = emptyList<com.viewlint.runtime.adb.CleanupDiagnostic>()
+        val visualEvidenceSummaries = mutableListOf<Map<String, Any?>>()
         try {
             session.install()
             session.launch()
             val urls = driverClasspath.files.map { it.toURI().toURL() }.toTypedArray()
             URLClassLoader(urls, javaClass.classLoader).use { loader ->
                 val drivers = ServiceLoader.load(ScenarioDriver::class.java, loader).toList()
-                runResult = ScenarioExecutionEngine().execute(plan, target.capabilities, drivers,
-                    ExecutionTimeouts(runTimeoutMillis.get(), scenarioTimeoutMillis.get()))
+                runResult = ScenarioExecutionEngine().execute(
+                    plan, target.capabilities, drivers,
+                    ExecutionTimeouts(runTimeoutMillis.get(), scenarioTimeoutMillis.get()),
+                    onScenarioCompleted = if (captureVisualEvidence.get()) { scenarioResult ->
+                        if (scenarioResult.state != ExecutionState.PASSED && scenarioResult.state != ExecutionState.FAILED) {
+                            visualEvidenceSummaries += mapOf(
+                                "scenarioId" to scenarioResult.scenarioId,
+                                "executionState" to scenarioResult.state.name,
+                                "captureStatus" to "NOT_CAPTURED_FOR_NON_EXECUTED_SCENARIO"
+                            )
+                        } else {
+                            val captured = AdbVisualEvidenceCollector(adb, serial, commandTimeoutMillis.get()).capture(
+                                EvidenceSource(scenarioResult.scenarioId, variantName.get(), serial),
+                                visualEvidenceDirectory.get().asFile
+                            )
+                            val hierarchy = RuntimeHierarchyParser().parse(captured.hierarchyFile)
+                            val baseline = if (visualBaselineDirectory.isPresent) {
+                                java.io.File(visualBaselineDirectory.get().asFile, "${scenarioResult.scenarioId}.png")
+                            } else null
+                            val comparison = if (baseline?.isFile == true) {
+                                DeterministicScreenshotComparator().compare(
+                                    baseline, captured.screenshot.file,
+                                    VisualDiffConfig(allowedChangedPixelRatio = visualDiffAllowedChangedPixelRatio.get())
+                                )
+                            } else null
+                            val correlations = if (sourceAnchorsFile.isPresent) {
+                                val raw = JsonSlurper().parse(sourceAnchorsFile.get().asFile) as? List<*>
+                                    ?: throw GradleException("ViewLint source anchors must be a JSON array.")
+                                val anchors = raw.mapIndexed { index, value ->
+                                    val item = value as? Map<*, *>
+                                        ?: throw GradleException("ViewLint source anchor at index $index must be an object.")
+                                    StaticSourceAnchor(
+                                        findingId = item["findingId"] as? String ?: throw GradleException("source anchor findingId is required"),
+                                        sourcePath = item["sourcePath"] as? String ?: throw GradleException("source anchor sourcePath is required"),
+                                        startLine = (item["startLine"] as? Number)?.toInt(),
+                                        resourceId = item["resourceId"] as? String,
+                                        composeTestTag = item["composeTestTag"] as? String,
+                                        accessibleLabel = item["accessibleLabel"] as? String
+                                    )
+                                }
+                                SourceRuntimeCorrelator().correlate(anchors, hierarchy).map { match ->
+                                    mapOf(
+                                        "findingId" to match.findingId, "sourcePath" to match.sourcePath,
+                                        "startLine" to match.startLine, "runtimeNodeIndex" to match.runtimeNodeIndex,
+                                        "confidence" to match.confidence.name, "matchedBy" to match.matchedBy,
+                                        "explanation" to match.explanation
+                                    )
+                                }
+                            } else emptyList()
+                            visualEvidenceSummaries += mapOf(
+                                "scenarioId" to scenarioResult.scenarioId,
+                                "screenshot" to captured.screenshot.file.absolutePath,
+                                "screenshotSha256" to captured.screenshot.sha256,
+                                "hierarchy" to captured.hierarchyFile.absolutePath,
+                                "hierarchyNodeCount" to hierarchy.nodes.size,
+                                "comparisonStatus" to (comparison?.status?.name ?: "BASELINE_MISSING"),
+                                "changedPixels" to comparison?.changedPixels,
+                                "totalPixels" to comparison?.totalPixels,
+                                "changedPixelRatio" to comparison?.changedPixelRatio,
+                                "comparisonMessage" to comparison?.message,
+                                "sourceCorrelations" to correlations
+                            )
+                            if (comparison != null && !comparison.passed) {
+                                throw GradleException("Visual comparison for scenario '${scenarioResult.scenarioId}' did not pass: ${comparison.status} (${comparison.changedPixelRatio})")
+                            }
+                        }
+                    } else null
+                )
             }
         } catch (failure: Throwable) {
             primaryFailure = failure
@@ -99,6 +182,7 @@ abstract class ViewlintRuntimeTask : DefaultTask() {
                     "primaryFailure" to scenario.primaryFailure)
             },
             "cleanupDiagnostics" to cleanupDiagnostics.map { mapOf("command" to it.command, "message" to it.message) },
+            "visualEvidence" to visualEvidenceSummaries,
             "primaryFailure" to primaryFailure?.toString()
         ))))
         if (primaryFailure != null) throw GradleException("ViewLint runtime verification failed; see $output", primaryFailure)
