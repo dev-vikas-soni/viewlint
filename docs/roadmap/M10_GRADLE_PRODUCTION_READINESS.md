@@ -4,7 +4,7 @@
 **Scope:** M10-A through M10-F  
 **Release policy:** This milestone does not publish an artifact, change the published version, create a tag, or create a GitHub release. Release actions require a separate explicit approval.
 
-M10 hardens the existing ViewLint Gradle integration before the next public release. Implementation merged to a development branch is not acceptance evidence; every compatibility or runtime claim must be backed by an executed test or a recorded human review.
+M10 hardens the existing ViewLint Gradle integration before the next public release. The authoritative remaining-work and exit criteria are tracked in [M10 closeout acceptance contract](M10_CLOSEOUT_ACCEPTANCE_CONTRACT.md). Implementation merged to a development branch is not acceptance evidence; every compatibility or runtime claim must be backed by an executed test or a recorded human review.
 
 ## M10-A — Gradle task architecture (P0)
 
