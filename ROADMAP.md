@@ -8,7 +8,7 @@ Identify adaptive-UI risks in Android source, explain which environments may be 
 
 ## Release boundary
 
-The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M7 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
+The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M8 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
 
 ViewLint main includes opt-in local runtime execution, visual evidence capture, CI profiles, and checksummed evidence packaging. These capabilities are not part of the published 1.1.1 release; emulator-backed validation remains a separate acceptance gate.
 
@@ -63,13 +63,13 @@ The comparator is pixel-based, not layout normalization: dimensions must match a
 
 **Implementation merged.** The CI workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates a selected adb target, invokes a consumer-configured Gradle runtime task, and uploads evidence. CI packages report checksums and metadata separately from static SARIF findings. Runtime execution remains opt-in and requires a configured self-hosted runner labelled `android-emulator`; see [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Hosted CI does not claim emulator validation. M7's static matrix and packaging/contract checks have passed. M7 remains incomplete until the reusable runtime action is exercised on a configured emulator runner.
 
-| M8 | Screenshot ecosystem adapters | Explicit Paparazzi and Roborazzi evidence import, canonical baseline normalization, provenance and safe Gradle integration | In progress — implementation on PR #70; CI validation pending |
+| M8 | Screenshot ecosystem adapters | Explicit Paparazzi and Roborazzi evidence import, canonical baseline normalization, provenance and safe Gradle integration | Implementation and documentation complete; latest CI validation running |
 
 Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
 
 ## M8 — Screenshot ecosystem adapters
 
-M8 connects ViewLint's existing visual-comparison pipeline to screenshots produced by established Android screenshot-testing tools without bundling or invoking those tools. The initial adapters target Paparazzi and Roborazzi. Imports are explicit, manifest-driven, provenance-preserving, and opt-in; they must never silently rewrite baselines or run as part of `check`/`assemble`. See [M8 screenshot ecosystem adapters](docs/architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md).
+**Implementation complete; CI acceptance pending.** M8 connects ViewLint's existing visual-comparison pipeline to screenshots produced by Paparazzi and Roborazzi without bundling or invoking those tools. The implementation includes a versioned manifest, explicit scenario-to-PNG mappings, producer adapters, canonical baseline normalization, provenance metadata, checksum and PNG validation, traversal/symlink protections, duplicate rejection, overwrite protection, and the opt-in `viewlintImportVisualBaselines` Gradle task. TestKit verifies explicit task invocation and non-wiring into normal build tasks. The implementation and documentation are on PR #70; the latest JDK 17/21 CI run is still validating the change. Do not treat M8 as fully accepted or merged until that run passes. See [M8 screenshot ecosystem adapters](docs/architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md).
 
 ## Architecture principles
 
