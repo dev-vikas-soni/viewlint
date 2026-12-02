@@ -11,7 +11,7 @@ From the repository root:
 ```bash
 ./gradlew :viewlint-gradle-plugin:shadowJar
 mkdir -p build/runtime-smoke
-cp viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin-*.jar build/runtime-smoke/viewlint-runtime-plugin.jar
+cp viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin-*.jar build/runtime-smoke/viewlint-gradle-plugin.jar
 ```
 
 Use JDK 17, Android SDK platform/build tools 35, Gradle 8.13, and an Android API 35 emulator. Then build the consumer:
