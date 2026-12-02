@@ -21,7 +21,7 @@ A report contains static-analysis results only. It does not include screenshots,
 
 ## Actionable finding guidance (M9)
 
-Each built-in finding is enriched with deterministic, rule-specific guidance in the HTML and JSON reports:
+Each built-in finding is enriched with deterministic, rule-specific guidance in the HTML, console, JSON, and SARIF reports:
 
 - **Root cause** explains the source pattern represented by the matched rule.
 - **User impact** describes a plausible adaptive-UI consequence, not a claim that a device reproduced it.
@@ -33,4 +33,4 @@ The guidance catalog covers FF001–FF011. Unknown/custom rule IDs retain the ru
 
 These recommendations are review aids, not automatic code fixes. Validate them against the actual component hierarchy, parent constraints, design system, and product requirements. A static finding disappearing is not runtime verification. Keep scenario execution, screenshot comparison, and accessibility assertions as distinct evidence.
 
-JSON consumers receive the additional per-finding `insight` object. Existing top-level finding fields remain unchanged so downstream integrations can continue reading the original contract.
+JSON consumers receive the additional per-finding `insight` object. Console output prints the root cause, user impact, recommended action, and verification checklist. SARIF consumers receive the same structured guidance in result properties. Existing top-level finding fields remain unchanged so downstream integrations can continue reading the original contract.
