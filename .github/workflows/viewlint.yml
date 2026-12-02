@@ -187,12 +187,12 @@ jobs:
           gradle-version: '8.13'
 
       - name: Build emulator smoke app and ServiceLoader driver
-        run: gradle -p samples/runtime-smoke assembleDebug runtimeSmokeDriverJar --stacktrace
+        run: gradle -p samples/runtime-smoke :app:assembleDebug :app:runtimeSmokeDriverJar --stacktrace
 
       - name: Execute M5/M6 runtime smoke through the M7 reusable action
         uses: ./.github/actions/viewlint-runtime
         with:
-          runtime_task: viewlintRuntime
+          runtime_task: :app:viewlintRuntime
           java_version: '17'
           provision_emulator: 'true'
           api_level: '35'
@@ -203,8 +203,8 @@ jobs:
           gradle_executable: gradle
           artifact_name: viewlint-hosted-emulator-acceptance-${{ github.run_id }}
           artifact_paths: |
-            samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
-            samples/runtime-smoke/build/reports/viewlint/runtime/project/visual
+            samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
+            samples/runtime-smoke/app/build/reports/viewlint/runtime/project/visual
       - name: Verify runtime smoke result, screenshot and hierarchy
         if: always()
-        run: python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
+        run: python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
