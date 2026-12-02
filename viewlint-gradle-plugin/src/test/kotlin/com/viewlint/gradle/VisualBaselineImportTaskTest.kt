@@ -60,9 +60,7 @@ class VisualBaselineImportTaskTest {
             File(project, "settings.gradle").writeText("rootProject.name = 'viewlint-baseline-import-test'")
             File(project, "build.gradle").writeText(
                 """
-                plugins {
-                    id 'io.github.dev-vikas-soni.viewlint'
-                }
+                apply plugin: 'io.github.dev-vikas-soni.viewlint'
                 """.trimIndent()
             )
             block(project)
