@@ -93,12 +93,12 @@ Custom rules are configured through the customRules nested extension and the vie
 
 | Task | Purpose |
 |---|---|
-| viewlint | Runs static analysis and writes selected reports. |
-| viewlintReport | Static analysis/reporting entry point. |
-| viewlintQualityGate | Static analysis and quality-gate evaluation. |
-| viewlintBaseline | Depends on the static analysis task and produces/updates baseline data. |
+| viewlint | Runs the authoritative analysis and enforces the configured quality gate. |
+| viewlintReport | Generates reports without failing the build for a quality-gate violation. |
+| viewlintQualityGate | Enforces the gate outcome produced by analysis. |
+| viewlintBaseline | Depends on authoritative analysis and produces/updates baseline data. |
 
-On Android projects, aggregate tasks schedule variant analysis; on non-Android projects, the project-level analysis path remains available.
+On Android projects, lifecycle tasks schedule one analysis task per variant; on non-Android projects, the internal `viewlintAnalyze` task is the single project-level report-output owner. The report task does not depend on gate enforcement, so a report can be generated for diagnosis even when the configured gate would fail. See the [M10 migration note](release/M10_MIGRATION.md).
 
 ## Runtime extension on main
 
