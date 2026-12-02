@@ -14,6 +14,10 @@ data class ScenarioRiskSignal(
     }
 }
 
+/**
+ * Selects scenarios using deterministic greedy coverage.
+ * A risk contributes its severity once, and stops contributing after it is covered.
+ */
 object RiskDrivenScenarioPlanner {
     fun plan(
         candidates: List<AdaptiveScenarioSpec>,
@@ -21,28 +25,46 @@ object RiskDrivenScenarioPlanner {
         budget: Int
     ): AdaptiveScenarioPlan {
         require(budget >= 0) { "Scenario budget cannot be negative" }
-        require(candidates.map { it.id }.distinct().size == candidates.size) { "Scenario IDs must be unique" }
+        require(candidates.map { it.id }.distinct().size == candidates.size) {
+            "Scenario IDs must be unique"
+        }
+        require(risks.map { it.id }.distinct().size == risks.size) {
+            "Risk IDs must be unique"
+        }
 
-        val scored = candidates.map { candidate ->
-            val matches = risks.filter { risk -> matches(candidate, risk.area) }
-            val score = matches.sumOf { it.severity * 10 }
-            val reasons = matches.sortedWith(compareByDescending<ScenarioRiskSignal> { it.severity }.thenBy { it.id })
-                .map { risk -> "${risk.area} risk ${risk.id} (severity ${risk.severity})" }
-            PlannedAdaptiveScenario(candidate, score, reasons)
-        }.sortedWith(
-            compareByDescending<PlannedAdaptiveScenario> { it.score }
-                .thenBy { it.scenario.id }
-        )
+        val remaining = risks.sortedBy { it.id }.toMutableList()
+        val available = candidates.toMutableList()
+        val selected = mutableListOf<PlannedAdaptiveScenario>()
 
-        val selected = scored.filter { it.score > 0 }.take(budget)
-        val addressed = selected.flatMap { planned ->
-            risks.filter { matches(planned.scenario, it.area) }.map { it.id }
-        }.toSet()
+        while (selected.size < budget && remaining.isNotEmpty() && available.isNotEmpty()) {
+            val best = available.map { candidate ->
+                val matchedRisks = remaining.filter { matches(candidate, it.area) }
+                Triple(candidate, matchedRisks, matchedRisks.sumOf { it.severity })
+            }.filter { it.third > 0 }
+                .sortedWith(
+                    compareByDescending<Triple<AdaptiveScenarioSpec, List<ScenarioRiskSignal>, Int>> { it.third }
+                        .thenBy { it.first.id }
+                )
+                .firstOrNull() ?: break
+
+            val reasons = best.second.sortedWith(
+                compareByDescending<ScenarioRiskSignal> { it.severity }.thenBy { it.id }
+            ).map { risk ->
+                buildString {
+                    append("${risk.area} risk ${risk.id} (severity ${risk.severity})")
+                    if (risk.explanation.isNotBlank()) append(": ${risk.explanation.trim()}")
+                }
+            }
+            selected += PlannedAdaptiveScenario(best.first, best.third, reasons)
+            remaining.removeAll(best.second.toSet())
+            available.remove(best.first)
+        }
+
         return AdaptiveScenarioPlan(
             selected = selected,
             consideredCount = candidates.size,
             budget = budget,
-            unaddressedRiskIds = risks.map { it.id }.distinct().filterNot { it in addressed }.sorted()
+            unaddressedRiskIds = remaining.map { it.id }.sorted()
         )
     }
 
@@ -58,7 +80,9 @@ object RiskDrivenScenarioPlanner {
             ScenarioRiskArea.WINDOW_RESIZING -> scenario.category in setOf(
                 AdaptiveScenario.SPLIT_SCREEN, AdaptiveScenario.RESIZABLE_WINDOW
             )
-            ScenarioRiskArea.TEXT_SCALING -> ScenarioTag.LARGE_FONT in scenario.tags
-            ScenarioRiskArea.ORIENTATION -> scenario.category == AdaptiveScenario.LANDSCAPE
+            ScenarioRiskArea.TEXT_SCALING -> scenario.fontScale > 1f &&
+                ScenarioTag.LARGE_FONT in scenario.tags
+            ScenarioRiskArea.ORIENTATION -> ScenarioTag.LANDSCAPE in scenario.tags ||
+                scenario.category == AdaptiveScenario.LANDSCAPE
         }
 }
