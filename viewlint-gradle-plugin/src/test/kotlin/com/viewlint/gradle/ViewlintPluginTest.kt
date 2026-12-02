@@ -325,6 +325,7 @@ class ViewlintPluginTest {
 
             listOf("app", "library").forEach { module ->
                 val moduleDir = File(projectDir, module)
+                assertTrue("Could not create module directory: $module", moduleDir.mkdirs())
                 File(moduleDir, "build.gradle.kts").writeText("")
                 val manifest = File(moduleDir, "src/main/AndroidManifest.xml")
                 manifest.parentFile.mkdirs()
