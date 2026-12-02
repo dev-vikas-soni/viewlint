@@ -31,6 +31,9 @@ object JsonReportWriter {
             sb.append("    \"compileSdk\": "+(variant.platform.compileSdk.value?.toString() ?: "null")+",\n")
             sb.append("    \"compileSdkSource\": \""+variant.platform.compileSdk.source+"\",\n")
             sb.append("    \"sourceManifest\": "+(variant.sourceManifest.value?.let { "\""+escapeJson(it)+"\"" } ?: "null")+",\n")
+            sb.append("    \"sourceManifests\": "+(variant.sourceManifests.value?.let { paths ->
+                paths.joinToString(prefix = "[", postfix = "]") { "\""+escapeJson(it)+"\"" }
+            } ?: "null")+",\n")
             sb.append("    \"mergedManifest\": "+(variant.mergedManifest.value?.let { "\""+escapeJson(it)+"\"" } ?: "null")+"\n")
             sb.append("  },\n")
         }
