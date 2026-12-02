@@ -156,7 +156,7 @@ jobs:
           artifact_name: viewlint-runtime-evidence-${{ github.run_id }}
 
   hosted-emulator:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'hosted-emulator' || inputs.verification_mode == 'full-verification') }}
+    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'hosted-emulator' || inputs.verification_mode == 'full-verification')) || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'test/hosted-emulator-runtime-acceptance')) }}
     name: Hosted emulator runtime and visual evidence acceptance
     runs-on: ubuntu-latest
     steps:
