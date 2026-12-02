@@ -739,27 +739,63 @@ abstract class ViewlintAggregateQualityGateTask : DefaultTask() {
     fun verify() {
         data class VariantFailure(val variant: String, val reasons: List<String>)
 
-        val failures = resultFiles.files
-            .filter { it.isFile }
-            .mapNotNull { file ->
+        // Missing or malformed outcomes must never be interpreted as a passing gate.
+        val outcomes = resultFiles.files
+            .sortedBy { it.absolutePath }
+            .map { file ->
+                if (!file.isFile) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is missing: " + file.absolutePath +
+                            ". Run the corresponding analysis task before evaluating the gate."
+                    )
+                }
+
                 val lines = file.readLines()
-                if (lines.size < 2 || lines[1].toBooleanStrictOrNull() != false) {
-                    null
-                } else {
-                    val reasons = lines.drop(2).map { encoded ->
+                if (lines.size < 2 || lines[0].isBlank()) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is malformed: " + file.absolutePath +
+                            ". Expected a variant name and a boolean outcome."
+                    )
+                }
+
+                val passed = lines[1].toBooleanStrictOrNull()
+                    ?: throw GradleException(
+                        "Viewlint quality-gate result is malformed: " + file.absolutePath +
+                            ". Expected true or false as the second line."
+                    )
+
+                val reasons = try {
+                    lines.drop(2).filter { it.isNotBlank() }.map { encoded ->
                         String(java.util.Base64.getDecoder().decode(encoded), Charsets.UTF_8)
                     }
-                    VariantFailure(lines[0], reasons)
+                } catch (exception: IllegalArgumentException) {
+                    throw GradleException(
+                        "Viewlint quality-gate result contains an invalid Base64 failure reason: " +
+                            file.absolutePath,
+                        exception
+                    )
                 }
-            }
-            .sortedBy { it.variant }
 
+                if (passed && reasons.isNotEmpty()) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is inconsistent: a passing outcome contains " +
+                            "failure reasons in " + file.absolutePath
+                    )
+                }
+
+                if (passed) null else VariantFailure(
+                    lines[0],
+                    reasons.ifEmpty { listOf("Analysis reported a failed gate without a failure reason.") }
+                )
+            }
+
+        val failures = outcomes.filterNotNull().sortedBy { it.variant }
         if (failures.isNotEmpty()) {
             val message = buildString {
-                appendLine("Viewlint aggregate quality gate failed for ${failures.size} variant(s).")
+                appendLine("Viewlint aggregate quality gate failed for " + failures.size + " variant(s).")
                 failures.forEach { failure ->
-                    appendLine("Variant: ${failure.variant}")
-                    failure.reasons.forEach { reason -> appendLine("  - $reason") }
+                    appendLine("Variant: " + failure.variant)
+                    failure.reasons.forEach { reason -> appendLine("  - " + reason) }
                 }
             }.trimEnd()
             throw GradleException(message)
