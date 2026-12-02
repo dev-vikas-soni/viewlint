@@ -81,7 +81,7 @@ class AndroidVariantIntegrationTest {
             listOf("freeDebug", "freeRelease", "paidDebug", "paidRelease").forEach { variant ->
                 val report = File(projectDir, "build/reports/viewlint/$variant/viewlint-report.json")
                 assertTrue("Missing $variant report. Output:\n${result.output}", report.isFile)
-                assertTrue("Report should identify $variant", report.readText().contains("\"\"name\": \"$variant\"\""))
+                assertTrue("Report should identify $variant", report.readText().contains("\"name\": \"$variant\""))
             }
         } finally {
             projectDir.deleteRecursively()
