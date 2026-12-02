@@ -48,8 +48,12 @@ abstract class ViewlintImportVisualBaselinesTask : DefaultTask() {
         } catch (failure: Exception) {
             throw GradleException("Could not parse ViewLint screenshot import manifest.", failure)
         }
-        val schemaVersion = (raw["schemaVersion"] as? Number)?.toInt()
+        val schemaNumber = raw["schemaVersion"] as? Number
             ?: throw GradleException("Screenshot import manifest requires numeric schemaVersion.")
+        if (schemaNumber.toDouble() != 1.0) {
+            throw GradleException("Only integer screenshot import schemaVersion 1 is supported.")
+        }
+        val schemaVersion = 1
         val producerValue = raw["producer"] as? String
             ?: throw GradleException("Screenshot import manifest requires producer.")
         val producerVersion = raw["producerVersion"] as? String
@@ -70,7 +74,11 @@ abstract class ViewlintImportVisualBaselinesTask : DefaultTask() {
                 ?: throw GradleException("Screenshot artifact at index $index requires scenarioId.")
             val imagePath = item["imagePath"] as? String
                 ?: throw GradleException("Screenshot artifact at index $index requires imagePath.")
-            ScreenshotImportDeclaration(scenarioId, imagePath, item["sha256"] as? String)
+            val sha256 = if (item.containsKey("sha256")) {
+                item["sha256"] as? String
+                    ?: throw GradleException("Screenshot artifact at index $index has a non-string sha256.")
+            } else null
+            ScreenshotImportDeclaration(scenarioId, imagePath, sha256)
         }
         val manifest = ScreenshotImportManifest(schemaVersion, producer, producerVersion, variant, declarations)
         val imported = try {
