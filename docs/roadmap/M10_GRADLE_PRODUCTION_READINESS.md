@@ -58,7 +58,8 @@ M10 hardens the existing ViewLint Gradle integration before the next public rele
 
 - [ ] Verify Plugin Portal metadata and plugin marker without publishing.
 - [ ] Review version and compatibility documentation against actual CI evidence.
-- [ ] Add/verify full report golden fixtures for JSON, HTML, and SARIF.
+- [x] Add deterministic JSON/HTML/SARIF snapshot generation to the CI artifact path.
+- [ ] Promote the captured snapshots to checked-in golden fixtures and compare full output on subsequent runs.
 - [ ] Validate the consumer sample and CI integration example from a clean checkout.
 - [x] Draft task-behavior and migration notes in [M10 migration](../release/M10_MIGRATION.md).
 - [ ] Complete release checklist and validate the migration note against the final accepted implementation.
