@@ -68,7 +68,7 @@ The runtime profile requires a configured self-hosted runner labelled android-em
 
 ## M9 — Actionable report intelligence
 
-**Initial implementation in progress on feature/m9-actionable-report-intelligence.** The first slice adds a deterministic insight engine for FF001–FF011, conservative fallback behavior for unknown/custom rules, and HTML/JSON rendering of root cause, user impact, recommended action, verification steps, and configurations to review. Unit and report assertions are included.
+**Initial implementation in progress on feature/m9-actionable-report-intelligence.** The first slice adds a deterministic insight engine for FF001–FF011, conservative fallback behavior for unknown/custom rules, and console/HTML/JSON/SARIF rendering of root cause, user impact, recommended action, verification steps, and configurations to review. Unit and report assertions are included.
 
 Remaining work is tracked in [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md): console/SARIF integration, cross-finding root-cause grouping, evidence-aware configuration inference, baseline-aware risk deltas, golden report fixtures, and reviewed guidance quality gates. No claim is made that the initial slice completes the full M9 product vision.
 
