@@ -1,0 +1,8 @@
+[
+  {
+    "findingId": "SMOKE-UI-001",
+    "sourcePath": "samples/runtime-smoke/app/src/main/java/com/viewlint/smoke/SmokeActivity.java",
+    "startLine": 15,
+    "resourceId": "com.viewlint.smoke:id/smoke_label"
+  }
+]
