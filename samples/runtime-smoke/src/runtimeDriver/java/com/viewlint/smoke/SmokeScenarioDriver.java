@@ -25,7 +25,9 @@ public final class SmokeScenarioDriver implements ScenarioDriver {
             new com.viewlint.core.runtime.RuntimeObservation(
                 com.viewlint.core.runtime.ObservationType.ASSERTION,
                 getId(),
-                "smoke-driver-executed"
+                "smoke-driver-executed",
+                java.util.Collections.emptyMap(),
+                java.time.Instant.now()
             )
         );
         return new DriverOutcome(OutcomeStatus.PASSED, null, "Smoke driver executed on the connected emulator");
