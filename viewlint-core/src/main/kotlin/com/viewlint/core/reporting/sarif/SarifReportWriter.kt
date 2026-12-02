@@ -1,6 +1,7 @@
 package com.viewlint.core.reporting.sarif
 
 import com.viewlint.core.reporting.ViewlintReport
+import com.viewlint.core.reporting.insights.FindingInsightEngine
 
 object SarifReportWriter {
 
@@ -55,7 +56,27 @@ object SarifReportWriter {
             sb.append("          \"message\": {\n")
             sb.append("            \"text\": \"${escapeJson(finding.message)} Remediation: ${escapeJson(finding.remediation)}\"\n")
             sb.append("          },\n")
-            sb.append("          \"partialFingerprints\": {\n")
+                        val insight = FindingInsightEngine.enrich(finding)
+            sb.append("          \\"properties\\": {\\n")
+            sb.append("            \\"confidence\\": \\"${finding.confidence.name}\\",\\n")
+            sb.append("            \\"priority\\": \\"${finding.priority.name}\\",\\n")
+            sb.append("            \\"rootCause\\": \\"${escapeJson(insight.rootCause)}\\",\\n")
+            sb.append("            \\"userImpact\\": \\"${escapeJson(insight.userImpact)}\\",\\n")
+            sb.append("            \\"recommendedAction\\": \\"${escapeJson(insight.recommendedAction)}\\",\\n")
+            sb.append("            \\"verificationSteps\\": [")
+            insight.verificationSteps.forEachIndexed { stepIndex, step ->
+                if (stepIndex > 0) sb.append(", ")
+                sb.append("\\\"${escapeJson(step)}\\\"")
+            }
+            sb.append("],\\n")
+            sb.append("            \\"affectedConfigurations\\": [")
+            insight.affectedConfigurations.forEachIndexed { configIndex, configuration ->
+                if (configIndex > 0) sb.append(", ")
+                sb.append("\\\"${escapeJson(configuration)}\\\"")
+            }
+            sb.append("]\\n")
+            sb.append("          },\\n")
+sb.append("          \"partialFingerprints\": {\n")
             sb.append("            \"primaryLocationLineHash\": \"$fingerprint\"\n")
             sb.append("          },\n")
             sb.append("          \"locations\": [\n")
