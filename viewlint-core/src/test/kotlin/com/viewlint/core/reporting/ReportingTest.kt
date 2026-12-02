@@ -53,6 +53,9 @@ class ReportingTest {
         assertTrue(json.contains("\"projectName\": \"test-project\""))
         assertTrue(json.contains("\"confidence\": \"HIGH\""))
         assertTrue(json.contains("\"priority\": \"HIGH\""))
+        assertTrue(json.contains("\"insight\""))
+        assertTrue(json.contains("\"rootCause\""))
+        assertTrue(json.contains("\"verificationSteps\""))
         assertTrue(json.contains("toolVersion\": \"1.1.1\""))
     }
 
@@ -106,6 +109,9 @@ class ReportingTest {
         assertTrue(html.contains("--bg-page: #F8FAFC"))
         assertTrue(html.contains("--bg-surface: #FFFFFF"))
         assertTrue(html.contains("Top Adaptive Risks"))
+        assertTrue(html.contains("Root Cause"))
+        assertTrue(html.contains("How to Verify"))
+        assertTrue(html.contains("Configurations to Review"))
         assertTrue(html.contains("Screen & File Risk Summaries"))
         assertTrue(html.contains("searchInput"))
         assertTrue(html.contains("controls-bar"))
@@ -127,6 +133,7 @@ class ReportingTest {
         assertTrue(sarif.contains("sarif-schema-2.1.0.json"))
         assertTrue(sarif.contains("FF001"))
         assertTrue(sarif.contains("1.1.1"))
+        assertTrue(sarif.contains("Remediation:"))
     }
 
     @Test
