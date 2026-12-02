@@ -156,8 +156,8 @@ tasks.register("viewlint") {
         val htmlText = htmlWriterClass.getMethod("write", reportClass).invoke(htmlWriterInstance, report) as String
         val sarifText = sarifWriterClass.getMethod("write", reportClass).invoke(sarifWriterInstance, report) as String
 
-        java.io.File(buildReportsDir, "viewlint-report.json").writeText(jsonText)
-        java.io.File(buildReportsDir, "viewlint-report.html").writeText(htmlText)
+        File(buildReportsDir, "viewlint-report.json").writeText(jsonText)
+        File(buildReportsDir, "viewlint-report.html").writeText(htmlText)
         val sarifFile = java.io.File(buildReportsDir, "viewlint-report.sarif")
         sarifFile.writeText(sarifText)
 
