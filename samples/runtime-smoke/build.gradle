@@ -1,0 +1,61 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath files('../../viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin.jar')
+    }
+}
+
+apply plugin: 'com.android.application'
+apply plugin: 'java'
+apply plugin: 'io.github.dev-vikas-soni.viewlint'
+
+android {
+    namespace 'com.viewlint.smoke'
+    compileSdkVersion 35
+
+    defaultConfig {
+        applicationId 'com.viewlint.smoke'
+        minSdkVersion 23
+        targetSdkVersion 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+sourceSets {
+    runtimeDriver {
+        java.srcDir 'src/runtimeDriver/java'
+        resources.srcDir 'src/runtimeDriver/resources'
+    }
+}
+
+dependencies {
+    runtimeDriverCompileOnly files('../../viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin.jar')
+    viewlintRuntimeDrivers files("$buildDir/libs/runtime-smoke-driver.jar")
+}
+
+tasks.register('runtimeSmokeDriverJar', Jar) {
+    dependsOn tasks.named('compileRuntimeDriverJava'), tasks.named('processRuntimeDriverResources')
+    archiveFileName = 'runtime-smoke-driver.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from sourceSets.runtimeDriver.output
+}
+
+viewlintRuntimeConfig {
+    apkFile.set(file("$buildDir/outputs/apk/debug/runtime-smoke-debug.apk"))
+    scenarioPlanFile.set(file('runtime-smoke-scenario-plan.json'))
+    applicationId.set('com.viewlint.smoke')
+    uninstallAfterRun.set(false)
+    captureVisualEvidence.set(true)
+    visualDiffAllowedChangedPixelRatio.set(0.0d)
+}
+
+tasks.named('viewlintRuntime') {
+    dependsOn tasks.named('assembleDebug')
+    dependsOn tasks.named('runtimeSmokeDriverJar')
+}
