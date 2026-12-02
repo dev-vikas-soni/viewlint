@@ -65,8 +65,9 @@ jobs:
 
       - name: Validate evidence packaging scripts
         run: |
-          bash -n scripts/package_viewlint_evidence.sh scripts/test_package_viewlint_evidence.sh
+          bash -n scripts/package_viewlint_evidence.sh scripts/test_package_viewlint_evidence.sh scripts/test_viewlint_ci_contract.sh
           bash scripts/test_package_viewlint_evidence.sh
+          bash scripts/test_viewlint_ci_contract.sh
 
       - name: Run Build, Test Suite & Viewlint Audit
         env:
