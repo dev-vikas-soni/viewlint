@@ -758,6 +758,28 @@ abstract class ViewlintAggregateQualityGateTask : DefaultTask() {
 
 class ViewlintPlugin : Plugin<Project> {
 
+    private fun configureRuntimeTask(
+        project: Project,
+        task: ViewlintRuntimeTask,
+        extension: ViewlintRuntimeExtension,
+        driverClasspath: org.gradle.api.artifacts.Configuration,
+        variantName: String,
+        includeManualApk: Boolean = true
+    ) {
+        task.group = "verification"
+        task.variantName.set(variantName)
+        if (includeManualApk) task.apkFile.set(extension.apkFile)
+        task.scenarioPlanFile.set(extension.scenarioPlanFile)
+        task.applicationId.set(extension.applicationId)
+        task.emulatorSerial.set(extension.emulatorSerial)
+        task.runTimeoutMillis.set(extension.runTimeoutMillis)
+        task.scenarioTimeoutMillis.set(extension.scenarioTimeoutMillis)
+        task.commandTimeoutMillis.set(extension.commandTimeoutMillis)
+        task.uninstallAfterRun.set(extension.uninstallAfterRun)
+        task.driverClasspath.from(driverClasspath)
+        task.resultFile.set(project.layout.buildDirectory.file("reports/viewlint/runtime/$variantName/runtime-results.json"))
+    }
+
     override fun apply(project: Project) {
         val viewlintRulesConfig = project.configurations.create("viewlintRules") { config ->
             config.isCanBeConsumed = false
@@ -770,6 +792,21 @@ class ViewlintPlugin : Plugin<Project> {
             ViewlintExtension::class.java,
             project.objects
         )
+
+        val runtimeExtension = project.extensions.create(
+            "viewlintRuntimeConfig",
+            ViewlintRuntimeExtension::class.java,
+            project.objects
+        )
+        val runtimeDriversConfig = project.configurations.create("viewlintRuntimeDrivers") { config ->
+            config.isCanBeConsumed = false
+            config.isCanBeResolved = true
+            config.description = "Explicit ViewLint runtime scenario driver providers."
+        }
+        val runtimeAggregateTask = project.tasks.register("viewlintRuntime", ViewlintRuntimeTask::class.java) { task ->
+            configureRuntimeTask(project, task, runtimeExtension, runtimeDriversConfig, "project")
+            task.description = "Runs explicitly configured ViewLint scenarios on a local emulator."
+        }
 
         val aggregateQualityGateTask = project.tasks.register(
             "viewlintAggregateQualityGate",
@@ -822,6 +859,11 @@ class ViewlintPlugin : Plugin<Project> {
         val reportTask = project.tasks.register("viewlintReport", ViewlintTask::class.java) { task ->
             task.description = "Generates ViewLint Adaptive UI reports."
             configureTask(task)
+        }
+        project.tasks.register("viewlintVerify") { task ->
+            task.group = "verification"
+            task.description = "Runs static ViewLint analysis and opt-in local runtime verification."
+            task.dependsOn(taskProvider, runtimeAggregateTask)
         }
         val qualityGateTask = project.tasks.register("viewlintQualityGate", ViewlintTask::class.java) { task ->
             task.description = "Evaluates ViewLint Adaptive UI quality gates."
@@ -886,6 +928,29 @@ class ViewlintPlugin : Plugin<Project> {
                     val resourceDirectories = readAgpSourceDirectoriesProvider(sources, "res")
 
                     val suffix = variantName.replaceFirstChar { it.uppercase() }
+                    if (pluginId == "com.android.application") {
+                        val apkArtifactClass = Class.forName(
+                            "com.android.build.api.artifact.SingleArtifact\$APK",
+                            true,
+                            components.javaClass.classLoader
+                        )
+                        val apkArtifact = apkArtifactClass.getField("INSTANCE").get(null)
+                        val apkProvider = invokeAgpOneArg(artifacts, "get", apkArtifact)
+                            as? org.gradle.api.provider.Provider<org.gradle.api.file.Directory>
+                            ?: throw GradleException("AGP variant '$variantName' did not expose an APK directory provider")
+                        val applicationIdProvider = readAgpProperty(variant, "applicationId")
+                            as? org.gradle.api.provider.Provider<*>
+                            ?: throw GradleException("AGP variant '$variantName' did not expose applicationId")
+                        val runtimeVariantTask = project.tasks.register(
+                            "viewlintRuntime${suffix}",
+                            ViewlintRuntimeTask::class.java
+                        ) { runtimeTask ->
+                            configureRuntimeTask(project, runtimeTask, runtimeExtension, runtimeDriversConfig, variantName, includeManualApk = false)
+                            runtimeTask.apkDirectory.set(apkProvider)
+                            runtimeTask.applicationId.set(applicationIdProvider.map { it.toString() })
+                        }
+                        runtimeAggregateTask.configure { it.dependsOn(runtimeVariantTask) }
+                    }
                     val variantTask = project.tasks.register("viewlint$suffix", ViewlintTask::class.java) { task ->
                         configureTask(task)
                         task.variantName.set(variantName)

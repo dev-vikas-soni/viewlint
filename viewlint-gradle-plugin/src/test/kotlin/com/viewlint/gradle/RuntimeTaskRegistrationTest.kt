@@ -1,0 +1,34 @@
+package com.viewlint.gradle
+import org.gradle.testkit.runner.GradleRunner
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Test
+import java.io.File
+import java.nio.file.Files
+class RuntimeTaskRegistrationTest {
+    @Test fun runtimeTasksAreRegisteredButNeverWiredIntoCheck() {
+        val dir = Files.createTempDirectory("viewlint-runtime-opt-in").toFile()
+        try {
+            File(dir, "settings.gradle.kts").writeText("""rootProject.name = "runtime-opt-in"""")
+            File(dir, "build.gradle.kts").writeText("""plugins { id("io.github.dev-vikas-soni.viewlint") }""")
+            val tasks = GradleRunner.create().withProjectDir(dir).withPluginClasspath().withArguments("tasks", "--all").build()
+            assertTrue(tasks.output.contains("viewlintRuntime"))
+            assertTrue(tasks.output.contains("viewlintVerify"))
+            val check = GradleRunner.create().withProjectDir(dir).withPluginClasspath().withArguments("check", "--dry-run").build()
+            assertTrue(check.output.contains(":viewlint"))
+            assertFalse(check.output.contains("viewlintRuntime"))
+            assertFalse(check.output.contains("viewlintVerify"))
+        } finally { dir.deleteRecursively() }
+    }
+    @Test fun explicitVerifyIncludesStaticAndRuntimeTasks() {
+        val dir = Files.createTempDirectory("viewlint-verify-opt-in").toFile()
+        try {
+            File(dir, "settings.gradle.kts").writeText("""rootProject.name = "runtime-verify"""")
+            File(dir, "build.gradle.kts").writeText("""plugins { id("io.github.dev-vikas-soni.viewlint") }""")
+            val result = GradleRunner.create().withProjectDir(dir).withPluginClasspath().withArguments("viewlintVerify", "--dry-run").build()
+            assertTrue(result.output.contains(":viewlintVerify"))
+            assertTrue(result.output.contains(":viewlintRuntime"))
+            assertTrue(result.output.contains(":viewlint"))
+        } finally { dir.deleteRecursively() }
+    }
+}
