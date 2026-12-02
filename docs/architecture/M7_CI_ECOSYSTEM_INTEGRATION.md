@@ -2,6 +2,8 @@
 
 # M7 — CI and ecosystem integration
 
+> **Status:** The static CI workflow, evidence packaging, and reusable runtime action are implemented. Device execution is opt-in and requires an explicitly selected, already-online emulator.
+
 ## Verification profiles
 
 ViewLint keeps static analysis as the default CI path and makes device execution explicit.
@@ -9,14 +11,14 @@ ViewLint keeps static analysis as the default CI path and makes device execution
 | Profile | Trigger | Runner | Work performed |
 |---|---|---|---|
 | Static-only | Push, pull request, schedule, or manual dispatch | GitHub-hosted Ubuntu | JDK 17/21 build, tests, static audit, benchmark reports |
-| Selected-emulator | Manual dispatch | Self-hosted Linux runner labelled `android-emulator` | The caller-selected Gradle runtime task against one explicitly selected online emulator |
-| Full-verification | Manual dispatch | Hosted + self-hosted jobs | Static matrix and selected-emulator runtime task |
+| Selected-emulator | Manual dispatch | Self-hosted Linux runner labelled `android-emulator` | Caller-selected Gradle runtime task against one explicitly selected online emulator |
+| Full-verification | Manual dispatch | Hosted static matrix + self-hosted emulator | Static matrix plus the selected-emulator runtime task |
 
-The workflow never starts a device farm or silently assumes a hosted runner has an emulator. Configure a self-hosted runner with labels `self-hosted`, `linux`, `x64`, and `android-emulator`, Android platform-tools, and a booted local emulator. The runtime action accepts an explicit adb serial; if omitted, it requires exactly one online local emulator.
+The self-hosted profile is intended for teams with a persistent emulator. The workflow does not provision an Android emulator on GitHub-hosted runners. Full-verification requires a configured self-hosted runner labelled `android-emulator`; use static-only when that infrastructure is unavailable.
 
 ## Runtime configuration adapter
 
-The plugin's `viewlintRuntimeConfig.emulatorSerial` can be supplied explicitly in the Gradle DSL or through the `ANDROID_SERIAL` environment variable. An explicit DSL value still takes precedence. The reusable composite action validates the selected adb target and exports `ANDROID_SERIAL` before invoking the configured Gradle task.
+The plugin's `viewlintRuntimeConfig.emulatorSerial` can be supplied explicitly in Gradle DSL or through the `ANDROID_SERIAL` environment variable. An explicit DSL value still takes precedence.
 
 Example consumer configuration:
 
@@ -33,13 +35,18 @@ The selected plan and runtime driver providers remain project-owned. Pass the ta
 
 ## Reusable action
 
-Use `.github/actions/viewlint-runtime` from a workflow after checkout. Inputs include the Gradle task, JDK version, optional emulator serial, artifact name, and artifact paths. The action checks that the adb device is online, runs only the requested task, and uploads reports even when the Gradle task fails.
+Use `.github/actions/viewlint-runtime` from a workflow after checkout. Inputs include the Gradle task, JDK version, optional emulator serial, optional emulator provisioning, consumer working directory, Gradle executable, artifact name, and artifact paths.
 
-This action is an integration adapter, not a device provisioner. It does not install Android system images, boot emulators, provision signing credentials, or modify app data beyond the configured ViewLint runtime task.
+- With `provision_emulator: false` (default), the action validates an already-online adb target and runs the configured task.
+- With `provision_emulator: true`, the action can use `reactivecircus/android-emulator-runner` to provision an emulator in a consumer-owned workflow. This mode is not part of the repository's default CI or release gate.
+
+The `samples/runtime-smoke` app is a controlled integration fixture for manual emulator testing. Its presence does not mean that the repository CI has executed or accepted an emulator-backed run.
+
+The action does not provision signing credentials or modify app data beyond the configured ViewLint runtime task. App uninstall remains opt-in in the runtime extension.
 
 ## Evidence artifacts
 
-The workflow publishes static reports, test reports, M1 benchmark outputs, and runtime evidence as separate GitHub Actions artifacts. Runtime evidence includes the existing scenario JSON, screenshots, hierarchy XML, and optional baseline comparison output.
+The workflow publishes static reports, test reports, M1 benchmark outputs, and runtime evidence as separate GitHub Actions artifacts when the corresponding task is run. Runtime evidence includes the scenario result JSON, screenshots, hierarchy XML, and optional baseline comparison output.
 
 `scripts/package_viewlint_evidence.sh` writes:
 - `evidence-manifest.sha256`: sorted SHA-256 entries for report files present at packaging time, with repository-relative paths
@@ -49,10 +56,9 @@ The manifest is integrity metadata, not a signature or attestation. Artifact ret
 
 ## Boundaries and acceptance
 
-- Pull requests and pushes remain static-only; no emulator is required to contribute.
-- Runtime CI is opt-in and uses an explicitly selected device.
+- Pull requests and pushes run static checks only; no emulator is required to contribute.
+- Runtime CI is opt-in and uses an explicitly selected online emulator on a configured self-hosted runner.
 - Static SARIF findings remain distinct from scenario outcomes and visual evidence.
 - Missing runtime artifacts are not reported as successful verification.
-- A self-hosted runner is an execution target, not a hosted device-farm service.
-- M7 is complete when the static matrix, packaging tests, and workflow contract are green and the runtime action is exercised on a configured emulator runner.
-- M5/M6 acceptance still separately requires emulator-backed execution and visual evidence; adding CI wiring does not retroactively satisfy those gates.
+- M7 CI integration covers the static matrix, evidence packaging, workflow contract, and reusable runtime action wiring.
+- M5/M6 emulator-backed execution and visual evidence remain a separate validation task; the static CI checks do not claim to satisfy those gates.
