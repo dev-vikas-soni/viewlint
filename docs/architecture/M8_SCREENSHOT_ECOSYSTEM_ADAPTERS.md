@@ -1,5 +1,9 @@
 # M8 — Screenshot ecosystem adapters
 
+## Implementation status
+
+**Implementation and documentation complete; CI acceptance pending.** The Paparazzi and Roborazzi adapters, manifest validation, safe baseline import, Gradle task, unit tests, TestKit coverage, and usage documentation are implemented on PR #70. The latest JDK 17/21 CI run is validating the change. Keep this milestone marked as implementation-complete but not fully accepted or merged until that run passes.
+
 ## Goal
 
 Connect ViewLint's existing visual baseline and comparison pipeline to screenshots produced by Android screenshot-testing tools, beginning with Paparazzi and Roborazzi. ViewLint imports artifacts; it does not replace, launch, or claim to execute the producer's tests.
