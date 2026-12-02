@@ -1,41 +1,58 @@
-# Semantic UI model contract (M2-A)
+# Semantic UI model contract (M2)
 
-Status: internal contract, schema version 1. This document defines the shared facts that XML and Compose frontends may publish. It does not claim that either frontend is already mapped into the model.
+**Status: internal schema v1 — M2 complete.**
 
-## Boundary
+## Purpose and boundary
 
-- XML and Compose keep independent parsers and source-specific syntax models.
-- Each frontend projects its parsed output into `SemanticUiModel`.
-- Shared reasoning consumes semantic nodes, not XML attributes or Compose parser classes.
-- The IR remains internal; it is not a public custom-rule SPI.
-- The model describes static source evidence only. It is not a runtime hierarchy.
+The semantic UI model is a source-neutral internal contract for facts that can be reasoned about across XML layouts and Jetpack Compose.
+
+- XML and Compose retain independent parsers and source-specific syntax models.
+- Each frontend projects parsed output into `SemanticUiModel`.
+- Shared reasoning consumes semantic nodes rather than XML attributes or Compose parser classes.
+- The IR remains internal; it is not part of the public custom-rule SPI.
+- The model describes static source evidence only. It is not a runtime hierarchy or proof of rendered behavior.
 
 ## Node contract
 
-Each node has a stable ID within one model, a name, source kind and span, optional parent/child IDs, a semantic role, axis constraints, scroll context, adaptive evidence, raw source facts, and confidence.
+The schema-v1 model is a flat collection of nodes. Each node carries a unique ID and name, source kind/span, source provenance, parent/child IDs, semantic role and confidence, width/height constraints, scroll context, adaptive evidence, ordered raw source facts, and confidence.
 
-### Preserve evidence, not just conclusions
+Unknown values are explicit. Rules must not interpret `UNKNOWN` as flexible, safe, or adaptive.
 
-A frontend must retain the original expression or attribute in `rawFacts` / `rawExpression`. Inferred roles and adaptive cues carry confidence and provenance. Rules must not interpret `UNKNOWN` as flexible, safe, or adaptive.
+## Dimension vocabulary
 
-### Dimensions
+The model distinguishes `EXACT_DP`, `REQUIRED_EXACT_DP`, `RANGE_DP`, `FLEXIBLE_FILL`, `FLEXIBLE_WRAP`, `WEIGHT`, `UNCONSTRAINED`, and `UNKNOWN`. A frontend emits a precise type only when source syntax supports that conclusion. Unresolved resource references and expressions remain unknown.
 
-The shared vocabulary distinguishes exact and required exact dimensions, bounded ranges, fill, wrap, weight, unconstrained, and unknown. A frontend should only emit a precise type when its syntax supports that conclusion. Resource references and unresolved expressions remain unknown until a later resolver can establish their meaning.
+## Relationships and source spans
 
-### Relationships
+Nodes are stored flat and refer to parents/children by ID. IDs must be unique within a model. Source spans use 1-based lines and optional 1-based columns; end positions are optional because frontends do not necessarily provide equivalent ranges.
 
-Nodes are stored as a flat collection with parent and child IDs. This avoids recursive object duplication and allows frontends to represent incomplete relationships. A model requires unique node IDs; cross-reference validation belongs to the frontend projection tests while incomplete source is represented explicitly.
+## Frontend projections
 
-### Source spans
+- **XML:** projects parsed layout hierarchy, source locations, resource-directory/qualifier provenance, dimensions, relationships, scroll information, and source attributes.
+- **Compose:** projects composable declarations, source locations, ordered modifier/source facts, dimensions, relationships, scroll context, adaptive evidence, and parser uncertainty.
 
-Spans use 1-based lines and optional 1-based columns. End positions are optional because the current XML SAX and Compose lexical frontends do not provide equivalent end ranges yet.
+Source-specific facts remain in `rawFacts` and provenance rather than being flattened away.
+
+## Rule migration status
+
+M2 migrated Compose FF007 to consume semantic nodes. The migration preserves established provenance, thresholds, exclusions, duplicate suppression, and finding locations. Not every FF rule consumes the IR.
 
 ## M2 implementation gates
 
-1. **M2-A — Contract:** schema, source/provenance, constraints, relationships, uncertainty, and contract tests.
-2. **M2-B — XML projection:** map XML nodes and resource-directory provenance into the contract without changing XML rule behavior.
-3. **M2-C — Compose projection:** map composables, ordered modifier facts, scroll relationships, and adaptive evidence without changing Compose rule behavior.
-4. **M2-D — Shared rule migration:** migrate one low-risk rule at a time; compare old and new findings on the full regression corpus.
-5. **M2-E — Parity and closeout:** equivalent XML/Compose fixtures, source-span checks, uncertainty checks, performance checks, and final architecture audit.
+| Gate | Scope | Outcome |
+|---|---|---|
+| M2-A | Schema contract, provenance, constraints, relationships, uncertainty, contract tests | Complete |
+| M2-B | XML projection into schema v1 without changing XML rule behavior | Complete |
+| M2-C | Compose projection into schema v1 without changing Compose rule behavior | Complete |
+| M2-D | First shared-rule migration: Compose FF007 | Complete |
+| M2-E | Cross-format parity, source-span, unknown-dimension, and provenance tests | Complete |
 
-No parser is replaced, and no finding behavior is intentionally changed during M2-B or M2-C. Rule migration is gated by parity evidence in M2-D.
+Parity tests cover equivalent content-container roles and exact dimensions, preservation of unknown dimensions, independent XML/Compose provenance, and source locations.
+
+## Non-goals
+
+- Replacing either parser with a common parser.
+- Claiming compiler-grade Kotlin type or symbol resolution.
+- Treating missing evidence as evidence of adaptability.
+- Exposing the internal model as a public extension contract.
+- Treating static semantic nodes as runtime view/composition nodes.

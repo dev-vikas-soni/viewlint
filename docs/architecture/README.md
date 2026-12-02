@@ -1,6 +1,6 @@
 # Architecture
 
-ViewLint 1.1.1 is a modular Kotlin/JVM Gradle plugin for static adaptive-UI analysis. It does not include a runtime device farm, emulator controller, screenshot engine, or Compose runtime instrumentation.
+ViewLint is a modular Kotlin/JVM Gradle plugin for static adaptive-UI risk analysis. Main includes a versioned internal semantic UI model and Android variant-aware task integration. It does not include an emulator controller, screenshot engine, or runtime Compose instrumentation.
 
 ## Modules
 
@@ -8,26 +8,38 @@ ViewLint 1.1.1 is a modular Kotlin/JVM Gradle plugin for static adaptive-UI anal
 |---|---|
 | `:viewlint-api` | Public SPI: rule/provider/context/metadata/finding contracts, severity, confidence, priority, and platform metadata types. |
 | `:viewlint-core` | Analysis context and engine, custom-rule loading, baseline comparison, quality gates, scoring, module attribution, and report writers. |
-| `:viewlint-analyzer` | Built-in manifest, XML layout, and Compose source analyzers; rule registry; semantic heuristics. |
-| `:viewlint-gradle-plugin` | Gradle plugin and extension, task registration, source discovery, optional AGP metadata adapter, and custom-rule configuration. |
+| `:viewlint-analyzer` | Independent manifest, XML layout, and Compose source frontends; semantic UI model and projections; built-in rules. |
+| `:viewlint-gradle-plugin` | Gradle plugin and extension, project and Android variant task registration, AGP artifact/source integration, platform metadata, and custom-rule configuration. |
 
 ## Analysis flow
 
-1. The Gradle task scans the target project directory for source manifests, XML files under layout resource directories, and eligible Kotlin files.
-2. A source manifest is used to resolve platform metadata. An AGP adapter may provide target/compile SDK values where available.
-3. Manifest, XML, and Kotlin source analyzers run through the core engine.
-4. Built-in rules and enabled custom rules produce a shared finding model.
-5. Findings are normalized to project-relative paths, scored, compared with an optional baseline, and attributed to modules.
-6. Selected report writers emit console, JSON, HTML, and/or SARIF output. The quality gate may fail the task.
+### Non-Android Gradle projects
+1. The project-level task discovers eligible source files under configured project roots.
+2. Manifest/platform metadata is resolved where available; unresolved values remain unknown.
+3. Manifest, XML, and Kotlin frontends run through the core engine.
+4. Built-in and enabled custom rules produce findings.
+5. Findings are normalized, scored, compared with the configured baseline, and written to reports; the configured gate is evaluated.
+
+### Android projects
+1. The plugin registers tasks for application, library, and dynamic-feature variants through public AGP variant/artifact APIs.
+2. Each variant task receives its own merged-manifest artifact, platform/variant metadata, ordered source-manifest provenance, and variant-scoped Kotlin/resource source providers.
+3. XML and Compose frontends project parsed facts into the internal semantic UI model. The frontends remain independent; the model is shared reasoning, not a replacement parser.
+4. The engine runs configured rules and produces a variant-specific report and baseline comparison.
+5. Public aggregate tasks schedule variants. Gate outcomes are collected and reported in deterministic variant-name order after per-variant reports are generated.
+
+The Java-only/non-Android project-level path remains supported and retains direct task-level quality-gate failure behavior.
+
+## Semantic model boundary
+
+Schema v1 stores flat nodes with stable IDs and parent/child IDs, source kind/spans, provenance, semantic roles and confidence, axis constraints, scroll context, adaptive evidence, raw source facts, and explicit unknown states. It is internal, not the public custom-rule SPI. Compose FF007 consumes semantic nodes; not every built-in rule has migrated.
+
+See [semantic UI model](SEMANTIC_UI_MODEL.md) and [M3 variant context](M3_VARIANT_CONTEXT.md).
 
 ## Design boundaries
-
-- Kotlin analysis is based on a lightweight source parser and structural heuristics, not Kotlin compiler PSI/FIR or resolved symbols.
-- XML resources are parsed from source files; ViewLint does not reproduce AAPT2 or Android runtime resource resolution.
-- Manifest analysis examines source manifests before AGP manifest merging.
-- AGP metadata integration is an adapter, not a variant-scoped artifact pipeline.
-- The analyzer is static. It cannot verify actual rendering or behavior on a device.
-
-## Key components
+- Kotlin analysis is source-based and heuristic, not compiler PSI/FIR or full resolved-symbol/data-flow analysis.
+- XML parsing does not reproduce all AAPT2/runtime resource-selection behavior.
+- AGP integration uses public variant and artifact APIs; tested pairs are listed in [compatibility](../engineering/compatibility.md).
+- Analysis is static and cannot verify actual rendering or behavior on a device.
+- Preview declarations and screenshot-framework references are not evidence that a scenario executed or passed.
 
 See [analysis pipeline](ANALYSIS_PIPELINE.md), [Compose analysis](COMPOSE_ANALYSIS.md), [platform context](PLATFORM_CONTEXT.md), [finding model](FINDING_MODEL.md), [reporting](REPORTING.md), and [custom rules](CUSTOM_RULE_SPI.md).

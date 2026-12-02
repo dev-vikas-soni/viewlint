@@ -1,62 +1,37 @@
 # M3 — Variant-scoped platform context and AGP integration
 
+**Status: M3-A through M3-I complete.**
+
 ## Purpose
 
-Android projects can produce variants with different target SDK values, product flavors, source manifests, and merged manifests. Analysis must therefore carry metadata at the variant boundary instead of selecting the first manifest in the repository or applying one project-wide SDK value to every variant.
+Android projects can produce variants with different target SDK values, product flavors, source manifests, merged manifests, and source roots. Analysis carries metadata and inputs at the variant boundary rather than selecting the first manifest or applying one project-wide SDK value to every variant.
 
 ## Contract
 
-`AndroidVariantContext` is the immutable API model for one named variant. It carries:
+`AndroidVariantContext` is the immutable model for one named variant. It carries variant identity, build type and flavor metadata, variant-local `PlatformContext` for target/compile SDK, the main source manifest, the ordered source-manifest collection, and the merged-manifest artifact as a separate effective-manifest input.
 
-- Variant identity (`variantName`).
-- Build type and flavor dimensions, each with resolution metadata.
-- A variant-local `PlatformContext` for target SDK and compile SDK.
-- The main source manifest, the full ordered source-manifest collection, and the merged manifest artifact as distinct fields.
-
-Every field remains independently resolvable. An absent merged artifact is represented as unresolved; it must not silently fall back to a source manifest or another variant's artifact.
+An absent or unresolved field remains unknown. It must not silently fall back to a source manifest or another variant's artifact.
 
 ## Implemented gates
 
-### M3-A — Context contract
+- **M3-A — Context contract:** immutable variant identity, build type, flavor metadata, platform metadata, and separate source/effective manifest fields. Unresolved values remain explicit.
+- **M3-B — AGP public-API task integration:** tasks for application, library, and dynamic-feature variants consume that variant's merged manifest through public AGP APIs. Compile SDK is read from the typed Android DSL. Project-level tasks aggregate variants; Java-only/non-Android projects retain the project-level path.
+- **M3-C — Context propagation:** variant context reaches `ViewlintRuleContext`; JSON metadata records variant, build type, flavors, SDK values/resolution sources, and merged-manifest path.
+- **M3-D — Android SDK CI:** CI provisions platform-tools, Android platform 35, and build-tools 35.0.0 for AGP TestKit fixtures.
+- **M3-E — Manifest provenance:** main and ordered source manifests come from AGP's public source-manifest API and remain separate from the merged artifact. A two-flavor fixture checks isolation.
+- **M3-F — Variant-scoped sources:** lazy AGP Java/resource source providers scope Kotlin/layout discovery to each variant. Empty provider results do not fall back to project-wide discovery.
+- **M3-G — Aggregate task:** the multi-flavor fixture invokes public `viewlint` and verifies both variants are scheduled with isolated reports.
+- **M3-H — Compatibility matrix:** the fixture runs with AGP 8.7.3 + Gradle 8.9 and AGP 8.13.2 + Gradle 8.13.
+- **M3-I — Variant baselines and aggregate gates:** Android variants use variant-suffixed baseline paths. Every variant produces its report and gate outcome before aggregate failure is evaluated; failing variants are listed in stable variant-name order. Non-Android projects retain direct task-level gate failure behavior.
 
-The immutable `AndroidVariantContext` model carries variant identity, build type, flavor metadata, platform metadata, and separate source/effective manifest fields. Unresolved values remain explicit.
+## Verification
 
-### M3-B — AGP public-API task integration
+M3-H and M3-I CI passed on JDK 17 and JDK 21. M3-I merged as PR #64 (squash commit `2c8b4f625fc6e0db80bc2d9382f63fb223938e47`).
 
-The Gradle plugin registers one analysis task per application, library, and dynamic-feature variant using AGP's public variant and artifact APIs. Each task consumes that variant's `SingleArtifact.MERGED_MANIFEST`; compile SDK is read from the typed Android DSL. The project-level tasks aggregate the variant tasks. Java-only projects retain the project-level analysis path.
+## Safety invariants
 
-The task does not silently fall back to scanning arbitrary source manifests when a merged manifest input is configured. A missing declared merged artifact fails analysis rather than borrowing another manifest.
-
-### M3-C — Variant context propagation
-
-Each variant task constructs an `AndroidVariantContext` and passes it through `ViewlintRuleContext`. JSON report metadata records variant name, build type, product flavors, resolved SDK values and their resolution sources, plus the merged-manifest artifact path.
-
-### M3-D — Android SDK CI provisioning
-
-CI installs Android platform-tools, Android 35, and build-tools 35.0.0 so TestKit fixtures can execute AGP-backed builds.
-
-### M3-E — Source manifest provenance and multi-variant integration
-
-The main source manifest and the complete ordered source-manifest collection are obtained from AGP's public `variant.sources.manifests` API. Reports retain both the convenient main-manifest path and all source manifest paths, separately from the merged manifest artifact.
-
-An end-to-end application fixture uses two flavors with different target SDKs and distinct source-manifest declarations. It asserts per-variant reports and verifies that merged-manifest findings do not leak between variants.
-
-### M3-F — Variant-scoped source discovery
-
-Each Android variant task consumes the lazy AGP `Sources.java.all` and `Sources.res.all` providers. Layout and Kotlin source discovery is restricted to those variant roots; shared roots included by AGP remain available to each applicable variant. An empty provider result remains empty and never falls back to a repository-wide scan. The multi-flavor TestKit fixture asserts that each report contains its own layout and Kotlin source and excludes the other flavor's files.
-
-### M3-G — Aggregate task integration
-
-The multi-flavor TestKit fixture invokes the public `viewlint` aggregate task rather than invoking individual variant tasks directly. It verifies that the aggregate schedules both variants and writes both isolated reports with the correct metadata and findings. This protects the user-facing task path, not just the lower-level variant task registrations.
-
-### M3-H — AGP and Gradle compatibility matrix
-
-The Android variant TestKit fixture runs against two documented AGP/Gradle pairs: AGP 8.7.3 with Gradle 8.9, and AGP 8.13.2 with Gradle 8.13. Both exercise the same multi-flavor source/manifest isolation assertions and the public aggregate task. The existing Java-only and non-Kotlin TestKit fixtures continue to validate plugin application without applying AGP.
-
-## Remaining implementation gates
-
-1. Verify baseline and quality-gate failure semantics across multiple variants, including deterministic aggregate failure reporting.
-
-## Safety invariant
-
-Unknown variant metadata is unknown—not a reason to choose the first discovered manifest, infer a target SDK, or borrow a neighboring variant's values.
+- Unknown variant metadata is unknown—not a reason to infer a target SDK or borrow another variant's values.
+- A missing merged-manifest artifact is not replaced with a source manifest.
+- Empty AGP source providers do not trigger project-wide discovery.
+- Variant reports and baselines do not share state.
+- Aggregate failure must not prevent variant reports from being generated.
