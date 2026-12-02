@@ -154,7 +154,7 @@ abstract class ManifestScreenshotAdapter(
         return prepared.map { item ->
             ImportedScreenshotBaseline(
                 producer, manifest.producerVersion, manifest.variant, item.declaration.scenarioId,
-                item.declaration.imagePath.replace('\\\\', '/'), item.target.toFile(), item.digest,
+                item.declaration.imagePath.replace('\\', '/'), item.target.toFile(), item.digest,
                 item.width, item.height, Instant.now()
             )
         }
