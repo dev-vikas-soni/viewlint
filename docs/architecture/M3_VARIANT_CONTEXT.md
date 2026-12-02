@@ -41,11 +41,18 @@ The main source manifest and the complete ordered source-manifest collection are
 
 An end-to-end application fixture uses two flavors with different target SDKs and distinct source-manifest declarations. It asserts per-variant reports and verifies that merged-manifest findings do not leak between variants.
 
+### M3-F — Variant-scoped source discovery
+
+Each Android variant task consumes the lazy AGP `Sources.java.all` and `Sources.res.all` providers. Layout and Kotlin source discovery is restricted to those variant roots; shared roots included by AGP remain available to each applicable variant. An empty provider result remains empty and never falls back to a repository-wide scan. The multi-flavor TestKit fixture asserts that each report contains its own layout and Kotlin source and excludes the other flavor's files.
+
+### M3-G — Aggregate task integration
+
+The multi-flavor TestKit fixture invokes the public `viewlint` aggregate task rather than invoking individual variant tasks directly. It verifies that the aggregate schedules both variants and writes both isolated reports with the correct metadata and findings. This protects the user-facing task path, not just the lower-level variant task registrations.
+
 ## Remaining implementation gates
 
-1. Scope layout resources and Kotlin/Java source discovery to the correct variant source-set graph, preserving shared sources and overlays.
-2. Add supported AGP/Gradle compatibility coverage and verify that non-Android plugin application remains independent of AGP runtime classes.
-3. Verify baseline, report, and quality-gate aggregate semantics across multiple variants.
+1. Add a broader supported AGP/Gradle compatibility matrix and verify that non-Android plugin application remains independent of AGP runtime classes.
+2. Verify baseline and quality-gate failure semantics across multiple variants, including deterministic aggregate failure reporting.
 
 ## Safety invariant
 
