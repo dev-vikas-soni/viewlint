@@ -133,6 +133,16 @@ abstract class ViewlintTask : DefaultTask() {
     @get:PathSensitive(RELATIVE)
     abstract val projectSourceFiles: ConfigurableFileCollection
 
+    /** Variant-selected Java/Kotlin source roots supplied by AGP. */
+    @get:InputFiles
+    @get:PathSensitive(RELATIVE)
+    abstract val variantSourceDirectories: ConfigurableFileCollection
+
+    /** Variant-selected Android resource roots supplied by AGP. */
+    @get:InputFiles
+    @get:PathSensitive(RELATIVE)
+    abstract val variantResourceDirectories: ConfigurableFileCollection
+
     @get:Input
     abstract val reportFormats: ListProperty<String>
 
@@ -249,8 +259,9 @@ abstract class ViewlintTask : DefaultTask() {
         } else {
             discoverManifests(root)
         }
-        val layouts = discoverLayouts(root)
-        val kotlinSources = discoverKotlinSources(root)
+        val isAndroidVariantTask = variantName.getOrElse("project") != "project"
+        val layouts = discoverLayouts(root, if (isAndroidVariantTask) variantResourceDirectories.files else null)
+        val kotlinSources = discoverKotlinSources(root, if (isAndroidVariantTask) variantSourceDirectories.files else null)
 
         val primaryManifest = manifests.firstOrNull()?.toFile()
         val manifestPlatform = primaryManifest?.let { ManifestPlatformResolver.resolve(it) } ?: PlatformContext()
@@ -535,42 +546,36 @@ abstract class ViewlintTask : DefaultTask() {
         return relative.any { it.toString() == "src" }
     }
 
-    private fun discoverLayouts(root: Path): List<LayoutResource> {
-        if (!Files.exists(root) || !Files.isDirectory(root)) {
-            return emptyList()
-        }
-
-        return try {
-            Files.walk(root).use { paths ->
-                paths
-                    .filter { path ->
-                        try {
-                            path.isRegularFile() && isLayoutResourceFile(root, path)
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }
-                    .map { path ->
-                        val fileName = path.fileName.toString()
-                        val layoutName = fileName.removeSuffix(".xml")
-                        val parentName = path.parent?.fileName?.toString() ?: "layout"
-                        val qualifier = if (parentName.startsWith("layout")) {
-                            parentName
-                        } else {
-                            "layout"
-                        }
-                        LayoutResource(
-                            name = layoutName,
-                            qualifier = qualifier,
-                            path = path
-                        )
-                    }
-                    .sorted(Comparator.comparing { it.path.toString() })
-                    .toList()
+    private fun discoverLayouts(root: Path, resourceDirectories: Set<File>?): List<LayoutResource> {
+        return candidateFiles(root, resourceDirectories)
+            .filter { path -> isLayoutResourceFile(root, path) }
+            .map { path ->
+                val fileName = path.fileName.toString()
+                val layoutName = fileName.removeSuffix(".xml")
+                val parentName = path.parent?.fileName?.toString() ?: "layout"
+                val qualifier = if (parentName.startsWith("layout")) parentName else "layout"
+                LayoutResource(name = layoutName, qualifier = qualifier, path = path)
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
+            .sortedBy { it.path.toString() }
+    }
+
+    /**
+     * A null directory set means legacy project-wide discovery. An empty set is meaningful
+     * for Android variants: it must not fall back to scanning another variant's sources.
+     */
+    private fun candidateFiles(root: Path, directories: Set<File>?): List<Path> {
+        val roots = directories?.map { it.toPath() } ?: listOf(root)
+        return roots.filter { Files.isDirectory(it) }.flatMap { directory ->
+            try {
+                Files.walk(directory).use { paths ->
+                    paths.filter { path ->
+                        try { path.isRegularFile() } catch (_: Exception) { false }
+                    }.toList()
+                }
+            } catch (_: Exception) {
+                emptyList()
+            }
+        }.distinct()
     }
 
     private fun isLayoutResourceFile(root: Path, path: Path): Boolean {
@@ -596,33 +601,18 @@ abstract class ViewlintTask : DefaultTask() {
         return parentDir.startsWith("layout")
     }
 
-    private fun discoverKotlinSources(root: Path): List<Path> {
-        if (!Files.exists(root) || !Files.isDirectory(root)) {
-            return emptyList()
-        }
-
+    private fun discoverKotlinSources(root: Path, sourceDirectories: Set<File>?): List<Path> {
         val incTests = includeTests.getOrElse(false)
         val incAndroidTests = includeAndroidTests.getOrElse(false)
         val incBenchmarks = includeBenchmarks.getOrElse(false)
         val incSamples = includeSamples.getOrElse(false)
         val incDemos = includeDemos.getOrElse(false)
 
-        return try {
-            Files.walk(root).use { paths ->
-                paths
-                    .filter { path ->
-                        try {
-                            path.isRegularFile() && isKotlinSourceFile(root, path, incTests, incAndroidTests, incBenchmarks, incSamples, incDemos)
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }
-                    .sorted(Comparator.comparing { it.pathString })
-                    .toList()
+        return candidateFiles(root, sourceDirectories)
+            .filter { path ->
+                isKotlinSourceFile(root, path, incTests, incAndroidTests, incBenchmarks, incSamples, incDemos)
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
+            .sortedBy { it.pathString }
     }
 
     private fun isKotlinSourceFile(
@@ -672,6 +662,14 @@ abstract class ViewlintTask : DefaultTask() {
 
         return relative.any { it.toString() == "src" } || relative.any { it.toString() == "kotlin" || it.toString() == "java" }
     }
+}
+
+
+private fun readAgpSourceDirectoriesProvider(sources: Any, sourceKind: String): org.gradle.api.provider.Provider<*> {
+    val sourceDirectories = readAgpProperty(sources, sourceKind)
+        ?: throw GradleException("AGP source '$sourceKind' is not available")
+    return readAgpProperty(sourceDirectories, "all") as? org.gradle.api.provider.Provider<*>
+        ?: throw GradleException("AGP source '$sourceKind' does not expose its public all-directories provider")
 }
 
 private fun readAgpProperty(target: Any, property: String): Any? {
@@ -814,6 +812,10 @@ class ViewlintPlugin : Plugin<Project> {
                         projectDirectory.toPath().relativize(manifest.toPath())
                             .toString().replace('\\', '/')
                     }
+                    // Keep AGP source providers lazy: some source roots are populated later in
+                    // variant configuration, so querying them here can raise MissingValueException.
+                    val javaSourceDirectories = readAgpSourceDirectoriesProvider(sources, "java")
+                    val resourceDirectories = readAgpSourceDirectoriesProvider(sources, "res")
 
                     val suffix = variantName.replaceFirstChar { it.uppercase() }
                     val variantTask = project.tasks.register("viewlint$suffix", ViewlintTask::class.java) { task ->
@@ -827,6 +829,8 @@ class ViewlintPlugin : Plugin<Project> {
                         task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
                         task.sourceManifestFiles.from(sourceManifestFiles)
                         task.sourceManifestPaths.set(sourceManifestPaths)
+                        task.variantSourceDirectories.from(javaSourceDirectories)
+                        task.variantResourceDirectories.from(resourceDirectories)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
                         task.outputDirectory.set(
                             project.layout.buildDirectory.dir("reports/viewlint/$variantName")

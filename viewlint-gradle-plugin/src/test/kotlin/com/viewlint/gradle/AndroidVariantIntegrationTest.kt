@@ -74,6 +74,26 @@ class AndroidVariantIntegrationTest {
                 "src/modern/AndroidManifest.xml",
                 """<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".ModernActivity" android:maxAspectRatio="2.4" android:resizeableActivity="false" /></application></manifest>"""
             )
+            writeManifest(
+                projectDir,
+                "src/legacy/res/layout/legacy_screen.xml",
+                """<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="600dp" android:layout_height="match_parent" />"""
+            )
+            writeManifest(
+                projectDir,
+                "src/modern/res/layout/modern_screen.xml",
+                """<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android" android:layout_width="700dp" android:layout_height="match_parent" />"""
+            )
+            writeSource(
+                projectDir,
+                "src/legacy/java/com/example/LegacyScreen.kt",
+                """package com.example\nimport androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.layout.height\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.unit.dp\n@Composable fun LegacyScreen() { Box(Modifier.width(600.dp).height(600.dp)) }"""
+            )
+            writeSource(
+                projectDir,
+                "src/modern/java/com/example/ModernScreen.kt",
+                """package com.example\nimport androidx.compose.foundation.layout.Box\nimport androidx.compose.foundation.layout.width\nimport androidx.compose.foundation.layout.height\nimport androidx.compose.ui.Modifier\nimport androidx.compose.ui.unit.dp\n@Composable fun ModernScreen() { Box(Modifier.width(700.dp).height(700.dp)) }"""
+            )
 
             val result = try {
                 GradleRunner.create()
@@ -120,12 +140,26 @@ class AndroidVariantIntegrationTest {
             assertTrue(!legacyJson.contains("FF002"))
             assertTrue(modernJson.contains("FF002"))
             assertTrue(!modernJson.contains("FF001"))
+            assertTrue("Legacy report should include its own fixed-width layout", legacyJson.contains("legacy_screen.xml"))
+            assertTrue("Legacy report must not include the modern layout", !legacyJson.contains("modern_screen.xml"))
+            assertTrue("Modern report should include its own layout", modernJson.contains("modern_screen.xml"))
+            assertTrue("Modern report must not include the legacy layout", !modernJson.contains("legacy_screen.xml"))
+            assertTrue("Legacy report should include only its own Kotlin source", legacyJson.contains("LegacyScreen.kt"))
+            assertTrue("Legacy report must not include modern Kotlin source", !legacyJson.contains("ModernScreen.kt"))
+            assertTrue("Modern report should include only its own Kotlin source", modernJson.contains("ModernScreen.kt"))
+            assertTrue("Modern report must not include legacy Kotlin source", !modernJson.contains("LegacyScreen.kt"))
         } finally {
             projectDir.deleteRecursively()
         }
     }
 
     private fun writeManifest(projectDir: File, path: String, content: String) {
+        val file = File(projectDir, path)
+        file.parentFile.mkdirs()
+        file.writeText(content)
+    }
+
+    private fun writeSource(projectDir: File, path: String, content: String) {
         val file = File(projectDir, path)
         file.parentFile.mkdirs()
         file.writeText(content)
