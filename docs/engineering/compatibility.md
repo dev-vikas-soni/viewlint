@@ -1,39 +1,32 @@
 # Compatibility and verification
 
-This page distinguishes the project's build toolchain from combinations exercised by consumer integration tests. A tested point is not a promise that every release in the surrounding major-version range is supported.
+This page distinguishes the repository build toolchain from exact Android Gradle Plugin (AGP)/Gradle combinations exercised by consumer integration tests. A tested point is not a promise that every release in the surrounding range is supported.
 
 ## Project build configuration
 
-The repository currently declares Kotlin Gradle Plugin `2.3.20`, sets Kotlin JVM target to Java 17, and sets Java compilation release to 17. The plugin module uses Gradle TestKit.
+The repository declares Kotlin Gradle Plugin `2.3.20`, targets Java 17 bytecode, and uses Gradle TestKit. CI runs the main build/test suite on JDK 17 and JDK 21.
 
-## Consumer integration coverage
+## Explicitly tested Android combinations
 
-The checked-in TestKit suite includes fixtures for:
-- Applying the plugin to a plain Gradle project with Android-style source files.
-- Android application and library-like project setups.
-- Java-only projects (without applying the Kotlin plugin).
-- Multi-module builds.
-- Custom ViewLint rules.
-- Configuration-cache reuse.
+| AGP | Gradle wrapper | Coverage |
+|---|---|---|
+| 8.7.3 | 8.9 | Variant task registration, merged/source-manifest provenance, variant-scoped source discovery, aggregate task behavior |
+| 8.13.2 | 8.13 | Same multi-flavor assertions plus variant baseline isolation and deterministic aggregate quality-gate behavior |
 
-These fixtures verify plugin behavior under the Gradle runtime used by the repository's test execution. They do not constitute a complete Cartesian compatibility matrix across all AGP, Gradle, JDK, and Kotlin plugin versions.
+These are verified points only. Do not infer compatibility for every AGP/Gradle pairing between them or for future major versions.
+
+## Other consumer integration coverage
+
+TestKit includes plain Gradle projects with Android-style sources, Android application/library/dynamic-feature variants, Java-only projects without the Kotlin plugin, multi-module builds, custom rules, configuration-cache reuse, first-run baseline creation, and Android multi-variant baseline/gate behavior.
 
 ## Runtime dependency isolation
 
-ViewLint's analyzer uses lightweight Kotlin source parsing rather than Kotlin compiler PSI/FIR. The plugin build does not declare a Kotlin compiler embeddable dependency as a consumer runtime requirement. This avoids the specific classpath coupling that motivated the 1.1.1 stability work; it should not be generalized into a guarantee of compatibility with every future Kotlin/Gradle combination.
+ViewLint uses source parsing rather than Kotlin compiler PSI/FIR and does not require the consumer to apply the Kotlin plugin. This avoids unnecessary compiler implementation coupling; it is not a guarantee for every future Kotlin/Gradle combination.
 
-## Reporting compatibility
+## Reporting and platform boundaries
 
-The 1.1.1 release preserves built-in rules FF001–FF011, the public custom-rule SPI, baseline/quality-gate behavior, and Console/JSON/HTML/SARIF reporting as described in the changelog.
+Main includes variant-specific report metadata, merged-manifest input, source-manifest provenance, and variant-scoped source discovery. XML parsing does not claim to reproduce every AAPT2/runtime resource-selection behavior. Emulator execution and screenshot verification are not part of the current implementation.
 
-## How to report a compatibility issue
+## Reporting a compatibility issue
 
-Include:
-- ViewLint version and plugin ID.
-- Gradle wrapper version and JDK version.
-- AGP and Kotlin Gradle Plugin versions, if applied.
-- Whether the project is Android application, Android library, Java-only, or multi-module.
-- Full error and stack trace.
-- A minimal reproducible project where possible.
-
-Avoid claiming a version is verified unless a reproducible TestKit fixture or CI job covers that exact combination.
+Include ViewLint version/plugin ID, Gradle wrapper and JDK versions, AGP/Kotlin Gradle Plugin versions, project type, full error/stack trace, and a minimal reproduction where possible. Avoid claiming a version is verified unless a reproducible TestKit fixture or CI job covers that exact combination.
