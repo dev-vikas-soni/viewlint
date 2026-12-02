@@ -199,6 +199,9 @@ jobs:
         run: gradle -p samples/runtime-smoke :app:assembleDebug :app:runtimeSmokeDriverJar --stacktrace
 
       - name: Execute M5/M6 runtime smoke through the M7 reusable action
+        # GitHub-hosted Linux runners have no KVM; explicitly allow the Android emulator's TCG fallback.
+        env:
+          ANDROID_I_WANT_MY_TCG: 'yes'
         uses: ./.github/actions/viewlint-runtime
         with:
           runtime_task: :app:viewlintRuntime
@@ -215,5 +218,5 @@ jobs:
             samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
             samples/runtime-smoke/app/build/reports/viewlint/runtime/project/visual
       - name: Verify runtime smoke result, screenshot and hierarchy
-        if: always()
+        if: success()
         run: python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
