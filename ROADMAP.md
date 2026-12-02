@@ -63,7 +63,15 @@ The comparator is pixel-based, not layout normalization: dimensions must match a
 
 **Implementation merged.** The CI workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates a selected adb target, invokes a consumer-configured Gradle runtime task, and uploads evidence. CI packages report checksums and metadata separately from static SARIF findings. Runtime execution remains opt-in and requires a configured self-hosted runner labelled `android-emulator`; see [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Hosted CI does not claim emulator validation. M7's static matrix and packaging/contract checks have passed. M7 remains incomplete until the reusable runtime action is exercised on a configured emulator runner.
 
-| M8 | Screenshot ecosystem adapters | Explicit Paparazzi and Roborazzi evidence import, canonical baseline normalization, provenance and safe Gradle integration | In progress — contract and implementation on the M8 PR |\n\nMilestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.\n\n## M8 — Screenshot ecosystem adapters\n\nM8 connects ViewLint's existing visual-comparison pipeline to screenshots produced by established Android screenshot-testing tools without bundling or invoking those tools. The initial adapters target Paparazzi and Roborazzi. Imports are explicit, manifest-driven, provenance-preserving, and opt-in; they must never silently rewrite baselines or run as part of `check`/`assemble`. See [M8 screenshot ecosystem adapters](docs/architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md).\n\n## Architecture principles
+| M8 | Screenshot ecosystem adapters | Explicit Paparazzi and Roborazzi evidence import, canonical baseline normalization, provenance and safe Gradle integration | In progress — implementation on PR #70; CI validation pending |
+
+Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
+
+## M8 — Screenshot ecosystem adapters
+
+M8 connects ViewLint's existing visual-comparison pipeline to screenshots produced by established Android screenshot-testing tools without bundling or invoking those tools. The initial adapters target Paparazzi and Roborazzi. Imports are explicit, manifest-driven, provenance-preserving, and opt-in; they must never silently rewrite baselines or run as part of `check`/`assemble`. See [M8 screenshot ecosystem adapters](docs/architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md).
+
+## Architecture principles
 
 1. Static first, runtime opt-in.
 2. Views and Compose parity with separate source frontends.
