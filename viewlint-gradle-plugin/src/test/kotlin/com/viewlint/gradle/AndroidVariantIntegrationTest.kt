@@ -100,11 +100,9 @@ class AndroidVariantIntegrationTest {
                     .withGradleVersion("8.13")
                     .withProjectDir(projectDir)
                     .withPluginClasspath()
-                    .withArguments(
-                        "viewlintLegacyDebug",
-                        "viewlintModernDebug",
-                        "--stacktrace"
-                    )
+                    // Exercise the public aggregate task, not only individual variant tasks.
+                    // It must schedule every variant and preserve each variant's isolated report.
+                    .withArguments("viewlint", "--stacktrace")
                     .build()
             } catch (failure: UnexpectedBuildFailure) {
                 throw AssertionError(
