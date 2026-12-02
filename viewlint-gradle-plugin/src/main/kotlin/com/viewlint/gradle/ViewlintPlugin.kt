@@ -1007,6 +1007,9 @@ class ViewlintPlugin : Plugin<Project> {
                         task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
                         task.sourceManifestFiles.from(sourceManifestFiles)
                         task.sourceManifestPaths.set(sourceManifestPaths)
+                        // Android variant tasks consume only their AGP-selected inputs below.
+                        // Do not also fingerprint the entire src/** tree for every variant.
+                        task.projectSourceFiles.setFrom(emptyList<File>())
                         task.variantSourceDirectories.from(javaSourceDirectories)
                         task.variantResourceDirectories.from(resourceDirectories)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
@@ -1024,7 +1027,11 @@ class ViewlintPlugin : Plugin<Project> {
                         it.dependsOn(variantTask)
                         it.resultFiles.from(variantTask.flatMap { variant -> variant.qualityGateResultFile })
                     }
-                    analysisTask.configure { it.enabled = false; it.dependsOn(variantTask) }
+                    analysisTask.configure {
+                        it.enabled = false
+                        it.outputDirectory.set(project.layout.buildDirectory.dir("intermediates/viewlint/aggregate"))
+                        it.dependsOn(variantTask)
+                    }
                     reportTask.configure { it.dependsOn(variantTask) }
                     qualityGateTask.configure { it.dependsOn(aggregateQualityGateTask) }
                 })
