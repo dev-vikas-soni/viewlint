@@ -66,6 +66,12 @@ Capture is disabled by default. The comparator requires matching image dimension
 
 The runtime profile requires a configured self-hosted runner labelled android-emulator; the action does not provision system images or boot a device farm. Static CI and packaging checks do not prove that the runtime action has been exercised on a real emulator. See [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md).
 
+## M9 — Actionable report intelligence
+
+**Initial implementation in progress on feature/m9-actionable-report-intelligence.** The first slice adds a deterministic insight engine for FF001–FF011, conservative fallback behavior for unknown/custom rules, and HTML/JSON rendering of root cause, user impact, recommended action, verification steps, and configurations to review. Unit and report assertions are included.
+
+Remaining work is tracked in [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md): console/SARIF integration, cross-finding root-cause grouping, evidence-aware configuration inference, baseline-aware risk deltas, golden report fixtures, and reviewed guidance quality gates. No claim is made that the initial slice completes the full M9 product vision.
+
 ## M8 — Screenshot ecosystem adapters
 
 **Not merged.** PR #70 proposed explicit manifest-driven import of Paparazzi/Roborazzi PNG baselines. It was closed without merge after repeated CI fixture failures. No M8 adapter support is claimed on main. Revisit only after the PR's fixture and CI issues are independently resolved and a new change is proposed.
