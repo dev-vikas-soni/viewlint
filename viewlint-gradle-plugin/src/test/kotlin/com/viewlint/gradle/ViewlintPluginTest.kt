@@ -225,7 +225,7 @@ class ViewlintPluginTest {
 
             assertTrue(
                 "Expected quality gate failure message:\n${result.output}",
-                result.output.contains("Viewlint quality gate failed")
+                result.output.contains("Viewlint aggregate quality gate failed")
             )
 
             val jsonReport = File(projectDir, "build/reports/viewlint/viewlint-report.json")
@@ -243,4 +243,57 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
+    @Test
+    fun `report task does not enforce quality gate but dedicated gate task does`() {
+        val projectDir = Files.createTempDirectory("viewlint-task-ownership-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-task-ownership-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                    failOn = "WARNING"
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val reportResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Report task should complete without enforcing the gate:\n${reportResult.output}", reportResult.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("Authoritative analysis should produce one report", File(projectDir, "build/reports/viewlint/viewlint-report.json").isFile)
+
+            val gateResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGate", "--stacktrace")
+                .buildAndFail()
+
+            assertTrue("Dedicated gate task should enforce the configured policy:\n${gateResult.output}", gateResult.output.contains("Viewlint aggregate quality gate failed"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
