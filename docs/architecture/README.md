@@ -12,6 +12,8 @@ ViewLint is a modular Kotlin/JVM Gradle plugin for static adaptive-UI risk analy
 | `:viewlint-runtime` | Opt-in ADB runtime execution, per-scenario screenshot/hierarchy evidence, deterministic visual comparison, and source/runtime correlation contracts. |
 | `:viewlint-gradle-plugin` | Gradle plugin and extension, project and Android variant task registration, AGP artifact/source integration, platform metadata, and custom-rule configuration. |
 
+CI integration is provided outside the runtime module through `.github/actions/viewlint-runtime` and `.github/workflows/viewlint.yml`; consumers retain ownership of emulator provisioning and scenario-driver configuration.
+
 ## Analysis flow
 
 ### Non-Android Gradle projects

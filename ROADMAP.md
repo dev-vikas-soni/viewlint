@@ -23,7 +23,7 @@ ViewLint main includes opt-in local runtime execution and visual evidence captur
 | M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
 | M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | In progress — CI and emulator validation pending |
 | M6 | Visual and semantic comparison | Per-scenario screenshots, secure hierarchy evidence, deterministic pixel diffs, source/runtime correlation and Gradle reporting | In progress — implementation on this PR; emulator-backed validation pending |
-| M7 | CI and ecosystem integration | CI workflows, adapters, reproducible artifacts and extension points | Planned |
+| M7 | CI and ecosystem integration | Explicit static/emulator CI profiles, reusable runtime action, checksummed evidence bundles and consumer extension points | In progress — implementation on this PR; self-hosted emulator validation pending |
 
 Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
 
@@ -61,7 +61,7 @@ The comparator is pixel-based, not layout normalization: dimensions must match a
 
 ## M7 — CI, reporting, and ecosystem
 
-Unify static findings, scenarios, runtime outcomes, and visual evidence without conflating their semantics. Keep SARIF focused on source-addressable findings; attach runtime artifacts separately. Support bounded static-only, selected-emulator, and full-verification CI modes, reproducible artifacts, and independently testable adapters.
+**Implementation in progress on the M7 PR.** The CI workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates a selected adb target, invokes a consumer-configured Gradle runtime task, and uploads evidence. CI packages report checksums and metadata separately from static SARIF findings. Runtime execution remains opt-in and requires a configured self-hosted runner labelled `android-emulator`; see [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Hosted CI does not claim emulator validation. M7 remains incomplete until the static matrix and packaging tests pass and the runtime action is exercised on a configured emulator runner.
 
 ## Architecture principles
 

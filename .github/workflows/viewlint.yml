@@ -120,6 +120,13 @@ jobs:
             viewlint-analyzer/build/reports/viewlint/m1-scale-process-memory.json
           if-no-files-found: ignore
 
+      - name: Create static evidence checksums
+        if: always()
+        env:
+          VIEWLINT_EVIDENCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          VIEWLINT_EVIDENCE_TASK: check viewlint
+        run: bash scripts/package_viewlint_evidence.sh .
+
       - name: Upload static ViewLint reports and test results
         if: always()
         uses: actions/upload-artifact@v4
