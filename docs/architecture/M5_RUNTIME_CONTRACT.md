@@ -1,0 +1,100 @@
+# M5-A — Runtime execution contract
+
+M5 introduces opt-in runtime verification without changing the static-analysis execution path. This document defines the runtime-facing contract before emulator, ADB, install, launch, UI automation, or Gradle task implementation.
+
+## Scope
+
+M5-A defines execution lifecycle states and legal transitions, target capability semantics, the scenario-driver boundary, timeout and cancellation behavior, observations, logs, and terminal outcomes.
+
+It does not implement device discovery, ADB, artifact resolution, installation, launch, UI automation, screenshot capture, or Gradle task registration. Those belong to M5-C through M5-F. Screenshot and visual comparison remain M6.
+
+## Dependency and module rule
+
+The runtime contract must remain independent of Gradle, AGP, Android SDK classes, ADB process APIs, emulator implementations, and screenshot libraries. It consumes a runtime-neutral scenario descriptor projected from M4's selected scenario. The projection preserves the M4 scenario ID, environment dimensions, tags, description, and selection reasons; it must not rerun risk selection or reinterpret planner semantics.
+
+The static path must not depend on runtime implementation artifacts. Runtime dependencies are introduced only by explicitly requested runtime tasks in later milestones.
+
+## Execution lifecycle
+
+| State | Meaning | Terminal |
+| --- | --- | --- |
+| QUEUED | Accepted for execution but not started | No |
+| PREPARING | Runtime target and app session are being prepared | No |
+| RUNNING | A scenario driver is executing | No |
+| PASSED | Driver completed and declared assertions passed | Yes |
+| FAILED | Driver or runtime operation failed | Yes |
+| SKIPPED | Execution was deliberately not attempted, with a reason | Yes |
+| TIMED_OUT | A configured deadline elapsed | Yes |
+| CANCELLED | Cancellation was requested and acknowledged | Yes |
+| UNSUPPORTED | Required target capability or driver support is absent | Yes |
+
+Allowed transitions:
+
+- QUEUED -> PREPARING, SKIPPED, CANCELLED, or UNSUPPORTED
+- PREPARING -> RUNNING, FAILED, SKIPPED, TIMED_OUT, CANCELLED, or UNSUPPORTED
+- RUNNING -> PASSED, FAILED, TIMED_OUT, or CANCELLED
+
+Terminal states cannot transition. A timeout or cancellation must not later be rewritten as FAILED merely because cleanup also failed; retain cleanup failures as secondary diagnostics. Invalid transitions are programming errors and must be rejected.
+
+## Runtime target capabilities
+
+Capabilities describe what a selected target can actually do, not what a device model is expected to support. Unknown values remain unknown; they must not be treated as false or replaced with defaults.
+
+Represent API level and build fingerprint when available; logical display width/height in dp and density; current orientation; font-scale override support; multi-window/resizable-window support; display-feature and fold/posture support, including whether current posture is known; locale and layout-direction override support; and theme override support.
+
+Capabilities that may be unavailable use tri-state semantics: supported, unsupported, or unknown. Numeric/environment values are nullable when not observed. The adapter probes and validates values. The planner's requested environment and target's observed capabilities remain separately available for reporting.
+
+## Scenario driver boundary
+
+A driver is developer-authored and explicit. There is no automatic UI crawling or inferred navigation.
+
+A driver declares a stable ID, supported scenario tags or requirements, and an execution method. The runtime engine supplies an immutable execution context containing the scenario descriptor, observed target capabilities, a monotonic deadline, cancellation signal, and observation/log sinks.
+
+Driver support is evaluated before execution and returns SUPPORTED, with an optional explanation, or UNSUPPORTED, with a stable reason code and explanation.
+
+The driver returns a structured outcome rather than throwing for expected test failures. Unexpected exceptions are converted by the engine to FAILED with a diagnostic. Drivers do not own device discovery, app installation, app cleanup, or Gradle task state.
+
+## Timeouts
+
+Timeouts are explicit and bounded: an overall run timeout, a per-scenario timeout, and an optional per-driver operation timeout.
+
+Deadlines use a monotonic clock, not wall-clock time. The effective scenario deadline is the earliest applicable deadline. Timeout is a terminal TIMED_OUT outcome. The engine requests cancellation when a deadline expires and proceeds to cleanup; it must not wait indefinitely for an uncooperative driver. Cleanup has its own bounded timeout and reports incomplete cleanup independently.
+
+Invalid, zero, negative, or overflowing timeout values are rejected during configuration validation, not silently normalized.
+
+## Cancellation
+
+Cancellation is cooperative and observable through the execution context. The engine checks cancellation before preparation, before each scenario, and after driver completion. A cancellation request before a scenario starts yields CANCELLED; a request during execution signals the driver and produces CANCELLED once acknowledged or once the bounded cancellation grace period expires.
+
+Cancellation is not a test failure. Cleanup is still attempted after cancellation, within its own deadline.
+
+## Observations and logs
+
+Observations are structured, timestamped records with a stable type, source, and payload. The initial contract supports driver-defined assertions/checkpoints and runtime lifecycle events. It does not define screenshot or hierarchy evidence; those are M6.
+
+Logs retain level, message, source, and timestamp. Sensitive values such as environment secrets, signing credentials, and user data must not be emitted by default. The runtime engine preserves the distinction between driver output and adapter diagnostics.
+
+## Result model
+
+Each scenario result records scenario ID and requested environment; observed target capabilities reference/snapshot; selected driver ID, if any; start/end instants and elapsed duration; terminal execution state; stable outcome/reason code and human-readable message; structured observations and bounded logs; primary failure plus secondary cleanup/cancellation diagnostics.
+
+The run result records a stable run ID, variant/artifact identity when later supplied by M5-D, tool/runtime versions, aggregate state, ordered scenario results, and summary counts. Aggregate state must not hide individual outcomes: report passed, failed, skipped, timed out, cancelled, and unsupported counts independently. A run is successful only when every required scenario is PASSED; skipped/unsupported scenarios are never silently counted as passed.
+
+## Determinism and safety
+
+- Preserve M4's selected scenario order unless an explicit execution-order policy is supplied.
+- Never execute a scenario without an explicit driver.
+- Never install or clear app data as an implicit side effect of scenario execution; install/data policy is a separate M5-D decision.
+- Keep logs and result ordering deterministic where timestamps are not semantically required.
+- Bound log/observation volume and record truncation.
+- Do not claim runtime coverage from queued, selected, skipped, or unsupported outcomes.
+
+## M5-A acceptance criteria
+
+- Lifecycle transitions and terminal-state behavior have exhaustive unit tests.
+- Capability tri-state and unknown-value behavior have tests.
+- Driver support and structured outcome contracts have tests.
+- Deadline calculation, invalid timeout rejection, timeout, and cancellation races have deterministic tests using an injectable monotonic clock.
+- Result aggregation preserves every terminal category and cannot count skipped/unsupported as passed.
+- Runtime contract compilation does not require Gradle, AGP, Android SDK, ADB, emulator, or screenshot dependencies.
+- Static analysis tests and tasks remain unchanged and do not resolve runtime tooling.
