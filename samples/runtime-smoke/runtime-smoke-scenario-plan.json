@@ -1,0 +1,19 @@
+{
+  "selected": [
+    {
+      "scenario": {
+        "id": "runtime-smoke-phone",
+        "name": "Runtime smoke phone",
+        "category": "PHONE",
+        "widthDp": 360,
+        "heightDp": 800,
+        "posture": "UNKNOWN",
+        "fontScale": 1.0,
+        "tags": ["runtime-smoke"],
+        "description": "Verify installation, launch, scenario execution, screenshot and hierarchy capture on an emulator."
+      },
+      "score": 1,
+      "reasons": ["release-acceptance: explicit emulator smoke scenario"]
+    }
+  ]
+}
