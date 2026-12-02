@@ -12,3 +12,4 @@ dependencyResolutionManagement {
     }
 }
 rootProject.name = 'viewlint-runtime-smoke'
+include ':app'
