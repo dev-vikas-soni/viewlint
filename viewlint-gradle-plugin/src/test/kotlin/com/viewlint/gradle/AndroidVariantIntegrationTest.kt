@@ -10,7 +10,16 @@ import java.nio.file.Files
 class AndroidVariantIntegrationTest {
 
     @Test
-    fun `reports variant-specific merged manifests and source manifest provenance`() {
+    fun `supports AGP 8.13.2 with Gradle 8.13`() {
+        verifyVariantIsolation(agpVersion = "8.13.2", gradleVersion = "8.13")
+    }
+
+    @Test
+    fun `supports AGP 8.7.3 with Gradle 8.9`() {
+        verifyVariantIsolation(agpVersion = "8.7.3", gradleVersion = "8.9")
+    }
+
+    private fun verifyVariantIsolation(agpVersion: String, gradleVersion: String) {
         val projectDir = Files.createTempDirectory("viewlint-android-variants").toFile()
 
         try {
@@ -36,7 +45,7 @@ class AndroidVariantIntegrationTest {
             File(projectDir, "build.gradle.kts").writeText(
                 """
                 plugins {
-                    id("com.android.application") version "8.13.2"
+                    id("com.android.application") version "$agpVersion"
                     id("io.github.dev-vikas-soni.viewlint")
                 }
 
@@ -97,7 +106,7 @@ class AndroidVariantIntegrationTest {
 
             val result = try {
                 GradleRunner.create()
-                    .withGradleVersion("8.13")
+                    .withGradleVersion(gradleVersion)
                     .withProjectDir(projectDir)
                     .withPluginClasspath()
                     // Exercise the public aggregate task, not only individual variant tasks.
