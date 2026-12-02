@@ -1,5 +1,6 @@
 # M10 closeout — acceptance contract
 
+<<<<<<< HEAD
 **Status:** Completed on branch `m10/complete-production-readiness`. All implementation and automated validation tasks are complete. Release status remains **HOLD** pending explicit approval.
 
 ## 1. Gate evaluation ownership (P0) — PASSED
