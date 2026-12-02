@@ -61,6 +61,7 @@ viewlintRuntimeConfig {
     applicationId.set('com.viewlint.smoke')
     uninstallAfterRun.set(false)
     captureVisualEvidence.set(true)
+    sourceAnchorsFile.set(file('runtime-smoke-source-anchors.json'))
     visualDiffAllowedChangedPixelRatio.set(0.0d)
 }
 
