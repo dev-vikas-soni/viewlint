@@ -52,7 +52,7 @@ A selected scenario is a plan only: it is not evidence that it ran or passed. M4
 
 **Implementation merged; emulator acceptance pending.** The viewlint-runtime module owns runtime contracts and adapters and depends on viewlint-core only for M4 scenario input types. The static core does not depend on the runtime module. The local ADB adapter discovers/inspects local emulators; install/launch/force-stop is explicit, with uninstall disabled unless opted in. Scenario execution consumes the selected M4 plan without invoking the planner again and loads only explicit ScenarioDriver service providers.
 
-The opt-in viewlintRuntime, viewlintRuntime<Variant>, and viewlintVerify tasks are not wired into check or assemble. M5 is not fully accepted until a developer-controlled emulator run validates discovery, install, launch, driver execution, result reporting, and cleanup. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
+The opt-in viewlintRuntime, viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug), and viewlintVerify tasks are not wired into check or assemble. M5 is not fully accepted until a developer-controlled emulator run validates discovery, install, launch, driver execution, result reporting, and cleanup. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
 
 ## M6 — Visual and hierarchy evidence
 
