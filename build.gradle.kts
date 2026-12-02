@@ -131,8 +131,14 @@ tasks.register("viewlint") {
             classLoader.loadClass("com.viewlint.api.AndroidVariantContext")
         ).newInstance("1.2", "Viewlint", project.version.toString(), java.time.Instant.now().toString(), project.name, null)
 
-        val constructor = reportClass.constructors.first { it.parameterCount == 8 }
-        val report = constructor.newInstance(metadata, summary, findings, null, null, null, null, null)
+        // ViewlintReport has three additive M9 inputs (configuration evidence,
+        // potential configurations, and optional baseline findings).
+        val constructor = reportClass.constructors.first { it.parameterCount == 11 }
+        val report = constructor.newInstance(
+            metadata, summary, findings,
+            null, null, null, null, null,
+            emptyList<Any>(), emptyList<String>(), null
+        )
 
         val outDir = project.file("build/reports/viewlint")
         outDir.mkdirs()
