@@ -49,10 +49,13 @@ Each Android variant task consumes the lazy AGP `Sources.java.all` and `Sources.
 
 The multi-flavor TestKit fixture invokes the public `viewlint` aggregate task rather than invoking individual variant tasks directly. It verifies that the aggregate schedules both variants and writes both isolated reports with the correct metadata and findings. This protects the user-facing task path, not just the lower-level variant task registrations.
 
+### M3-H — AGP and Gradle compatibility matrix
+
+The Android variant TestKit fixture runs against two documented AGP/Gradle pairs: AGP 8.7.3 with Gradle 8.9, and AGP 8.13.2 with Gradle 8.13. Both exercise the same multi-flavor source/manifest isolation assertions and the public aggregate task. The existing Java-only and non-Kotlin TestKit fixtures continue to validate plugin application without applying AGP.
+
 ## Remaining implementation gates
 
-1. Add a broader supported AGP/Gradle compatibility matrix and verify that non-Android plugin application remains independent of AGP runtime classes.
-2. Verify baseline and quality-gate failure semantics across multiple variants, including deterministic aggregate failure reporting.
+1. Verify baseline and quality-gate failure semantics across multiple variants, including deterministic aggregate failure reporting.
 
 ## Safety invariant
 
