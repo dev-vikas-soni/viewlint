@@ -51,10 +51,6 @@ tasks.register('runtimeSmokeDriverJar', Jar) {
     from 'src/runtimeDriver/resources'
 }
 
-configurations {
-    viewlintRuntimeDrivers
-}
-
 dependencies {
     viewlintRuntimeDrivers files(runtimeDriverJar)
 }
