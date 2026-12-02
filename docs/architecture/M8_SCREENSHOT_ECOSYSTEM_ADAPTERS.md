@@ -52,6 +52,17 @@ Each import result records the producer, producer version, variant, scenario ID,
 
 Consumers configure the manifest, producer output root, and baseline destination under `viewlintRuntimeConfig`, then invoke `viewlintImportVisualBaselines` explicitly. Existing files are preserved by default. The task is independent of ADB and may run on hosted CI without an emulator.
 
+```kotlin
+viewlintRuntimeConfig {
+    visualBaselineImportManifest.set(layout.projectDirectory.file("viewlint-screenshot-import.json"))
+    visualBaselineImportSourceDirectory.set(layout.projectDirectory.dir("app/build/outputs/roborazzi"))
+    visualBaselineDirectory.set(layout.projectDirectory.dir("viewlint-visual-baselines"))
+    visualBaselineImportOverwriteExisting.set(false)
+}
+```
+
+Run `./gradlew viewlintImportVisualBaselines` only after the producer's screenshot task has completed. The destination contains canonical `<scenarioId>.png` files and `viewlint-imported-baselines.json` with producer/version, variant, source path, SHA-256, and dimensions. Configure the same `visualBaselineDirectory` for runtime comparison. The importer never runs screenshot tests itself and never updates baselines as a side effect of `viewlintRuntime`.
+
 ## Acceptance criteria
 
 - Manifest parsing is schema-versioned and rejects malformed or ambiguous entries.

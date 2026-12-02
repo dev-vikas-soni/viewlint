@@ -21,6 +21,7 @@ This documentation tracks the repository's main-branch implementation. The lates
 - [Analysis pipeline](architecture/ANALYSIS_PIPELINE.md)
 - [Semantic UI model contract (M2)](architecture/SEMANTIC_UI_MODEL.md)
 - [Variant context and AGP integration (M3)](architecture/M3_VARIANT_CONTEXT.md)
+- [Screenshot ecosystem adapters (M8)](architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md)
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 - [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
