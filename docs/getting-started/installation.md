@@ -3,14 +3,14 @@
 ## Plugin coordinates
 
 - Plugin ID: `io.github.dev-vikas-soni.viewlint`
-- Current release documented here: `1.1.1`
-- Plugin Portal: https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint
+- Current release: `2.0.0`
+- Gradle Plugin Portal: https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint
 
 ## Kotlin DSL
 
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
+    id("io.github.dev-vikas-soni.viewlint") version "2.0.0"
 }
 ```
 
@@ -18,7 +18,7 @@ plugins {
 
 ```groovy
 plugins {
-    id 'io.github.dev-vikas-soni.viewlint' version '1.1.1'
+    id 'io.github.dev-vikas-soni.viewlint' version '2.0.0'
 }
 ```
 
