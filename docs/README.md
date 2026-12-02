@@ -3,6 +3,7 @@
 This documentation describes the repository's main-branch implementation. The published plugin version may lag behind merged main-branch work; consult the [changelog](../CHANGELOG.md) and [roadmap](../ROADMAP.md) for release boundaries and outstanding acceptance gates.
 
 ## Start here
+- [Complete user manual](getting-started/USER_MANUAL.md) — beginner-friendly end-to-end guide, from installation through CI and troubleshooting.
 - [Install ViewLint](getting-started/installation.md)
 - [Run your first static analysis](getting-started/quickstart.md)
 - [Configure static and runtime tasks](configuration.md)
