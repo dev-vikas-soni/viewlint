@@ -69,7 +69,7 @@ Runtime execution is explicitly requested and requires a configured local Androi
 
 The main-branch tasks are:
 - viewlintRuntime: aggregate runtime task.
-- viewlintRuntime<Variant>: runtime task associated with an Android application variant.
+- viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug): runtime task associated with an Android application variant.
 - viewlintVerify: explicitly combines static analysis and runtime verification.
 
 Runtime configuration is exposed through viewlintRuntimeConfig; drivers are supplied through viewlintRuntimeDrivers using Java ServiceLoader. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), and [M7 CI integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Emulator execution must be validated on a developer-controlled device; hosted CI does not imply an emulator is available.
