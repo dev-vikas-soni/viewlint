@@ -21,6 +21,12 @@ public final class SmokeScenarioDriver implements ScenarioDriver {
 
     @Override
     public DriverOutcome execute(ScenarioExecutionContext context) {
+        try {
+            Thread.sleep(1_500L);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            return new DriverOutcome(OutcomeStatus.FAILED, "SMOKE_DRIVER_INTERRUPTED", "Interrupted while waiting for the smoke activity to render");
+        }
         context.getObservations().record(
             new com.viewlint.core.runtime.RuntimeObservation(
                 com.viewlint.core.runtime.ObservationType.ASSERTION,
