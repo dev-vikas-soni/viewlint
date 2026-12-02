@@ -22,7 +22,7 @@ This is distinct from the non-Android/project-level path, which discovers source
 The main branch registers opt-in runtime tasks:
 
 - viewlintRuntime: aggregate runtime entry point.
-- viewlintRuntime<Variant>: Android application variant runtime task.
+- viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug): Android application variant runtime task.
 - viewlintVerify: explicit combined static and runtime verification entry point.
 
 Runtime configuration is provided by viewlintRuntimeConfig; scenario-driver dependencies are supplied through viewlintRuntimeDrivers. A runtime task requires a selected M4 scenario plan, a resolvable APK, application ID, and explicit ready local emulator serial. Runtime tasks are not wired to check or assemble.
