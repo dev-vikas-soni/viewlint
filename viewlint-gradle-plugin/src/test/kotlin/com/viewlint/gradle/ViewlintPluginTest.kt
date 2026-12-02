@@ -422,4 +422,5 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
-\n}
+
+}
