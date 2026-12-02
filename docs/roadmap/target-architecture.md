@@ -78,7 +78,7 @@ The current comparator is deterministic pixel comparison. It requires matching i
 
 ## Gradle task experience
 
-Static tasks remain stable and emulator-free. Runtime tasks are explicit: viewlintRuntime, viewlintRuntime<Variant>, and viewlintVerify. Runtime execution is not wired implicitly into check or assemble. The consumer configures a selected M4 plan, APK/application ID, emulator serial, and scenario-driver provider. Visual capture is disabled by default.
+Static tasks remain stable and emulator-free. Runtime tasks are explicit: viewlintRuntime, viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug), and viewlintVerify. Runtime execution is not wired implicitly into check or assemble. The consumer configures a selected M4 plan, APK/application ID, emulator serial, and scenario-driver provider. Visual capture is disabled by default.
 
 ## Acceptance status
 
