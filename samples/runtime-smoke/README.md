@@ -42,6 +42,6 @@ Visual evidence is written beside it under `visual/`. Validate the result, scree
 python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
 ```
 
-The workflow can provision a disposable emulator by manually dispatching `.github/workflows/viewlint.yml` with `verification_mode=hosted-emulator`. The `full-verification` profile runs the static matrix and hosted-emulator acceptance. The self-hosted selected-emulator profile remains separately available.
+The repository workflow does **not** currently provision a hosted emulator. Manually dispatch `.github/workflows/viewlint.yml` with `verification_mode=selected-emulator` to target a configured self-hosted runner labelled `android-emulator`, or choose `full-verification` to run both the static matrix and that self-hosted emulator job. The emulator job is skipped unless the workflow is manually dispatched and a matching runner is online. A skipped job is not runtime acceptance evidence. See [the M10 closeout acceptance contract](../../docs/roadmap/M10_CLOSEOUT_ACCEPTANCE_CONTRACT.md).
 
 A passing smoke run validates the integration plumbing for this controlled scenario only. It does not establish general UI correctness, adaptive-layout coverage, accessibility compliance, or behavior on foldables and physical devices.

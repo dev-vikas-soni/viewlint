@@ -1,6 +1,6 @@
 # M10 migration note — Gradle task behavior
 
-**Status:** Draft for the M10 development branch. This note describes the intended task behavior after M10-A; verify the final PR and published release before applying it to a consumer build.
+**Status:** Draft / not release-authoritative. The task lifecycle is merged, but policy evaluation is still performed during analysis. Verify the closeout PR and a published release before applying this note to a consumer build.
 
 ## Task behavior
 
@@ -27,7 +27,7 @@ Each Android variant writes to `build/reports/viewlint/<variant>/` and a variant
 
 ## Gate result semantics
 
-The report includes a quality-gate status for diagnostics. The current M10-A implementation records that evaluated status during analysis and has a dedicated lifecycle task for enforcement. Moving all policy evaluation itself behind the gate task remains an explicit M10-A acceptance item; this draft must not be read as claiming that the computation has already been fully isolated.
+The current implementation still evaluates policy during analysis and records the outcome for report metadata; the dedicated task currently enforces the recorded outcome. This is an incomplete architectural separation, not the target contract. The target handoff format and test requirements are defined in [M10 closeout acceptance contract](../roadmap/M10_CLOSEOUT_ACCEPTANCE_CONTRACT.md). Do not describe policy evaluation as gate-task-owned until the implementation and TestKit coverage prove it.
 
 ## Release and compatibility
 
