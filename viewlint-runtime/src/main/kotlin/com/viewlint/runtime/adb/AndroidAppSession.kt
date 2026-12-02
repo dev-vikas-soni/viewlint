@@ -23,7 +23,7 @@ data class AndroidApkArtifact(
     }
     companion object {
         private val PACKAGE_NAME = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)+")
-        private val COMPONENT = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*/[A-Za-z][A-Za-z0-9_$.]*")
+        private val COMPONENT = Regex("[A-Za-z][A-Za-z0-9_]*(\\.[A-Za-z][A-Za-z0-9_]*)*/\\.?[A-Za-z][A-Za-z0-9_$.]*")
     }
 }
 
@@ -39,6 +39,8 @@ class AndroidAppSession(
 ) {
     var state: AppSessionState = AppSessionState.NEW
         private set
+    private var installedSuccessfully = false
+    private var completedCleanupDiagnostics: List<CleanupDiagnostic>? = null
 
     init {
         require(serial.startsWith("emulator-") && SERIAL.matches(serial)) { "Only validated local emulator serials are supported" }
@@ -49,6 +51,7 @@ class AndroidAppSession(
         check(state == AppSessionState.NEW) { "Install is only valid for a new app session" }
         val apk = artifact.validatedFile()
         execute(listOf("-s", serial, "install", "-r", apk.absolutePath))
+        installedSuccessfully = true
         state = AppSessionState.INSTALLED
     }
 
@@ -65,14 +68,15 @@ class AndroidAppSession(
 
     /** Force-stop is always attempted. Uninstall is opt-in and never clears app data implicitly. */
     fun cleanup(): List<CleanupDiagnostic> {
-        if (state == AppSessionState.CLEANED) return emptyList()
+        if (state == AppSessionState.CLEANED) return completedCleanupDiagnostics.orEmpty()
         val diagnostics = mutableListOf<CleanupDiagnostic>()
         attempt(listOf("-s", serial, "shell", "am", "force-stop", artifact.applicationId), diagnostics)
-        if (artifact.uninstallAfterRun && state != AppSessionState.NEW) {
+        if (artifact.uninstallAfterRun && installedSuccessfully) {
             attempt(listOf("-s", serial, "uninstall", artifact.applicationId), diagnostics)
         }
         state = AppSessionState.CLEANED
-        return diagnostics
+        completedCleanupDiagnostics = diagnostics.toList()
+        return completedCleanupDiagnostics.orEmpty()
     }
 
     private fun execute(args: List<String>) {

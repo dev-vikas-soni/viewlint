@@ -21,7 +21,7 @@ ViewLint remains static-only today. It does not launch emulators, install APKs, 
 | M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete |
 | M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete |
 | M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
-| M5 | Runtime verification | Opt-in emulator execution, install/launch, scenario execution, observations | In progress |
+| M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | In progress — CI and emulator validation pending |
 | M6 | Visual and semantic comparison | Screenshot/layout evidence, stable diffs, issue-to-source correlation | Planned |
 | M7 | CI and ecosystem integration | CI workflows, adapters, reproducible artifacts and extension points | Planned |
 
@@ -49,9 +49,9 @@ M4 deliberately did not redesign adaptive-profile or coverage semantics, Compose
 
 ## M5 — Opt-in runtime verification
 
-**In progress — M5-A contract specification.** The runtime execution contract defines lifecycle states, target capability semantics, explicit scenario drivers, timeout and cancellation behavior, observations, logs, and result aggregation. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md). The contract is a design artifact at this stage; runtime implementation and executable acceptance tests remain outstanding.
+**In progress — M5-A through M5-F implementation is on the single draft PR.** The runtime-neutral contract and tests live in `viewlint-runtime`, which depends on `viewlint-core` for M4 scenario input types. The static core does not depend on the runtime module. The local ADB adapter discovers ready local emulators and probes observed capabilities; install/launch/force-stop is explicit, with uninstall disabled unless opted in. Scenario execution consumes the selected M4 plan without invoking the planner again and loads only explicit `ScenarioDriver` service providers. The opt-in `viewlintRuntime` and `viewlintVerify` tasks are not wired into `check` or `assemble`. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
 
-Next, implement and test the contract in a runtime-neutral core before introducing the runtime module boundary, local emulator adapter, install/launch operations, scenario execution, or Gradle tasks. Runtime work must remain opt-in and must not leak emulator dependencies into static analysis or silently run from check/assemble.
+M5 remains incomplete until the full CI matrix passes and emulator-backed validation evidence is recorded (or the lack of emulator infrastructure is explicitly documented).
 
 ## M6 — Visual and semantic verification
 

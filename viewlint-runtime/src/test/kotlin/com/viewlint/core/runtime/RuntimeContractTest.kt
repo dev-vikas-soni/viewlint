@@ -13,7 +13,7 @@ class RuntimeContractTest {
         ExecutionState.values().forEach { from ->
             ExecutionState.values().forEach { to ->
                 val expected = when (from) {
-                    ExecutionState.QUEUED -> to in setOf(ExecutionState.PREPARING, ExecutionState.SKIPPED, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED)
+                    ExecutionState.QUEUED -> to in setOf(ExecutionState.PREPARING, ExecutionState.SKIPPED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED)
                     ExecutionState.PREPARING -> to in setOf(ExecutionState.RUNNING, ExecutionState.FAILED, ExecutionState.SKIPPED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED)
                     ExecutionState.RUNNING -> to in setOf(ExecutionState.PASSED, ExecutionState.FAILED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED)
                     else -> false

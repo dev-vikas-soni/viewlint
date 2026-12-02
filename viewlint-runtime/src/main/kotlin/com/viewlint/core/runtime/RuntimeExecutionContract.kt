@@ -13,7 +13,7 @@ enum class ExecutionState(val terminal: Boolean) {
 
 object ExecutionTransitions {
     private val allowed = mapOf(
-        ExecutionState.QUEUED to setOf(ExecutionState.PREPARING, ExecutionState.SKIPPED, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED),
+        ExecutionState.QUEUED to setOf(ExecutionState.PREPARING, ExecutionState.SKIPPED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED),
         ExecutionState.PREPARING to setOf(ExecutionState.RUNNING, ExecutionState.FAILED, ExecutionState.SKIPPED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED, ExecutionState.UNSUPPORTED),
         ExecutionState.RUNNING to setOf(ExecutionState.PASSED, ExecutionState.FAILED, ExecutionState.TIMED_OUT, ExecutionState.CANCELLED)
     )
@@ -146,7 +146,7 @@ data class ExecutionTimeouts(
     init {
         listOfNotNull(runMillis, scenarioMillis, operationMillis, cleanupMillis, cancellationGraceMillis).forEach {
             require(it > 0) { "Timeout values must be positive" }
-            Math.multiplyExact(it, NANOS_PER_MILLI)
+            require(it <= Long.MAX_VALUE / NANOS_PER_MILLI) { "Timeout exceeds the supported monotonic range" }
         }
     }
     companion object { private const val NANOS_PER_MILLI = 1_000_000L }
@@ -158,7 +158,8 @@ data class ExecutionDeadline private constructor(val deadlineNanos: Long) {
     companion object {
         fun after(timeoutMillis: Long, clock: MonotonicClock): ExecutionDeadline {
             require(timeoutMillis > 0) { "Timeout must be positive" }
-            val nanos = Math.multiplyExact(timeoutMillis, 1_000_000L)
+            require(timeoutMillis <= Long.MAX_VALUE / 1_000_000L) { "Timeout exceeds the supported monotonic range" }
+            val nanos = timeoutMillis * 1_000_000L
             return ExecutionDeadline(clock.nanoTime() + nanos)
         }
         fun earliest(first: ExecutionDeadline, second: ExecutionDeadline, clock: MonotonicClock): ExecutionDeadline =

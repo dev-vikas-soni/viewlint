@@ -16,7 +16,9 @@ class AndroidAppSessionTest {
             assertEquals(AppSessionState.LAUNCHED, session.state)
             assertTrue(session.cleanup().isEmpty())
             assertEquals(AppSessionState.CLEANED, session.state)
-            assertEquals(listOf("install", "launch", "force-stop"), runner.commands.map { it[2] })
+            assertEquals(listOf("install", "launch", "force-stop"), runner.commands.map { command ->
+                when { command.contains("install") -> "install"; command.contains("monkey") || command.contains("start") -> "launch"; command.contains("force-stop") -> "force-stop"; else -> "other" }
+            })
             assertFalse(runner.commands.any { it.contains("uninstall") })
         } finally { apk.delete() }
     }

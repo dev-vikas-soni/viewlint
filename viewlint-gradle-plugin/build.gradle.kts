@@ -8,6 +8,7 @@ plugins {
 dependencies {
     implementation(project(":viewlint-api"))
     implementation(project(":viewlint-core"))
+    implementation(project(":viewlint-runtime"))
     implementation(project(":viewlint-analyzer"))
 
     testImplementation("junit:junit:4.13.2")

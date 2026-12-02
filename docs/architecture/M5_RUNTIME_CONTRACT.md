@@ -30,7 +30,7 @@ The static path must not depend on runtime implementation artifacts. Runtime dep
 
 Allowed transitions:
 
-- QUEUED -> PREPARING, SKIPPED, CANCELLED, or UNSUPPORTED
+- QUEUED -> PREPARING, SKIPPED, TIMED_OUT, CANCELLED, or UNSUPPORTED
 - PREPARING -> RUNNING, FAILED, SKIPPED, TIMED_OUT, CANCELLED, or UNSUPPORTED
 - RUNNING -> PASSED, FAILED, TIMED_OUT, or CANCELLED
 
@@ -98,3 +98,35 @@ The run result records a stable run ID, variant/artifact identity when later sup
 - Result aggregation preserves every terminal category and cannot count skipped/unsupported as passed.
 - Runtime contract compilation does not require Gradle, AGP, Android SDK, ADB, emulator, or screenshot dependencies.
 - Static analysis tests and tasks remain unchanged and do not resolve runtime tooling.
+
+
+## M5 implementation checkpoint (single PR)
+
+The implementation is organized as five commits: M5-A contract/tests; M5-B module boundary; M5-C emulator adapter; M5-D install/launch/cleanup; M5-E scenario execution plus M5-F Gradle integration.
+
+### M5-B — Runtime module
+
+The `viewlint-runtime` JVM module owns runtime contracts and adapters and depends on `viewlint-core` only for M4 scenario input types. The static core does not depend on the runtime module. Runtime execution uses JDK process APIs; no Android SDK or ADB library is added as a build dependency.
+
+### M5-C — Local emulator adapter
+
+`LocalEmulatorAdapter` invokes ADB with argument lists (never a shell command string), accepts only serials matching `emulator-[0-9]+`, filters for the `device` state, sorts discovery deterministically, and probes API level, build fingerprint, display size and density. Failed ADB commands remain errors; unobserved capability values remain UNKNOWN.
+
+### M5-D — Install, launch and cleanup
+
+The APK session validates the artifact and application ID, installs with `adb install -r`, launches an explicit component or the package's launcher activity, and always attempts `am force-stop` during cleanup. Uninstall is disabled by default and is only performed when explicitly configured. App data is never cleared implicitly. Cleanup diagnostics are retained separately from the primary failure.
+
+### M5-E — Scenario execution
+
+The engine accepts the ordered selected descriptors from M4, checks explicit driver support, applies run/scenario deadlines, supports cooperative cancellation, records observations and logs, and returns per-scenario plus aggregate outcomes. It does not call the M4 planner, crawl UI navigation, infer interactions, or collect screenshots.
+
+### M5-F — Gradle integration
+
+- `viewlintRuntime` aggregates configured Android application variant runtime tasks and supports an explicitly configured project-level APK.
+- `viewlintRuntime<Variant>` resolves the AGP APK artifact directory and requires an unambiguous single APK output.
+- `viewlintVerify` explicitly combines static analysis and runtime verification.
+- No runtime task is attached to `check` or `assemble`.
+- Configure `viewlintRuntimeConfig` with `scenarioPlanFile` (the selected M4 plan JSON), `emulatorSerial`, and, for a non-AGP project, `apkFile` and `applicationId`. Runtime drivers are supplied through the `viewlintRuntimeDrivers` configuration as `ScenarioDriver` ServiceLoader providers.
+- The M4 plan file must contain the planner's original `selected` list. Each entry has a `scenario` object plus its `score` and `reasons`; ViewLint preserves this order and metadata rather than planning again.
+
+Hosted CI has no guaranteed booted Android emulator. Adapter/session behavior is covered with deterministic fake-ADB tests; emulator-backed install/launch/scenario/cleanup validation must be run on a developer-controlled emulator before M5 can be marked complete. Screenshot capture and visual comparison remain M6.
