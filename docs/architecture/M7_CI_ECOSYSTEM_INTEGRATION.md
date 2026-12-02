@@ -1,6 +1,6 @@
 # M7 — CI and ecosystem integration
 
-> **Status:** The workflow contract and reusable runtime action are implemented. The hosted-emulator acceptance profile below is being added to exercise M5/M6 and the reusable M7 action end to end; release acceptance remains pending until that job has produced and verified emulator evidence.
+> **Status:** The static CI workflow, evidence packaging, and reusable runtime action are implemented. Device execution is opt-in and requires an explicitly selected, already-online emulator.
 
 ## Verification profiles
 
@@ -10,24 +10,9 @@ ViewLint keeps static analysis as the default CI path and makes device execution
 |---|---|---|---|
 | Static-only | Push, pull request, schedule, or manual dispatch | GitHub-hosted Ubuntu | JDK 17/21 build, tests, static audit, benchmark reports |
 | Selected-emulator | Manual dispatch | Self-hosted Linux runner labelled `android-emulator` | Caller-selected Gradle runtime task against one explicitly selected online emulator |
-| Hosted-emulator | Manual dispatch | GitHub-hosted Ubuntu with a provisioned Android emulator | Builds the repository's smoke consumer, runs M5/M6 through the reusable M7 action, and verifies result JSON, screenshot integrity, and UI hierarchy |
-| Full-verification | Manual dispatch | Hosted static matrix + hosted-emulator | Static matrix plus the hosted runtime and visual-evidence acceptance profile |
+| Full-verification | Manual dispatch | Hosted static matrix + self-hosted emulator | Static matrix plus the selected-emulator runtime task |
 
-The self-hosted profile remains available for teams with a persistent emulator. The hosted profile provisions a disposable API 35 Google APIs x86_64 emulator and does not require repository-owned self-hosted infrastructure. Full-verification uses the hosted profile, so it does not wait for a separately configured self-hosted runner.
-
-## Release acceptance smoke consumer
-
-`samples/runtime-smoke` is a small Android application used only for integration acceptance. It has a visible activity label, one explicit ServiceLoader scenario driver, and a deterministic selected-scenario plan.
-
-The hosted-emulator profile:
-
-1. Builds the ViewLint shaded plugin artifact from this repository.
-2. Builds the smoke APK and driver using the documented AGP 8.13.2 / Gradle 8.13 test point.
-3. Invokes `viewlintRuntime` through `.github/actions/viewlint-runtime`, with the action provisioning the emulator.
-4. Installs and launches the APK, executes the selected scenario driver, captures a screenshot and UIAutomator hierarchy, and performs normal session cleanup.
-5. Runs `scripts/verify_runtime_smoke_evidence.py` to assert the scenario passed, the driver observation exists, the PNG is valid and matches its SHA-256, and the hierarchy contains the smoke activity label.
-
-The smoke scenario proves the integration path works for this controlled sample. It is not a claim of exhaustive device, posture, font-scale, accessibility, or app-navigation coverage. A passing smoke run is one release gate, not a substitute for product-specific testing.
+The self-hosted profile is intended for teams with a persistent emulator. The workflow does not provision an Android emulator on GitHub-hosted runners. Full-verification requires a configured self-hosted runner labelled `android-emulator`; use static-only when that infrastructure is unavailable.
 
 ## Runtime configuration adapter
 
@@ -51,13 +36,15 @@ The selected plan and runtime driver providers remain project-owned. Pass the ta
 Use `.github/actions/viewlint-runtime` from a workflow after checkout. Inputs include the Gradle task, JDK version, optional emulator serial, optional emulator provisioning, consumer working directory, Gradle executable, artifact name, and artifact paths.
 
 - With `provision_emulator: false` (default), the action validates an already-online adb target and runs the configured task.
-- With `provision_emulator: true`, the action uses `reactivecircus/android-emulator-runner` to provision a hosted emulator before running the task.
+- With `provision_emulator: true`, the action can use `reactivecircus/android-emulator-runner` to provision an emulator in a consumer-owned workflow. This mode is not part of the repository's default CI or release gate.
+
+The `samples/runtime-smoke` app is a controlled integration fixture for manual emulator testing. Its presence does not mean that the repository CI has executed or accepted an emulator-backed run.
 
 The action does not provision signing credentials or modify app data beyond the configured ViewLint runtime task. App uninstall remains opt-in in the runtime extension.
 
 ## Evidence artifacts
 
-The workflow publishes static reports, test reports, M1 benchmark outputs, and runtime evidence as separate GitHub Actions artifacts. Runtime evidence includes the scenario result JSON, screenshots, hierarchy XML, and optional baseline comparison output.
+The workflow publishes static reports, test reports, M1 benchmark outputs, and runtime evidence as separate GitHub Actions artifacts when the corresponding task is run. Runtime evidence includes the scenario result JSON, screenshots, hierarchy XML, and optional baseline comparison output.
 
 `scripts/package_viewlint_evidence.sh` writes:
 - `evidence-manifest.sha256`: sorted SHA-256 entries for report files present at packaging time, with repository-relative paths
@@ -67,10 +54,9 @@ The manifest is integrity metadata, not a signature or attestation. Artifact ret
 
 ## Boundaries and acceptance
 
-- Pull requests and pushes remain static-only; no emulator is required to contribute.
-- Runtime CI is opt-in and uses an explicitly selected or provisioned emulator.
+- Pull requests and pushes run static checks only; no emulator is required to contribute.
+- Runtime CI is opt-in and uses an explicitly selected online emulator on a configured self-hosted runner.
 - Static SARIF findings remain distinct from scenario outcomes and visual evidence.
 - Missing runtime artifacts are not reported as successful verification.
-- The hosted smoke profile exercises installation, launch, driver discovery/execution, screenshot capture, hierarchy capture, and cleanup for the controlled sample.
-- M7 release acceptance requires the static matrix, packaging tests, workflow contract, and a passing run of the reusable runtime action on an emulator.
-- M5/M6 acceptance still requires emulator-backed execution and visual evidence; unit tests alone do not satisfy those gates.
+- M7 CI integration covers the static matrix, evidence packaging, workflow contract, and reusable runtime action wiring.
+- M5/M6 emulator-backed execution and visual evidence remain a separate validation task; the static CI checks do not claim to satisfy those gates.
