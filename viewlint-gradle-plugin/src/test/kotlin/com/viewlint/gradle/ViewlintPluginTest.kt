@@ -296,4 +296,60 @@ class ViewlintPluginTest {
         }
     }
 
+    @Test
+    fun `parallel multi module reports are up to date on second invocation`() {
+        val projectDir = Files.createTempDirectory("viewlint-parallel-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """
+                rootProject.name = "viewlint-parallel-fixture"
+                include(":app", ":library")
+                """.trimIndent()
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                subprojects {
+                    apply(plugin = "io.github.dev-vikas-soni.viewlint")
+                }
+                """.trimIndent()
+            )
+
+            listOf("app", "library").forEach { module ->
+                val moduleDir = File(projectDir, module)
+                File(moduleDir, "build.gradle.kts").writeText("")
+                val manifest = File(moduleDir, "src/main/AndroidManifest.xml")
+                manifest.parentFile.mkdirs()
+                manifest.writeText(
+                    """
+                    <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                        <application />
+                    </manifest>
+                    """.trimIndent()
+                )
+            }
+
+            val first = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(":app:viewlintReport", ":library:viewlintReport", "--parallel", "--stacktrace")
+                .build()
+
+            assertTrue("Parallel consumer build should succeed:\n${first.output}", first.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("App report missing", File(projectDir, "app/build/reports/viewlint/viewlint-report.json").isFile)
+            assertTrue("Library report missing", File(projectDir, "library/build/reports/viewlint/viewlint-report.json").isFile)
+
+            val second = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(":app:viewlintReport", ":library:viewlintReport", "--parallel", "--stacktrace")
+                .build()
+
+            assertTrue("App analysis should be up-to-date:\n${second.output}", second.output.contains(":app:viewlintAnalyze UP-TO-DATE"))
+            assertTrue("Library analysis should be up-to-date:\n${second.output}", second.output.contains(":library:viewlintAnalyze UP-TO-DATE"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
