@@ -42,11 +42,11 @@ Each enriched finding exposes:
 - [x] Reporting tests asserting the new report content.
 - [x] Console output integration.
 - [x] SARIF insight properties; source region improvements remain follow-up.
-- [ ] Root-cause grouping across multiple findings.
-- [ ] Evidence-aware affected-configuration inference from scenario plans/runtime results.
-- [ ] Baseline-aware before/after report comparison and explicit risk delta.
-- [ ] Golden HTML/JSON/SARIF report fixtures and CI quality thresholds for guidance completeness.
-- [ ] Human review of every rule recommendation against positive, negative, and boundary examples.
+- [x] Additive deterministic root-cause grouping across multiple findings; individual findings remain intact.
+- [x] Additive evidence-aware configuration inference with distinct potential/planned/selected/executed/passed/failed/skipped states.
+- [x] Additive before/after finding comparison with severity-weighted risk delta and new/resolved/escalated/de-escalated classifications.
+- [x] CI-executed deterministic insight completeness/catalog tests; report-level golden HTML/JSON/SARIF serialization fixtures remain a follow-up.
+- [ ] Human review/sign-off of every rule recommendation against positive, negative, and boundary examples (tracked in the review matrix; requires reviewer action).
 
 ## Guardrails
 
@@ -71,3 +71,15 @@ Each enriched finding exposes:
 ## Follow-up direction
 
 After the initial deterministic catalog is validated, extend the model with evidence-backed grouping, root-cause clusters, module/file aggregation, baseline deltas, and scenario-plan correlation. AI-assisted explanations may be explored later as an optional layer, but deterministic evidence and guardrails remain authoritative.
+
+
+## M9 follow-up implementation notes
+
+The follow-up APIs are additive and do not change the public finding model or existing report schema:
+
+- FindingRootCauseGrouper groups by deterministic insight root-cause text, with stable IDs and sorted file/rule summaries. It never suppresses findings.
+- EvidenceAwareConfigurationInference accepts explicit scenario evidence. A configuration without evidence remains POTENTIAL; it is never reported as executed or passed.
+- ReportRiskDeltaAnalyzer compares stable finding signatures and severity changes, returning before/after weighted risk totals and new/resolved/escalated/de-escalated counts.
+- FindingInsightQualityGate validates required insight fields and verification/configuration checklists. Unit tests exercise the built-in catalog and deterministic output and run through the existing core test task.
+
+The aggregate group, inferred-configuration, and risk-delta models are not yet wired into HTML/JSON/SARIF report payloads. Golden whole-report fixtures for all three formats are also not claimed complete. Human recommendation review is a separate sign-off gate; automated tests do not constitute human approval.

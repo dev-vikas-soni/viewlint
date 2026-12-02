@@ -68,9 +68,9 @@ The runtime profile requires a configured self-hosted runner labelled android-em
 
 ## M9 — Actionable report intelligence
 
-**Initial implementation in progress on feature/m9-actionable-report-intelligence.** The first slice adds a deterministic insight engine for FF001–FF011, conservative fallback behavior for unknown/custom rules, and console/HTML/JSON/SARIF rendering of root cause, user impact, recommended action, verification steps, and configurations to review. Unit and report assertions are included.
+**Implementation follow-up submitted in PR #TBD.** The initial deterministic insight catalog and report rendering are merged. The follow-up adds deterministic cross-finding root-cause groups, explicit configuration evidence states (potential/planned/selected/executed/passed/failed/skipped), before/after severity-weighted risk deltas, and a CI-executed insight completeness/determinism test gate. Grouping is additive and never suppresses individual findings; missing execution evidence remains potential rather than passed.
 
-Remaining work is tracked in [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md): console/SARIF integration, cross-finding root-cause grouping, evidence-aware configuration inference, baseline-aware risk deltas, golden report fixtures, and reviewed guidance quality gates. No claim is made that the initial slice completes the full M9 product vision.
+The new comparison and inference contracts are currently additive core APIs; existing HTML/JSON/SARIF report schemas are not yet extended with aggregate groups or risk-delta sections. Human review is tracked separately and remains a required acceptance activity: automated checks do not constitute reviewer sign-off. See [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md) and [M9 human review matrix](docs/engineering/M9_HUMAN_REVIEW_MATRIX.md).
 
 ## M8 — Screenshot ecosystem adapters
 
