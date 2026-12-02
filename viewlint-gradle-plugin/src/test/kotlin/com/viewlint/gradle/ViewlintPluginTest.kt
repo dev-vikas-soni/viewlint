@@ -365,4 +365,61 @@ class ViewlintPluginTest {
         }
     }
 
-}
+
+    @Test
+    fun `quality gate rejects malformed result artifacts instead of passing silently`() {
+        val projectDir = Files.createTempDirectory("viewlint-malformed-gate-result").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-malformed-gate-result""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                }
+
+                tasks.register("corruptViewlintGateResult") {
+                    dependsOn("viewlintAnalyze")
+                    doLast {
+                        file("build/intermediates/viewlint/quality-gate/project.txt")
+                            .writeText("project\\nnot-a-boolean\\n")
+                    }
+                }
+
+                tasks.named("viewlintAggregateQualityGate") {
+                    dependsOn("corruptViewlintGateResult")
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application />
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGate", "--stacktrace")
+                .buildAndFail()
+
+            assertTrue(
+                "Malformed gate artifact must fail with a clear diagnostic:\\n" + result.output,
+                result.output.contains("Viewlint quality-gate result is malformed")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+\n}
