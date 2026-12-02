@@ -15,13 +15,13 @@ From the repository root:
 Use JDK 17, Android SDK platform/build tools 35, Gradle 8.13, and an Android API 35 emulator. Then build the consumer:
 
 ```bash
-gradle -p samples/runtime-smoke assembleDebug runtimeSmokeDriverJar
+gradle -p samples/runtime-smoke :app:assembleDebug :app:runtimeSmokeDriverJar
 ```
 
 Boot one emulator and run:
 
 ```bash
-ANDROID_SERIAL=emulator-5554 gradle -p samples/runtime-smoke viewlintRuntime
+ANDROID_SERIAL=emulator-5554 gradle -p samples/runtime-smoke :app:viewlintRuntime
 ```
 
 The runtime task installs and launches the APK, executes the registered driver, captures a screenshot and UIAutomator hierarchy, and force-stops the app during cleanup. Uninstall remains disabled.
@@ -31,7 +31,7 @@ The runtime task installs and launches the APK, executes the registered driver, 
 The runtime result is written to:
 
 ```text
-samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
+samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
 ```
 
 Visual evidence is written beside it under `visual/`. Validate the result, screenshot digest, and hierarchy label with:
