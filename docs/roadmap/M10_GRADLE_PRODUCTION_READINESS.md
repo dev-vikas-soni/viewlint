@@ -60,7 +60,8 @@ M10 hardens the existing ViewLint Gradle integration before the next public rele
 - [ ] Review version and compatibility documentation against actual CI evidence.
 - [ ] Add/verify full report golden fixtures for JSON, HTML, and SARIF.
 - [ ] Validate the consumer sample and CI integration example from a clean checkout.
-- [ ] Complete release checklist and migration notes.
+- [x] Draft task-behavior and migration notes in [M10 migration](../release/M10_MIGRATION.md).
+- [ ] Complete release checklist and validate the migration note against the final accepted implementation.
 - [ ] Keep publish, tag, and GitHub release actions outside M10 implementation unless separately approved.
 
 ## Acceptance rule
