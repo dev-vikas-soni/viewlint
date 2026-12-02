@@ -1,7 +1,7 @@
 {
   "schemaVersion": "1.2",
   "toolName": "Viewlint",
-  "toolVersion": "1.1.1",
+  "toolVersion": "2.0.0",
   "generatedAt": "2026-12-02T00:00:00Z",
   "projectName": "m9-golden-fixture",
   "rootCauseGroups": [{ "id": "rc-9fa01d6d", "rootCause": "The activity declares a fixed screen orientation.", "findingCount": 1 }],
