@@ -1,3 +1,5 @@
+> **Status on main:** M6 implementation is merged. Developer-controlled emulator validation of real screenshot/hierarchy capture and baseline comparison remains an acceptance gate. A passing JVM/TestKit suite alone does not satisfy that gate.
+
 # M6 — Visual and semantic verification
 
 ## Execution model
