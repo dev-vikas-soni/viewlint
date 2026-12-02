@@ -37,9 +37,9 @@ samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results
 Visual evidence is written beside it under `visual/`. Validate the result, screenshot digest, and hierarchy label with:
 
 ```bash
-python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
+python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
 ```
 
-The workflow can provision a disposable emulator by manually dispatching `.github/workflows/viewlint.yml` with `verification_mode=hosted-emulator`. The `full-verification` profile runs the static matrix and both emulator profiles.
+The workflow can provision a disposable emulator by manually dispatching `.github/workflows/viewlint.yml` with `verification_mode=hosted-emulator`. The `full-verification` profile runs the static matrix and hosted-emulator acceptance. The self-hosted selected-emulator profile remains separately available.
 
 A passing smoke run validates the integration plumbing for this controlled scenario only. It does not establish general UI correctness, adaptive-layout coverage, accessibility compliance, or behavior on foldables and physical devices.
