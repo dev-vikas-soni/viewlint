@@ -134,8 +134,8 @@ class ReportingTest {
         assertTrue(sarif.contains("FF001"))
         assertTrue(sarif.contains("1.1.1"))
         assertTrue(sarif.contains("Remediation:"))
-        assertTrue(sarif.contains("\\\"rootCause\\\":"))
-        assertTrue(sarif.contains("\\\"verificationSteps\\\":"))
+        assertTrue(sarif.contains("\"rootCause\":"))
+        assertTrue(sarif.contains("\"verificationSteps\":"))
     }
 
     @Test
