@@ -11,7 +11,7 @@ Android projects can produce variants with different target SDK values, product 
 - Variant identity (`variantName`).
 - Build type and flavor dimensions, each with resolution metadata.
 - A variant-local `PlatformContext` for target SDK and compile SDK.
-- The source manifest path and the merged manifest artifact path as separate fields.
+- The main source manifest, the full ordered source-manifest collection, and the merged manifest artifact as distinct fields.
 
 Every field remains independently resolvable. An absent merged artifact is represented as unresolved; it must not silently fall back to a source manifest or another variant's artifact.
 
@@ -29,17 +29,23 @@ The task does not silently fall back to scanning arbitrary source manifests when
 
 ### M3-C — Variant context propagation
 
-Each variant task now constructs an `AndroidVariantContext` and passes it through `ViewlintRuleContext`. JSON report metadata records variant name, build type, product flavors, resolved SDK values and their resolution sources, plus the merged-manifest artifact path. The source-manifest field remains explicitly unresolved until variant-aware source manifest provenance is implemented.
+Each variant task constructs an `AndroidVariantContext` and passes it through `ViewlintRuleContext`. JSON report metadata records variant name, build type, product flavors, resolved SDK values and their resolution sources, plus the merged-manifest artifact path.
 
-A report serialization regression test verifies variant identity, SDK provenance, flavor data, and the distinction between unresolved source manifest and known merged artifact.
+### M3-D — Android SDK CI provisioning
+
+CI installs Android platform-tools, Android 35, and build-tools 35.0.0 so TestKit fixtures can execute AGP-backed builds.
+
+### M3-E — Source manifest provenance and multi-variant integration
+
+The main source manifest and the complete ordered source-manifest collection are obtained from AGP's public `variant.sources.manifests` API. Reports retain both the convenient main-manifest path and all source manifest paths, separately from the merged manifest artifact.
+
+An end-to-end application fixture uses two flavors with different target SDKs and distinct source-manifest declarations. It asserts per-variant reports and verifies that merged-manifest findings do not leak between variants.
 
 ## Remaining implementation gates
 
-1. Add real AGP TestKit fixtures with at least two variants whose merged manifests have deliberately different target SDK and manifest declarations; prove there is no cross-variant leakage.
-2. Resolve source-manifest provenance using the public variant/source-set model, without selecting an arbitrary source manifest.
-3. Scope layout and Kotlin source/resource discovery to the correct variant/source-set graph, or clearly model shared sources and overlays.
-4. Add supported AGP/Gradle compatibility coverage and verify that non-Android plugin application remains independent of AGP runtime classes.
-5. Verify baseline, report, and quality-gate aggregate semantics across multiple variants.
+1. Scope layout resources and Kotlin/Java source discovery to the correct variant source-set graph, preserving shared sources and overlays.
+2. Add supported AGP/Gradle compatibility coverage and verify that non-Android plugin application remains independent of AGP runtime classes.
+3. Verify baseline, report, and quality-gate aggregate semantics across multiple variants.
 
 ## Safety invariant
 
