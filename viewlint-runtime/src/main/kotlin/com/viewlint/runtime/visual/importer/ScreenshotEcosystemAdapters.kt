@@ -105,7 +105,12 @@ abstract class ManifestScreenshotAdapter(
             if (!source.fileName.toString().endsWith(".png", ignoreCase = true)) {
                 throw ScreenshotImportException("Only PNG screenshots are supported: '${declaration.imagePath}'.")
             }
-            val digest = sha256(Files.readAllBytes(source))
+            val imageBytes = Files.readAllBytes(source)
+            val pngSignature = byteArrayOf(0x89.toByte(), 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a)
+            if (imageBytes.size < pngSignature.size || !pngSignature.indices.all { imageBytes[it] == pngSignature[it] }) {
+                throw ScreenshotImportException("Screenshot is not a PNG file: '${declaration.imagePath}'.")
+            }
+            val digest = sha256(imageBytes)
             declaration.sha256?.let { expected ->
                 if (!expected.matches(Regex("[a-fA-F0-9]{64}")) || !expected.equals(digest, ignoreCase = true)) {
                     throw ScreenshotImportException("SHA-256 mismatch for '${declaration.imagePath}'.")

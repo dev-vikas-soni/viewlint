@@ -64,6 +64,27 @@ class ScreenshotEcosystemAdapterTest {
         }
     }
 
+    @Test fun rejectsInvalidPngAndSymlinkEscapes() {
+        withFixture { root, source, destination ->
+            File(source, "snapshots/not-image.png").writeText("not a png")
+            assertImportFailure {
+                PaparazziScreenshotAdapter().importBaselines(
+                    manifest(ScreenshotProducer.PAPARAZZI, "snapshots/not-image.png"), source, destination
+                )
+            }
+            val outside = File(root, "outside.png")
+            ImageIO.write(BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), "png", outside)
+            val link = File(source, "snapshots/escape.png")
+            Files.createSymbolicLink(link.toPath(), outside.toPath())
+            assertImportFailure {
+                PaparazziScreenshotAdapter().importBaselines(
+                    manifest(ScreenshotProducer.PAPARAZZI, "snapshots/escape.png"), source, destination
+                )
+            }
+            assertTrue(!File(destination, "tablet-landscape.png").exists())
+        }
+    }
+
     @Test fun preservesExistingBaselineUnlessOverwriteIsExplicit() {
         withFixture { _, source, destination ->
             val target = File(destination, "tablet-landscape.png")
