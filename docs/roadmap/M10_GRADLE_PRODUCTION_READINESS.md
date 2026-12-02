@@ -41,7 +41,7 @@ M10 hardens the existing ViewLint Gradle integration before the next public rele
 - [x] Preserve the FF001–FF011 acceptance matrix and existing positive, negative, boundary, adversarial, and uncertainty contracts.
 - [ ] Re-run all rule-specific fixtures and inspect failures on the final PR head.
 - [ ] Review representative findings and recommendations against real Android repositories.
-- [ ] Record human review dispositions and known false-positive/false-negative examples.
+- [ ] Record human review dispositions and known false-positive/false-negative examples in [M10 rule review](../engineering/M10_RULE_REVIEW.md).
 - [ ] Keep fixture counts separate from production precision/recall claims.
 
 ## M10-E — Runtime acceptance (P1)
