@@ -50,7 +50,7 @@ class ReportIntelligenceIntegrationTest {
         assertEquals(1, intelligence.rootCauseGroups.single().findings.size)
         assertEquals("Compact phone", intelligence.inferredConfigurations.first().configuration)
         assertEquals(ConfigurationEvidenceState.POTENTIAL, intelligence.inferredConfigurations.first().state)
-        assertEquals(ConfigurationEvidenceState.PASSED, intelligence.inferredConfigurations.last().state)
+        assertEquals(ConfigurationEvidenceState.PASSED, intelligence.inferredConfigurations.single { it.configuration == "Tablet landscape" }.state)
         assertEquals(1, intelligence.riskDelta?.newCount)
         assertEquals(3, intelligence.riskDelta?.afterRisk)
     }
