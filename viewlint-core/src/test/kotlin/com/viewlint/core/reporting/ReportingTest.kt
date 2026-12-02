@@ -166,4 +166,29 @@ class ReportingTest {
             dir.deleteRecursively()
         }
     }
+    @Test
+    fun `writes deterministic full report snapshots for CI artifact capture`() {
+        val snapshotReport = sampleReport.copy(
+            metadata = sampleReport.metadata.copy(generatedAt = "2026-01-01T00:00:00Z")
+        )
+        val snapshots = mapOf(
+            "viewlint-report.json" to JsonReportWriter.write(snapshotReport),
+            "viewlint-report.html" to HtmlReportWriter.write(snapshotReport),
+            "viewlint-report.sarif" to SarifReportWriter.write(snapshotReport)
+        )
+        val outputDirectory = File("build/reports/viewlint/golden")
+        outputDirectory.mkdirs()
+
+        snapshots.forEach { (name, content) ->
+            val repeated = when (name.substringAfterLast('.')) {
+                "json" -> JsonReportWriter.write(snapshotReport)
+                "html" -> HtmlReportWriter.write(snapshotReport)
+                "sarif" -> SarifReportWriter.write(snapshotReport)
+                else -> error("Unsupported report snapshot: $name")
+            }
+            assertEquals("$name should be deterministic for a fixed report model", content, repeated)
+            File(outputDirectory, name).writeText(content)
+        }
+    }
+
 }

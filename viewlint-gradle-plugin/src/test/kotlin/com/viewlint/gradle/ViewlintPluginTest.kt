@@ -225,7 +225,7 @@ class ViewlintPluginTest {
 
             assertTrue(
                 "Expected quality gate failure message:\n${result.output}",
-                result.output.contains("Viewlint quality gate failed")
+                result.output.contains("Viewlint aggregate quality gate failed")
             )
 
             val jsonReport = File(projectDir, "build/reports/viewlint/viewlint-report.json")
@@ -243,4 +243,126 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
+    @Test
+    fun `report task does not enforce quality gate but dedicated gate task does`() {
+        val projectDir = Files.createTempDirectory("viewlint-task-ownership-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-task-ownership-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                    failOn = "WARNING"
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val reportResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Report task should complete without enforcing the gate:\n${reportResult.output}", reportResult.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("Authoritative analysis should produce one report", File(projectDir, "build/reports/viewlint/viewlint-report.json").isFile)
+
+            val gateResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGate", "--stacktrace")
+                .buildAndFail()
+
+            assertTrue("Dedicated gate task should enforce the configured policy:\n${gateResult.output}", gateResult.output.contains("Viewlint aggregate quality gate failed"))
+
+            val recoveryResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Report generation should recover after a gate failure:\n${recoveryResult.output}", recoveryResult.output.contains("BUILD SUCCESSFUL"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `parallel multi module reports are up to date on second invocation`() {
+        val projectDir = Files.createTempDirectory("viewlint-parallel-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """
+                rootProject.name = "viewlint-parallel-fixture"
+                include(":app", ":library")
+                """.trimIndent()
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                subprojects {
+                    apply(plugin = "io.github.dev-vikas-soni.viewlint")
+                }
+                """.trimIndent()
+            )
+
+            listOf("app", "library").forEach { module ->
+                val moduleDir = File(projectDir, module)
+                assertTrue("Could not create module directory: $module", moduleDir.mkdirs())
+                File(moduleDir, "build.gradle.kts").writeText("")
+                val manifest = File(moduleDir, "src/main/AndroidManifest.xml")
+                manifest.parentFile.mkdirs()
+                manifest.writeText(
+                    """
+                    <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                        <application />
+                    </manifest>
+                    """.trimIndent()
+                )
+            }
+
+            val first = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(":app:viewlintReport", ":library:viewlintReport", "--parallel", "--stacktrace")
+                .build()
+
+            assertTrue("Parallel consumer build should succeed:\n${first.output}", first.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("App report missing", File(projectDir, "app/build/reports/viewlint/viewlint-report.json").isFile)
+            assertTrue("Library report missing", File(projectDir, "library/build/reports/viewlint/viewlint-report.json").isFile)
+
+            val second = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments(":app:viewlintReport", ":library:viewlintReport", "--parallel", "--stacktrace")
+                .build()
+
+            assertTrue("App analysis should be up-to-date:\n${second.output}", second.output.contains(":app:viewlintAnalyze UP-TO-DATE"))
+            assertTrue("Library analysis should be up-to-date:\n${second.output}", second.output.contains(":library:viewlintAnalyze UP-TO-DATE"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }

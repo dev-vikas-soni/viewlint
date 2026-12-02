@@ -302,36 +302,43 @@ abstract class ViewlintTask : DefaultTask() {
 
         val customRules = mutableListOf<ViewlintRule>()
         val initialFindings = mutableListOf<ViewlintFinding>()
-
         val jarFiles = ruleClasspath.files.filter { it.exists() && (it.name.endsWith(".jar") || it.isDirectory) }
-
-        if (isCustomRulesEnabled && jarFiles.isNotEmpty()) {
-            val urls = jarFiles.map { it.toURI().toURL() }.toTypedArray()
-            val classLoader = URLClassLoader(urls, ViewlintTask::class.java.classLoader)
-
-            val loadResult = CustomRuleLoader.loadCustomRules(classLoader, builtinIds)
-            customRules.addAll(loadResult.rules)
-            initialFindings.addAll(loadResult.systemFindings)
+        val customRuleClassLoader = if (isCustomRulesEnabled && jarFiles.isNotEmpty()) {
+            URLClassLoader(jarFiles.map { it.toURI().toURL() }.toTypedArray(), ViewlintTask::class.java.classLoader)
+        } else {
+            null
         }
 
-        val activeRules = (builtinRules + customRules).filter { rule ->
-            !disabledIds.contains(rule.id)
-        }
+        // Keep the provider classloader alive while custom rules execute, then close its
+        // JAR handles deterministically so repeated Gradle invocations do not leak files.
+        val rawFindings = try {
+            if (customRuleClassLoader != null) {
+                val loadResult = CustomRuleLoader.loadCustomRules(customRuleClassLoader, builtinIds)
+                customRules.addAll(loadResult.rules)
+                initialFindings.addAll(loadResult.systemFindings)
+            }
 
-        val rawFindings = ViewlintEngine(
-            rules = activeRules,
-            initialFindings = initialFindings,
-            ruleOptionsMap = optionsMap
-        ).analyze(
-            ViewlintContext(
-                projectRoot = root,
-                manifests = manifests,
-                layouts = layouts,
-                kotlinSources = kotlinSources,
-                platformContext = platformContext,
-                variantContext = createVariantContext(root, platformContext)
+            val activeRules = (builtinRules + customRules).filter { rule ->
+                !disabledIds.contains(rule.id)
+            }
+
+            ViewlintEngine(
+                rules = activeRules,
+                initialFindings = initialFindings,
+                ruleOptionsMap = optionsMap
+            ).analyze(
+                ViewlintContext(
+                    projectRoot = root,
+                    manifests = manifests,
+                    layouts = layouts,
+                    kotlinSources = kotlinSources,
+                    platformContext = platformContext,
+                    variantContext = createVariantContext(root, platformContext)
+                )
             )
-        )
+        } finally {
+            customRuleClassLoader?.close()
+        }
 
         val findings = rawFindings.map { finding ->
             val relativePath = try {
@@ -498,9 +505,7 @@ abstract class ViewlintTask : DefaultTask() {
             resultFile.writeText(resultLines.joinToString("\n", postfix = "\n"))
         }
 
-        if (!qualityGateResult.passed && !deferQualityGateFailure.getOrElse(false)) {
-            throw GradleException("Viewlint quality gate failed!\n" + qualityGateResult.failedReasons.joinToString("\n") { " - $it" })
-        }
+        // Quality-gate failure is enforced by the dedicated lifecycle/evaluation task.
     }
 
     private fun createVariantContext(root: Path, platformContext: PlatformContext): AndroidVariantContext? {
@@ -868,28 +873,48 @@ class ViewlintPlugin : Plugin<Project> {
             task.includeDemos.set(extension.sourceSets.includeDemos)
         }
 
-        val taskProvider = project.tasks.register("viewlint", ViewlintTask::class.java) { task ->
-            task.description = "Audits Android projects for adaptive UI risks."
+        // One task owns analysis inputs and report outputs for the non-Android project path.
+        // Public task names are lifecycle entry points and never claim the same output directory.
+        val analysisTask = project.tasks.register("viewlintAnalyze", ViewlintTask::class.java) { task ->
+            task.description = "Performs the authoritative ViewLint analysis and writes reports."
             configureTask(task)
+            task.deferQualityGateFailure.set(true)
+            task.qualityGateResultFile.set(
+                project.layout.buildDirectory.file("intermediates/viewlint/quality-gate/project.txt")
+            )
         }
-        val reportTask = project.tasks.register("viewlintReport", ViewlintTask::class.java) { task ->
-            task.description = "Generates ViewLint Adaptive UI reports."
-            configureTask(task)
+
+        val taskProvider = project.tasks.register("viewlint") { task ->
+            task.group = "verification"
+            task.description = "Runs ViewLint analysis and evaluates its quality gate."
+            task.dependsOn(analysisTask, "viewlintQualityGate")
         }
+
+        val reportTask = project.tasks.register("viewlintReport") { task ->
+            task.group = "verification"
+            task.description = "Generates ViewLint reports without enforcing the quality gate."
+            task.dependsOn(analysisTask)
+        }
+
         project.tasks.register("viewlintVerify") { task ->
             task.group = "verification"
             task.description = "Runs static ViewLint analysis and opt-in local runtime verification."
             task.dependsOn(taskProvider, runtimeAggregateTask)
         }
-        val qualityGateTask = project.tasks.register("viewlintQualityGate", ViewlintTask::class.java) { task ->
-            task.description = "Evaluates ViewLint Adaptive UI quality gates."
-            configureTask(task)
+
+        val qualityGateTask = project.tasks.register("viewlintQualityGate") { task ->
+            task.group = "verification"
+            task.description = "Evaluates ViewLint quality-gate results produced by analysis."
+            task.dependsOn(analysisTask, aggregateQualityGateTask)
+        }
+        aggregateQualityGateTask.configure {
+            it.resultFiles.from(analysisTask.flatMap { analysis -> analysis.qualityGateResultFile })
         }
 
         project.tasks.register("viewlintBaseline") { task ->
             task.group = "verification"
             task.description = "Generates or updates ViewLint baseline file."
-            task.dependsOn(taskProvider)
+            task.dependsOn(analysisTask)
         }
 
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
@@ -982,6 +1007,9 @@ class ViewlintPlugin : Plugin<Project> {
                         task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
                         task.sourceManifestFiles.from(sourceManifestFiles)
                         task.sourceManifestPaths.set(sourceManifestPaths)
+                        // Android variant tasks consume only their AGP-selected inputs below.
+                        // Do not also fingerprint the entire src/** tree for every variant.
+                        task.projectSourceFiles.setFrom(emptyList<File>())
                         task.variantSourceDirectories.from(javaSourceDirectories)
                         task.variantResourceDirectories.from(resourceDirectories)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
@@ -999,9 +1027,13 @@ class ViewlintPlugin : Plugin<Project> {
                         it.dependsOn(variantTask)
                         it.resultFiles.from(variantTask.flatMap { variant -> variant.qualityGateResultFile })
                     }
-                    taskProvider.configure { it.enabled = false; it.dependsOn(aggregateQualityGateTask) }
-                    reportTask.configure { it.enabled = false; it.dependsOn(aggregateQualityGateTask) }
-                    qualityGateTask.configure { it.enabled = false; it.dependsOn(aggregateQualityGateTask) }
+                    analysisTask.configure {
+                        it.enabled = false
+                        it.outputDirectory.set(project.layout.buildDirectory.dir("intermediates/viewlint/aggregate"))
+                        it.dependsOn(variantTask)
+                    }
+                    reportTask.configure { it.dependsOn(variantTask) }
+                    qualityGateTask.configure { it.dependsOn(aggregateQualityGateTask) }
                 })
             }
         }

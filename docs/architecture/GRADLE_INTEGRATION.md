@@ -2,14 +2,15 @@
 
 ## Plugin and static tasks
 
-The plugin ID is io.github.dev-vikas-soni.viewlint. Applying it creates the viewlint extension and registers the static analysis tasks:
+The plugin ID is io.github.dev-vikas-soni.viewlint. Applying it creates the viewlint extension and registers lifecycle entry points:
 
-- viewlint
-- viewlintReport
-- viewlintQualityGate
-- viewlintBaseline
+- `viewlint`: authoritative analysis followed by quality-gate enforcement.
+- `viewlintReport`: analysis and report generation only; it does not enforce the gate.
+- `viewlintQualityGate`: consumes the analysis gate-result artifact and enforces configured policy.
+- `viewlintBaseline`: depends on authoritative analysis and produces/updates baseline data.
+- `viewlintAnalyze`: internal project-level analysis task for non-Android projects; it is the sole owner of project report outputs.
 
-The static analysis/reporting tasks share the configured analysis inputs. The baseline task depends on the analysis task. When enabled and runOnCheck are true, the project-level viewlint task is wired into check.
+Android projects register one `viewlint<Variant>` analysis task per variant. Each variant task owns its report directory and gate-result artifact. Project-level tasks are lifecycle aggregators and do not claim overlapping report outputs. The report lifecycle depends on variant analysis only; gate evaluation is a separate dependency. When enabled and `runOnCheck` is true, `viewlint` is wired into `check`.
 
 ## Android variant integration
 
