@@ -56,6 +56,12 @@ assert "ViewLint runtime smoke passed" in visible_text, (
     "expected smoke activity label was not found in the captured UI hierarchy"
 )
 assert evidence.get("hierarchyNodeCount", 0) > 0, evidence
+correlations = evidence.get("sourceCorrelations") or []
+assert len(correlations) == 1, f"expected one source/runtime correlation, got {correlations}"
+assert correlations[0].get("findingId") == "SMOKE-UI-001", correlations
+assert correlations[0].get("confidence") == "HIGH", correlations
+assert correlations[0].get("matchedBy") == "resource-id", correlations
+assert result.get("cleanupDiagnostics") == [], result.get("cleanupDiagnostics")
 
 print(
     "ViewLint emulator acceptance evidence verified: "
