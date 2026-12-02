@@ -10,7 +10,7 @@ on:
   workflow_dispatch:
     inputs:
       verification_mode:
-        description: Select static, selected-emulator, or combined verification.
+        description: Select static, selected-emulator, hosted-emulator, or combined verification.
         required: true
         type: choice
         default: static-only
@@ -205,3 +205,6 @@ jobs:
           artifact_paths: |
             samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
             samples/runtime-smoke/build/reports/viewlint/runtime/project/visual
+      - name: Verify runtime smoke result, screenshot and hierarchy
+        if: always()
+        run: python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/build/reports/viewlint/runtime/project/runtime-results.json
