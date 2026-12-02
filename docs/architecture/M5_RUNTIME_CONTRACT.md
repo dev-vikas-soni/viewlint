@@ -104,7 +104,7 @@ The run result records a stable run ID, variant/artifact identity when later sup
 
 The M5-A through M5-F implementation was merged. This status records implementation presence; it does not claim developer-emulator acceptance. The remaining end-to-end acceptance run must validate local emulator discovery, APK installation, launch, driver execution, result reporting, and cleanup.
 
-The implementation is organized as five commits: M5-A contract/tests; M5-B module boundary; M5-C emulator adapter; M5-D install/launch/cleanup; M5-E scenario execution plus M5-F Gradle integration.
+The implementation was delivered in six work packages: M5-A contract/tests; M5-B module boundary; M5-C emulator adapter; M5-D install/launch/cleanup; M5-E scenario execution; and M5-F Gradle integration.
 
 ### M5-B — Runtime module
 
