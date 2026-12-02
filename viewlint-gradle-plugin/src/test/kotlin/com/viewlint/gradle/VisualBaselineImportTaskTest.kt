@@ -60,9 +60,10 @@ class VisualBaselineImportTaskTest {
             File(project, "settings.gradle").writeText("rootProject.name = 'viewlint-baseline-import-test'")
             File(project, "build.gradle").writeText(
                 """
-                // Apply the plugin implementation from TestKit's plugin-under-test classpath.
-                // This avoids depending on generated plugin marker metadata in the fixture.
-                apply plugin: com.viewlint.gradle.ViewlintPlugin
+                import com.viewlint.gradle.ViewlintPlugin
+
+                // Apply the implementation from TestKit's plugin-under-test classpath.
+                apply plugin: ViewlintPlugin
                 """.trimIndent()
             )
             block(project)
