@@ -1,6 +1,6 @@
 # Target architecture: from static analysis to runtime verification
 
-This document describes the target architecture beyond the current main-branch implementation. M2's semantic model and M3's Android variant-aware Gradle integration are implemented; M4 scenario planning is the next capability gate. Runtime execution and visual comparison remain future work.
+This document describes the target architecture beyond the current main-branch implementation. M2's semantic model and M3's Android variant-aware Gradle integration are implemented; M4 risk-driven scenario planning is implemented; M5 runtime execution is the next capability gate. Runtime execution and visual comparison remain future work.
 
 ## Design constraint
 

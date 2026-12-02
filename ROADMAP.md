@@ -8,7 +8,7 @@ Identify adaptive-UI risks in Android source, explain which environments may be 
 
 ## Release boundary
 
-The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M3 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
+The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M4 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
 
 ViewLint remains static-only today. It does not launch emulators, install APKs, execute UI scenarios, inspect runtime hierarchies, capture screenshots, or compare rendered output.
 
@@ -20,8 +20,8 @@ ViewLint remains static-only today. It does not launch emulators, install APKs, 
 | M1 | Static analysis trust | Rule acceptance matrix, external corpus review, scale/memory evidence, parser uncertainty contract | Complete |
 | M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete |
 | M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete |
-| M4 | Scenario planning | Risk-driven adaptive scenarios and preview/screenshot evidence discovery | Next |
-| M5 | Runtime verification | Opt-in emulator execution, install/launch, scenario execution, observations | Planned |
+| M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
+| M5 | Runtime verification | Opt-in emulator execution, install/launch, scenario execution, observations | Next |
 | M6 | Visual and semantic comparison | Screenshot/layout evidence, stable diffs, issue-to-source correlation | Planned |
 | M7 | CI and ecosystem integration | CI workflows, adapters, reproducible artifacts and extension points | Planned |
 
@@ -43,31 +43,13 @@ Explicitly tested Android pairs: AGP 8.7.3 + Gradle 8.9, and AGP 8.13.2 + Gradle
 
 ## M4 — Plan adaptive scenarios from risk
 
-**Goal:** translate static findings and project configuration into a small, explainable set of environments worth validating.
+**Complete for the agreed M4 scope.** Main now provides a deterministic, bounded planner with explicit risk areas and a stable catalog of phone, tablet, foldable posture, split-screen/resizable-window, landscape, and font-scale scenarios. Risk severity drives greedy selection; tie-breaking is stable, duplicate IDs are rejected, selection reasons are retained, and unaddressed risks are reported when the budget is exhausted. See [M4 scenario planning](docs/architecture/M4_SCENARIO_PLANNING.md).
 
-Environment dimensions include window width/height in dp, orientation, multi-window/resizable state, fold posture/display features, API/target-SDK behavior, density, font scale, locale, layout direction, theme, and relevant system UI conditions.
-
-Work:
-- Audit existing adaptive-profile, coverage, Compose Preview, and screenshot-tool discovery groundwork before promoting it to a user-facing contract.
-- Define a versioned environment/profile model with explicit known, unknown, and unsupported values.
-- Generate scenarios from finding impact, resource qualifiers, and meaningful boundaries—not a full Cartesian product.
-- Select compact/medium/expanded windows, orientation, fold posture, split-screen, large font scale, and API-specific cases only when relevant.
-- Support explicit user profiles, deterministic selection, and a configurable scenario budget.
-- Distinguish configured, discovered, selected, executed, passed, failed, skipped, and unsupported.
-- Treat previews and screenshot-test dependencies as discovery evidence only; never count them as executed validation.
-- Validate resource-qualifier matching against Android tooling; do not claim a home-grown resolver is AAPT2-equivalent.
-
-Exit criteria:
-- Every selected scenario has a traceable reason linked to a finding, platform condition, or explicit profile.
-- Selection is deterministic, bounded, and testable.
-- Coverage denominators include only eligible, selected scenarios.
-- Unknown environment dimensions remain unknown.
-- Preview/dependency discovery is separate from execution evidence.
-- XML and Compose findings can both contribute to scenario selection.
+M4 deliberately did not redesign adaptive-profile or coverage semantics, Compose Preview discovery, screenshot-tool discovery, resource-qualifier resolution, or runtime execution. Those are separate capabilities and must not be inferred from scenario selection. A selected scenario is a plan, not evidence that it ran or passed.
 
 ## M5 — Opt-in runtime verification
 
-Add a separate runtime module/adapter and explicit tasks such as `viewlintRuntime` and `viewlintVerify`; do not silently start emulators from `check` or `assemble`. Support developer-controlled emulator discovery, install/launch, configured scenario drivers, logs/screenshots, timeouts, cleanup, and distinct partial/failure outcomes. Runtime tasks remain opt-in and isolated from static dependencies. Record emulator image, API, resolution, density, window state, app variant, and scenario configuration. Never wipe app data or perform destructive actions without explicit configuration.
+**Next.** Begin with an audit of existing Gradle task wiring, artifact/variant inputs, scenario contracts, and any ADB/emulator abstractions. Define a modular runtime execution contract before adding device control. Runtime work must remain opt-in and must not leak emulator dependencies into static analysis or silently run from `check`/`assemble`.
 
 ## M6 — Visual and semantic verification
 
