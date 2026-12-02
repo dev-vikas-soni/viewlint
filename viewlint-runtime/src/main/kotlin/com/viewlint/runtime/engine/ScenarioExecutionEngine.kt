@@ -13,14 +13,17 @@ class ScenarioExecutionEngine(private val clock: MonotonicClock = SystemMonotoni
         capabilities: RuntimeTargetCapabilities,
         drivers: List<ScenarioDriver>,
         timeouts: ExecutionTimeouts,
-        cancellation: CancellationSignal = CancellationSignal()
+        cancellation: CancellationSignal = CancellationSignal(),
+        onScenarioCompleted: ((ScenarioExecutionResult) -> Unit)? = null
     ): RuntimeRunResult {
         require(drivers.all { it.id.isNotBlank() }) { "Driver IDs cannot be blank" }
         require(drivers.map { it.id }.distinct().size == drivers.size) { "Driver IDs must be unique" }
         val startedAt = Instant.now()
         val runDeadline = ExecutionDeadline.after(timeouts.runMillis, clock)
         val results = scenarios.map { scenario ->
-            executeOne(scenario, capabilities, drivers, timeouts, runDeadline, cancellation)
+            executeOne(scenario, capabilities, drivers, timeouts, runDeadline, cancellation).also { result ->
+                onScenarioCompleted?.invoke(result)
+            }
         }
         return RuntimeRunResult(runtimeVersion = "m5", startedAt = startedAt, endedAt = Instant.now(), scenarioResults = results)
     }

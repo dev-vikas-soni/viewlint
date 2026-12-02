@@ -10,7 +10,7 @@ Identify adaptive-UI risks in Android source, explain which environments may be 
 
 The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M4 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
 
-ViewLint remains static-only today. It does not launch emulators, install APKs, execute UI scenarios, inspect runtime hierarchies, capture screenshots, or compare rendered output.
+ViewLint main includes opt-in local runtime execution and visual evidence capture for explicitly selected scenarios. These capabilities are not part of the published 1.1.1 release; emulator-backed validation remains a separate acceptance gate.
 
 ## Main-branch milestone status
 
@@ -22,7 +22,7 @@ ViewLint remains static-only today. It does not launch emulators, install APKs, 
 | M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete |
 | M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
 | M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | In progress — CI and emulator validation pending |
-| M6 | Visual and semantic comparison | Screenshot/layout evidence, stable diffs, issue-to-source correlation | Planned |
+| M6 | Visual and semantic comparison | Per-scenario screenshots, secure hierarchy evidence, deterministic pixel diffs, source/runtime correlation and Gradle reporting | In progress — implementation on this PR; emulator-backed validation pending |
 | M7 | CI and ecosystem integration | CI workflows, adapters, reproducible artifacts and extension points | Planned |
 
 Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
@@ -55,7 +55,9 @@ M5 remains incomplete until the full CI matrix passes and emulator-backed valida
 
 ## M6 — Visual and semantic verification
 
-Integrate screenshot tools such as Paparazzi/Roborazzi where public contracts permit; add deterministic capture, normalization, alignment, changed-region extraction, thresholds, and environment-specific baselines. Where available, collect accessibility/UI hierarchy evidence. Correlate static finding → affected environment → executed scenario → screenshot/hierarchy evidence. Screenshot diffs alone do not prove accessibility or interaction correctness.
+**Implementation in progress on the M6 PR.** The runtime module defines evidence metadata, captures PNG screenshots and UIAutomator hierarchy XML after each executed scenario, compares PNGs with explicit per-channel and changed-pixel thresholds, securely parses hierarchy nodes, and exposes confidence-labelled source-anchor correlation. The opt-in runtime task writes per-scenario evidence under `build/reports/viewlint/runtime/<variant>/visual`; baseline PNGs are named `<scenarioId>.png` and configured through `viewlintRuntimeConfig.visualBaselineDirectory`. Capture is disabled by default. Set `captureVisualEvidence = true`, optionally configure `visualDiffAllowedChangedPixelRatio` (default 0.0), and provide a source-anchor JSON file through `sourceAnchorsFile`. See [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md).
+
+The comparator is pixel-based, not layout normalization: dimensions must match and no automatic resizing/alignment is performed. UIAutomator hierarchy is not a complete Compose semantics tree; missing attributes remain unknown. Source/runtime correlation requires explicit source anchors and reports confidence; it does not infer causal ownership. M6 remains incomplete until CI and developer-emulator validation pass.
 
 ## M7 — CI, reporting, and ecosystem
 
