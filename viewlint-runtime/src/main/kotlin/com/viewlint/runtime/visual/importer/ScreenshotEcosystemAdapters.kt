@@ -85,9 +85,18 @@ abstract class ManifestScreenshotAdapter(
             throw ScreenshotImportException("Could not create baseline destination: $destinationDirectory", failure)
         }
         val destinationRoot = destination.toRealPath()
+        data class Prepared(
+            val declaration: ScreenshotImportDeclaration,
+            val source: Path,
+            val target: Path,
+            val digest: String,
+            val width: Int,
+            val height: Int
+        )
         val ids = mutableSetOf<String>()
-        val results = mutableListOf<ImportedScreenshotBaseline>()
-        manifest.artifacts.forEach { declaration ->
+        // Validate every entry before writing any baseline so a malformed manifest
+        // cannot leave a partially imported set behind.
+        val prepared = manifest.artifacts.map { declaration ->
             validateScenarioId(declaration.scenarioId)
             if (!ids.add(declaration.scenarioId)) {
                 throw ScreenshotImportException("Duplicate scenarioId '${declaration.scenarioId}' in screenshot import manifest.")
@@ -118,29 +127,37 @@ abstract class ManifestScreenshotAdapter(
             if (Files.exists(target) && !overwriteExisting) {
                 throw FileAlreadyExistsException(target.toString(), null, "Existing baseline is preserved; set overwriteExisting=true to replace it.")
             }
-            val staged = Files.createTempFile(destinationRoot, ".viewlint-import-", ".png")
-            try {
-                Files.copy(source, staged, StandardCopyOption.REPLACE_EXISTING)
+            Prepared(declaration, source, target, digest, image.width, image.height)
+        }
+        val staged = mutableListOf<Pair<Path, Path>>()
+        try {
+            prepared.forEach { item ->
+                val temporary = Files.createTempFile(destinationRoot, ".viewlint-import-", ".png")
+                staged += temporary to item.target
+                Files.copy(item.source, temporary, StandardCopyOption.REPLACE_EXISTING)
+            }
+            staged.forEach { (temporary, target) ->
                 try {
                     if (overwriteExisting) {
-                        Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
+                        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE, StandardCopyOption.REPLACE_EXISTING)
                     } else {
-                        Files.move(staged, target, StandardCopyOption.ATOMIC_MOVE)
+                        Files.move(temporary, target, StandardCopyOption.ATOMIC_MOVE)
                     }
                 } catch (_: AtomicMoveNotSupportedException) {
-                    if (overwriteExisting) Files.move(staged, target, StandardCopyOption.REPLACE_EXISTING)
-                    else Files.move(staged, target)
+                    if (overwriteExisting) Files.move(temporary, target, StandardCopyOption.REPLACE_EXISTING)
+                    else Files.move(temporary, target)
                 }
-            } finally {
-                Files.deleteIfExists(staged)
             }
-            results += ImportedScreenshotBaseline(
-                producer, manifest.producerVersion, manifest.variant, declaration.scenarioId,
-                declaration.imagePath.replace('\\', '/'), target.toFile(), digest,
-                image.width, image.height, Instant.now()
+        } finally {
+            staged.forEach { (temporary, _) -> Files.deleteIfExists(temporary) }
+        }
+        return prepared.map { item ->
+            ImportedScreenshotBaseline(
+                producer, manifest.producerVersion, manifest.variant, item.declaration.scenarioId,
+                item.declaration.imagePath.replace('\\\\', '/'), item.target.toFile(), item.digest,
+                item.width, item.height, Instant.now()
             )
         }
-        return results
     }
 
     private fun validateManifest(manifest: ScreenshotImportManifest) {

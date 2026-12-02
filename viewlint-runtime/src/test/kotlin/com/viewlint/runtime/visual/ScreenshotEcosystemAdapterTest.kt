@@ -49,6 +49,7 @@ class ScreenshotEcosystemAdapterTest {
                 )
             )
             assertImportFailure { PaparazziScreenshotAdapter().import(duplicate, source, destination) }
+            assertTrue("invalid batch must not leave a partial baseline", !File(destination, "same.png").exists())
         }
     }
 
