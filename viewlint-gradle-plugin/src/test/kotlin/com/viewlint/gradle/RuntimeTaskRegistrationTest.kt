@@ -20,6 +20,28 @@ class RuntimeTaskRegistrationTest {
             assertFalse(check.output.contains("viewlintVerify"))
         } finally { dir.deleteRecursively() }
     }
+    @Test fun runtimeSerialCanBeSuppliedByCiEnvironment() {
+        val dir = Files.createTempDirectory("viewlint-runtime-ci-serial").toFile()
+        try {
+            File(dir, "settings.gradle.kts").writeText("""rootProject.name = "runtime-ci-serial"""")
+            File(dir, "build.gradle.kts").writeText(
+                """
+                plugins { id("io.github.dev-vikas-soni.viewlint") }
+                tasks.register("printRuntimeSerial") {
+                    doLast {
+                        println("VIEWLINT_RUNTIME_SERIAL=" +
+                            extensions.getByType(ViewlintRuntimeExtension::class.java).emulatorSerial.orNull)
+                    }
+                }
+                """.trimIndent()
+            )
+            val result = GradleRunner.create().withProjectDir(dir).withPluginClasspath()
+                .withEnvironment(System.getenv() + ("ANDROID_SERIAL" to "emulator-5554"))
+                .withArguments("printRuntimeSerial").build()
+            assertTrue(result.output.contains("VIEWLINT_RUNTIME_SERIAL=emulator-5554"))
+        } finally { dir.deleteRecursively() }
+    }
+
     @Test fun explicitVerifyIncludesStaticAndRuntimeTasks() {
         val dir = Files.createTempDirectory("viewlint-verify-opt-in").toFile()
         try {
