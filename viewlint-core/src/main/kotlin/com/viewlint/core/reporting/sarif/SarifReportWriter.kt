@@ -57,22 +57,22 @@ object SarifReportWriter {
             sb.append("            \"text\": \"${escapeJson(finding.message)} Remediation: ${escapeJson(finding.remediation)}\"\n")
             sb.append("          },\n")
                         val insight = FindingInsightEngine.enrich(finding)
-            sb.append("          \\"properties\\": {\n")
-            sb.append("            \\"confidence\\": \\"${finding.confidence.name}\\",\n")
-            sb.append("            \\"priority\\": \\"${finding.priority.name}\\",\n")
-            sb.append("            \\"rootCause\\": \\"${escapeJson(insight.rootCause)}\\",\n")
-            sb.append("            \\"userImpact\\": \\"${escapeJson(insight.userImpact)}\\",\n")
-            sb.append("            \\"recommendedAction\\": \\"${escapeJson(insight.recommendedAction)}\\",\n")
-            sb.append("            \\"verificationSteps\\": [")
+            sb.append("          \"properties\": {\n")
+            sb.append("            \"confidence\": \"${finding.confidence.name}\",\n")
+            sb.append("            \"priority\": \"${finding.priority.name}\",\n")
+            sb.append("            \"rootCause\": \"${escapeJson(insight.rootCause)}\",\n")
+            sb.append("            \"userImpact\": \"${escapeJson(insight.userImpact)}\",\n")
+            sb.append("            \"recommendedAction\": \"${escapeJson(insight.recommendedAction)}\",\n")
+            sb.append("            \"verificationSteps\": [")
             insight.verificationSteps.forEachIndexed { stepIndex, step ->
                 if (stepIndex > 0) sb.append(", ")
-                sb.append("\\\"${escapeJson(step)}\\\"")
+                sb.append("\\"${escapeJson(step)}\\"")
             }
             sb.append("],\n")
-            sb.append("            \\"affectedConfigurations\\": [")
+            sb.append("            \"affectedConfigurations\": [")
             insight.affectedConfigurations.forEachIndexed { configIndex, configuration ->
                 if (configIndex > 0) sb.append(", ")
-                sb.append("\\\"${escapeJson(configuration)}\\\"")
+                sb.append("\\"${escapeJson(configuration)}\\"")
             }
             sb.append("]\n")
             sb.append("          },\n")
@@ -101,7 +101,7 @@ sb.append("          \"partialFingerprints\": {\n")
     }
 
     private fun normalizePath(filePath: String): String {
-        var normalized = filePath.replace("\\", "/")
+        var normalized = filePath.replace("\", "/")
         if (normalized.contains("/viewlint/")) {
             normalized = normalized.substringAfter("/viewlint/")
         } else if (normalized.contains("/fold-fail/")) {
@@ -117,8 +117,8 @@ sb.append("          \"partialFingerprints\": {\n")
 
     private fun escapeJson(input: String): String {
         return input
-            .replace("\\", "\\\\")
-            .replace("\"", "\\\"")
+            .replace("\", "\\\")
+            .replace("\"", "\\"")
             .replace("\b", "\\b")
             .replace("\u000C", "\\f")
             .replace("\n", "\n")
