@@ -72,6 +72,12 @@ The runtime profile requires a configured self-hosted runner labelled android-em
 
 The new comparison and inference contracts are wired into HTML/JSON/SARIF report-level sections by ReportIntelligenceBuilder. Explicit scenario evidence controls configuration states; missing evidence remains POTENTIAL. Baseline risk deltas require an explicitly supplied prior finding set. Cross-format deterministic integration tests are present; full-file golden snapshots and schema-compatibility review remain follow-up. Human review is tracked separately and remains a required acceptance activity: automated checks do not constitute reviewer sign-off. See [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md) and [M9 human review matrix](docs/engineering/M9_HUMAN_REVIEW_MATRIX.md).
 
+## M10 — Gradle production readiness
+
+**In progress on the M10 implementation branch.** M10 hardens task ownership and task graph behavior, Gradle reliability, AGP compatibility, FF001–FF011 rule trust, emulator-backed runtime acceptance, and release engineering. The acceptance checklist and evidence boundaries are tracked in [M10 production readiness](docs/roadmap/M10_GRADLE_PRODUCTION_READINESS.md). No publication, version change, tag, or GitHub release is part of this milestone implementation.
+
+The initial task-architecture slice introduces a single project analysis owner, report-only lifecycle behavior, a separate gate-enforcement entry point, per-variant output ownership, narrower AGP-selected inputs, and deterministic custom-rule classloader closure. Full policy evaluation still needs to move behind the dedicated gate task; M10-A is not complete until that refactor and final task-graph tests are accepted.
+
 ## M8 — Screenshot ecosystem adapters
 
 **Not merged.** PR #70 proposed explicit manifest-driven import of Paparazzi/Roborazzi PNG baselines. It was closed without merge after repeated CI fixture failures. No M8 adapter support is claimed on main. Revisit only after the PR's fixture and CI issues are independently resolved and a new change is proposed.
