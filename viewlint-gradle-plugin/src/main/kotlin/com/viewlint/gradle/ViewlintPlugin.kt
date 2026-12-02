@@ -1,8 +1,5 @@
 package com.viewlint.gradle
 
-import com.android.build.api.artifact.SingleArtifact
-import com.android.build.api.dsl.CommonExtension
-import com.android.build.api.variant.AndroidComponentsExtension
 import com.viewlint.analyzer.ManifestPlatformResolver
 import com.viewlint.analyzer.ViewlintRuleRegistry
 import com.viewlint.api.AndroidVariantContext
@@ -124,9 +121,17 @@ open class ViewlintExtension @Inject constructor(objects: ObjectFactory) {
 @DisableCachingByDefault(because = "Audits project source files and manifests for adaptive risks.")
 abstract class ViewlintTask : DefaultTask() {
 
-    @get:InputDirectory
-    @get:PathSensitive(RELATIVE)
+    // The project root is used as a location for discovery and path relativization,
+    // not as a Gradle input directory: declaring the whole project root would make
+    // variant tasks consume other variants' generated build outputs.
+    @get:org.gradle.api.tasks.Internal
     abstract val targetProjectDir: DirectoryProperty
+
+    // Track only checked-in/project source content. This keeps generated AGP outputs
+    // (including other variants' resValues directories) out of this task's inputs.
+    @get:InputFiles
+    @get:PathSensitive(RELATIVE)
+    abstract val projectSourceFiles: ConfigurableFileCollection
 
     @get:Input
     abstract val reportFormats: ListProperty<String>
@@ -155,6 +160,13 @@ abstract class ViewlintTask : DefaultTask() {
     @get:InputFile
     @get:PathSensitive(RELATIVE)
     abstract val mergedManifestFile: RegularFileProperty
+
+    @get:InputFiles
+    @get:PathSensitive(RELATIVE)
+    abstract val sourceManifestFiles: ConfigurableFileCollection
+
+    @get:Input
+    abstract val sourceManifestPaths: ListProperty<String>
 
     @get:Optional
     @get:Input
@@ -465,12 +477,15 @@ abstract class ViewlintTask : DefaultTask() {
         val mergedManifest = mergedManifestFile.orNull?.asFile?.toPath()?.let { path ->
             MetadataField(root.relativize(path).toString().replace('\\', '/'), ResolutionSource.AGP_VARIANT)
         } ?: MetadataField()
+        val sourcePaths = sourceManifestPaths.getOrElse(emptyList())
         return AndroidVariantContext(
             variantName = variantName.get(),
             buildType = MetadataField(variantBuildType.get(), ResolutionSource.AGP_VARIANT),
             productFlavors = MetadataField(flavors, ResolutionSource.AGP_VARIANT),
             platform = platformContext,
-            sourceManifest = MetadataField(),
+            sourceManifest = sourcePaths.firstOrNull()
+                ?.let { MetadataField(it, ResolutionSource.AGP_VARIANT) } ?: MetadataField(),
+            sourceManifests = MetadataField(sourcePaths, ResolutionSource.AGP_VARIANT),
             mergedManifest = mergedManifest
         )
     }
@@ -659,6 +674,31 @@ abstract class ViewlintTask : DefaultTask() {
     }
 }
 
+private fun readAgpProperty(target: Any, property: String): Any? {
+    val suffix = property.replaceFirstChar { it.uppercase() }
+    val getter = target.javaClass.methods.firstOrNull {
+        it.name == "get$suffix" && it.parameterCount == 0
+    } ?: target.javaClass.methods.firstOrNull {
+        it.name == "is$suffix" && it.parameterCount == 0
+    } ?: throw GradleException("AGP public property '$property' was not found on ${target.javaClass.name}")
+    return getter.invoke(target)
+}
+
+private fun invokeAgpNoArg(target: Any, methodName: String): Any {
+    val method = target.javaClass.methods.firstOrNull {
+        it.name == methodName && it.parameterCount == 0
+    } ?: throw GradleException("AGP public method '$methodName()' was not found on ${target.javaClass.name}")
+    return method.invoke(target)
+}
+
+private fun invokeAgpOneArg(target: Any, methodName: String, argument: Any): Any {
+    val method = target.javaClass.methods.firstOrNull {
+        it.name == methodName && it.parameterCount == 1 &&
+            it.parameterTypes[0].isAssignableFrom(argument.javaClass)
+    } ?: throw GradleException("AGP public method '$methodName' was not found on ${target.javaClass.name}")
+    return method.invoke(target, argument)
+}
+
 class ViewlintPlugin : Plugin<Project> {
 
     override fun apply(project: Project) {
@@ -677,6 +717,7 @@ class ViewlintPlugin : Plugin<Project> {
         val configureTask: (ViewlintTask) -> Unit = { task ->
             task.group = "verification"
             task.targetProjectDir.set(project.layout.projectDirectory)
+            task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
             task.enabled = extension.enabled
             task.reportFormats.set(extension.reportFormats)
             task.outputDirectory.set(project.file(extension.outputDir))
@@ -684,6 +725,7 @@ class ViewlintPlugin : Plugin<Project> {
             task.variantName.convention("project")
             task.variantBuildType.convention("")
             task.variantProductFlavors.convention(emptyList())
+            task.sourceManifestPaths.convention(emptyList())
             if (extension.baselineFile != null) {
                 task.baselineFile.set(project.file(extension.baselineFile!!))
             }
@@ -728,38 +770,78 @@ class ViewlintPlugin : Plugin<Project> {
 
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
             project.pluginManager.withPlugin(pluginId) {
-                @Suppress("UNCHECKED_CAST")
-                val androidExtension = project.extensions.getByName("android") as CommonExtension<*, *, *, *, *, *>
-                val compileSdk = DefaultAgpPlatformResolverAdapter()
-                    .resolve(androidExtension.compileSdk)
-                    ?.compileSdk?.value
-                val components = project.extensions.getByType(AndroidComponentsExtension::class.java)
+                // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
+                // Resolve the public AGP API from AGP's own classloader instead of packaging
+                // a second copy of gradle-api in ViewLint's plugin classpath.
+                val androidExtension = project.extensions.getByName("android")
+                val compileSdk = readAgpProperty(androidExtension, "compileSdk") as? Int
+                val components = project.extensions.getByName("androidComponents")
+                val projectDirectory = project.layout.projectDirectory.asFile
+                val selector = invokeAgpNoArg(invokeAgpNoArg(components, "selector"), "all")
+                val onVariants = components.javaClass.methods.firstOrNull { method ->
+                    method.name == "onVariants" &&
+                        method.parameterCount == 2 &&
+                        method.parameterTypes[1].name == "org.gradle.api.Action"
+                } ?: throw GradleException("AGP public AndroidComponentsExtension.onVariants(Action) API was not found")
 
-                components.onVariants(components.selector().all()) { variant ->
-                    val suffix = variant.name.replaceFirstChar { it.uppercase() }
+                onVariants.invoke(components, selector, Action<Any> { variant ->
+                    val variantName = readAgpProperty(variant, "name") as String
+                    val buildType = readAgpProperty(variant, "buildType") as? String
+                    @Suppress("UNCHECKED_CAST")
+                    val productFlavors = readAgpProperty(variant, "productFlavors") as List<Pair<String, String>>
+                    val artifacts = readAgpProperty(variant, "artifacts")
+                        ?: throw GradleException("AGP variant '$variantName' does not expose artifacts")
+                    // AGP models Kotlin object artifacts as nested singleton classes
+                    // (SingleArtifact.MERGED_MANIFEST), not static fields on SingleArtifact.
+                    val mergedManifestArtifactClass = Class.forName(
+                        "com.android.build.api.artifact.SingleArtifact\$MERGED_MANIFEST",
+                        true,
+                        components.javaClass.classLoader
+                    )
+                    val mergedManifestArtifact = mergedManifestArtifactClass.getField("INSTANCE").get(null)
+                    val mergedManifestProvider = invokeAgpOneArg(artifacts, "get", mergedManifestArtifact)
+                    val sources = readAgpProperty(variant, "sources")
+                        ?: throw GradleException("AGP variant '$variantName' does not expose sources")
+                    val manifests = readAgpProperty(sources, "manifests")
+                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest sources")
+                    val allManifestsProvider = readAgpProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
+                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest source provider")
+                    val sourceManifestEntries = allManifestsProvider.get() as? Iterable<*> ?: emptyList<Any>()
+                    val sourceManifestFiles = sourceManifestEntries.mapNotNull { entry ->
+                        entry?.let { readAgpProperty(it, "asFile") as? File }
+                    }
+                    val sourceManifestPaths = sourceManifestFiles.map { manifest ->
+                        projectDirectory.toPath().relativize(manifest.toPath())
+                            .toString().replace('\\', '/')
+                    }
+
+                    val suffix = variantName.replaceFirstChar { it.uppercase() }
                     val variantTask = project.tasks.register("viewlint$suffix", ViewlintTask::class.java) { task ->
                         configureTask(task)
-                        task.variantName.set(variant.name)
-                        task.variantBuildType.set(variant.buildType.orEmpty())
+                        task.variantName.set(variantName)
+                        task.variantBuildType.set(buildType.orEmpty())
                         task.variantProductFlavors.set(
-                            variant.productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
+                            productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
                         )
-                        task.mergedManifestFile.set(variant.artifacts.get(SingleArtifact.MERGED_MANIFEST))
+                        @Suppress("UNCHECKED_CAST")
+                        task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
+                        task.sourceManifestFiles.from(sourceManifestFiles)
+                        task.sourceManifestPaths.set(sourceManifestPaths)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
                         task.outputDirectory.set(
-                            project.layout.buildDirectory.dir("reports/viewlint/${variant.name}")
+                            project.layout.buildDirectory.dir("reports/viewlint/$variantName")
                         )
                         if (extension.baselineFile != null) {
                             val baseline = project.file(extension.baselineFile!!)
                             task.baselineFile.set(baseline.resolveSibling(
-                                "${baseline.nameWithoutExtension}-${variant.name}.${baseline.extension}"
+                                "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
                             ))
                         }
                     }
                     taskProvider.configure { it.enabled = false; it.dependsOn(variantTask) }
                     reportTask.configure { it.enabled = false; it.dependsOn(variantTask) }
                     qualityGateTask.configure { it.enabled = false; it.dependsOn(variantTask) }
-                }
+                })
             }
         }
 

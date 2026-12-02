@@ -12,8 +12,10 @@ data class AndroidVariantContext(
     val buildType: MetadataField<String> = MetadataField(),
     val productFlavors: MetadataField<Map<String, String>> = MetadataField(),
     val platform: PlatformContext = PlatformContext(),
-    /** Manifest authored by the variant's source sets, before manifest merging. */
+    /** Main source-set manifest path, retained as a convenient singular field. */
     val sourceManifest: MetadataField<String> = MetadataField(),
+    /** All source manifests in AGP's declared variant merge order. */
+    val sourceManifests: MetadataField<List<String>> = MetadataField(),
     /** Manifest artifact produced by the Android manifest merger for this variant. */
     val mergedManifest: MetadataField<String> = MetadataField()
 ) {

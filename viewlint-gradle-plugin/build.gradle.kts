@@ -9,10 +9,6 @@ dependencies {
     implementation(project(":viewlint-api"))
     implementation(project(":viewlint-core"))
     implementation(project(":viewlint-analyzer"))
-    compileOnly("com.android.tools.build:gradle-api:8.13.2")
-    // AGP API types are referenced by the plugin implementation. Keep the API available
-    // in the plugin classloader; this is the API artifact, not the Android Gradle Plugin.
-    runtimeOnly("com.android.tools.build:gradle-api:8.13.2")
 
     testImplementation("junit:junit:4.13.2")
     testImplementation("com.android.tools.build:gradle:8.13.2")
