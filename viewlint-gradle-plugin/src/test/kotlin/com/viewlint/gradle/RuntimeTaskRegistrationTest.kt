@@ -29,8 +29,11 @@ class RuntimeTaskRegistrationTest {
                 plugins { id("io.github.dev-vikas-soni.viewlint") }
                 tasks.register("printRuntimeSerial") {
                     doLast {
-                        println("VIEWLINT_RUNTIME_SERIAL=" +
-                            extensions.getByType(ViewlintRuntimeExtension::class.java).emulatorSerial.orNull)
+                        val runtimeExtension = project.extensions.getByName("viewlintRuntimeConfig")
+                        val serialProperty = runtimeExtension.javaClass.getMethod("getEmulatorSerial")
+                            .invoke(runtimeExtension)
+                        val serial = serialProperty.javaClass.getMethod("getOrNull").invoke(serialProperty)
+                        println("VIEWLINT_RUNTIME_SERIAL=" + serial)
                     }
                 }
                 """.trimIndent()
