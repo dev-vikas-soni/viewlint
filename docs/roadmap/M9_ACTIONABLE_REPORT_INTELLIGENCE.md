@@ -48,7 +48,7 @@ Each enriched finding exposes:
 - [x] CI-executed deterministic insight completeness/catalog tests.
 - [x] Additive report-level root-cause groups, evidence-aware configuration states, and optional baseline risk deltas in HTML, JSON, and SARIF.
 - [x] Cross-format report integration tests assert evidence semantics and deterministic repeated serialization.
-- [ ] Full-file golden HTML/JSON/SARIF snapshots and schema-compatibility review remain follow-up.
+- [ ] Whole-output HTML/JSON/SARIF golden digests and JSON/SARIF structural compatibility checks are being added in the M9 acceptance follow-up.
 - [ ] Human review/sign-off of every rule recommendation against positive, negative, and boundary examples (tracked in the review matrix; requires reviewer action).
 
 ## Guardrails
@@ -85,4 +85,4 @@ The follow-up APIs are additive and do not change the public finding model or ex
 - ReportRiskDeltaAnalyzer compares stable finding signatures and severity changes, returning before/after weighted risk totals and new/resolved/escalated/de-escalated counts.
 - FindingInsightQualityGate validates required insight fields and verification/configuration checklists. Unit tests exercise the built-in catalog and deterministic output and run through the existing core test task.
 
-The aggregate group, inferred-configuration, and risk-delta models are now derived by ReportIntelligenceBuilder and emitted in HTML, JSON, and run-level SARIF properties. Configuration inputs are explicit: source-derived configurations remain POTENTIAL unless scenario evidence says otherwise, and risk deltas are omitted as unavailable (null in JSON/SARIF) unless a prior finding set is supplied. Individual findings remain intact. Cross-format deterministic integration tests are present; full-file golden snapshots and schema-compatibility review remain open. Human recommendation review is a separate sign-off gate; automated tests do not constitute human approval.
+The aggregate group, inferred-configuration, and risk-delta models are derived by ReportIntelligenceBuilder and emitted in HTML, JSON, and run-level SARIF properties. Source-derived configurations remain POTENTIAL unless scenario evidence advances them; risk deltas are unavailable unless a prior finding set is supplied. Individual findings remain intact. The M9 acceptance follow-up adds whole-output golden digests and structural JSON/SARIF compatibility checks. A source-level recommendation review is documented separately; independent human validation of positive, negative, and boundary examples remains a required sign-off gate.
