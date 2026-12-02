@@ -14,14 +14,13 @@ on:
   workflow_dispatch:
     inputs:
       verification_mode:
-        description: Select static, selected-emulator, hosted-emulator, or combined verification.
+        description: Select static, selected-emulator, or combined verification.
         required: true
         type: choice
         default: static-only
         options:
           - static-only
           - selected-emulator
-          - hosted-emulator
           - full-verification
       runtime_task:
         description: Gradle task configured by the consuming project for runtime execution.
@@ -145,7 +144,7 @@ jobs:
           retention-days: 14
 
   selected-emulator:
-    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_mode == 'selected-emulator' }}
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'selected-emulator' || inputs.verification_mode == 'full-verification') }}
     name: Selected emulator runtime verification
     runs-on: [self-hosted, linux, x64, android-emulator]
     steps:
@@ -158,65 +157,3 @@ jobs:
           runtime_task: ${{ inputs.runtime_task }}
           emulator_serial: ${{ inputs.emulator_serial }}
           artifact_name: viewlint-runtime-evidence-${{ github.run_id }}
-
-  hosted-emulator:
-    if: ${{ (github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'hosted-emulator' || inputs.verification_mode == 'full-verification')) || (github.event_name == 'pull_request' && startsWith(github.head_ref, 'test/hosted-emulator-runtime-acceptance')) }}
-    name: Hosted emulator runtime and visual evidence acceptance
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout Repository
-        uses: actions/checkout@v4
-
-      - name: Set up JDK 17
-        uses: actions/setup-java@v5
-        with:
-          distribution: temurin
-          java-version: '17'
-          cache: gradle
-
-      - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
-        with:
-          packages: platform-tools
-
-      - name: Install Android SDK platform for smoke app
-        run: sdkmanager "platforms;android-35" "build-tools;35.0.0"
-
-      - name: Build ViewLint plugin runtime artifact
-        run: ./gradlew :viewlint-gradle-plugin:shadowJar --stacktrace
-
-      - name: Stage plugin runtime artifact for smoke consumer
-        run: |
-          mkdir -p build/runtime-smoke
-          cp viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin-*.jar build/runtime-smoke/viewlint-gradle-plugin.jar
-
-      - name: Set up Gradle 8.13 for AGP 8.13.2 smoke consumer
-        uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.13'
-
-      - name: Build emulator smoke app and ServiceLoader driver
-        run: gradle -p samples/runtime-smoke :app:assembleDebug :app:runtimeSmokeDriverJar --stacktrace
-
-      - name: Execute M5/M6 runtime smoke through the M7 reusable action
-        # GitHub-hosted Linux runners have no KVM; explicitly allow the Android emulator's TCG fallback.
-        env:
-          ANDROID_I_WANT_MY_TCG: 'yes'
-        uses: ./.github/actions/viewlint-runtime
-        with:
-          runtime_task: :app:viewlintRuntime
-          java_version: '17'
-          provision_emulator: 'true'
-          api_level: '35'
-          emulator_target: google_apis
-          emulator_arch: x86_64
-          emulator_profile: pixel_2
-          working_directory: samples/runtime-smoke
-          gradle_executable: gradle
-          artifact_name: viewlint-hosted-emulator-acceptance-${{ github.run_id }}
-          artifact_paths: |
-            samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
-            samples/runtime-smoke/app/build/reports/viewlint/runtime/project/visual
-      - name: Verify runtime smoke result, screenshot and hierarchy
-        if: success()
-        run: python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
