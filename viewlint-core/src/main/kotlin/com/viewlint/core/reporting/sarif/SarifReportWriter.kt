@@ -38,6 +38,7 @@ object SarifReportWriter {
         sb.append("          ]\n")
         sb.append("        }\n")
         sb.append("      },\n")
+        appendReportIntelligence(sb, report)
         sb.append("      \"results\": [\n")
 
         val sortedFindings = report.findings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence }))
@@ -100,6 +101,17 @@ object SarifReportWriter {
         return sb.toString()
     }
 
+    private fun appendReportIntelligence(sb: StringBuilder, report: ViewlintReport) {
+        val data = ReportIntelligenceBuilder.build(report)
+        sb.append("      \\"properties\\": { \\"rootCauseGroups\\": [")
+        sb.append(data.rootCauseGroups.joinToString(", ") { group -> "{ \\"id\\": \\"${escapeJson(group.id)}\\", \\"rootCause\\": \\"${escapeJson(group.rootCause)}\\", \\"findingCount\\": ${group.findings.size} }" })
+        sb.append("], \\"inferredConfigurations\\": [")
+        sb.append(data.inferredConfigurations.joinToString(", ") { item -> "{ \\"configuration\\": \\"${escapeJson(item.configuration)}\\", \\"state\\": \\"${item.state}\\", \\"scenarioIds\\": [${item.scenarioIds.joinToString(", ") { id -> "\\\"${escapeJson(id)}\\\"" }}] }" })
+        sb.append("], ")
+        val delta = data.riskDelta
+        if (delta == null) sb.append("\\"riskDelta\\": null } ,\\n")
+        else sb.append("\\"riskDelta\\": { \\"beforeRisk\\": ${delta.beforeRisk}, \\"afterRisk\\": ${delta.afterRisk}, \\"riskChange\\": ${delta.riskChange}, \\"newCount\\": ${delta.newCount}, \\"resolvedCount\\": ${delta.resolvedCount}, \\"escalatedCount\\": ${delta.escalatedCount}, \\"deescalatedCount\\": ${delta.deescalatedCount} } },\\n")
+    }
     private fun normalizePath(filePath: String): String {
         var normalized = filePath.replace("\\", "/")
         if (normalized.contains("/viewlint/")) {

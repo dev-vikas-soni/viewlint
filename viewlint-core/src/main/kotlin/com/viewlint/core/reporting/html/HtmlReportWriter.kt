@@ -497,7 +497,17 @@ object HtmlReportWriter {
         sb.append("  </div>\n")
         sb.append("</div>\n")
 
-        // Vanilla JavaScript Filter & Search Engine
+                val intelligence = com.viewlint.core.reporting.ReportIntelligenceBuilder.build(report)
+        sb.append("<section class=\\"dist-card report-intelligence\\"><h2>Report Intelligence</h2><h3>Root-cause groups</h3><ul>\\n")
+        intelligence.rootCauseGroups.forEach { group -> sb.append("<li><strong>${escapeHtml(group.rootCause)}</strong> — ${group.findings.size} finding(s); files: ${escapeHtml(group.affectedFiles.joinToString(", "))}</li>\\n") }
+        sb.append("</ul><h3>Configurations and evidence</h3><ul>\\n")
+        intelligence.inferredConfigurations.forEach { item -> sb.append("<li>${escapeHtml(item.configuration)} — ${item.state}; scenarios: ${escapeHtml(item.scenarioIds.joinToString(", ").ifBlank { "none" })}</li>\\n") }
+        sb.append("</ul>\\n")
+        val delta = intelligence.riskDelta
+        if (delta == null) sb.append("<p>Baseline risk comparison unavailable: no prior finding set was supplied.</p>\\n")
+        else sb.append("<h3>Baseline risk delta</h3><p>Before: ${delta.beforeRisk}; after: ${delta.afterRisk}; change: ${delta.riskChange}</p>\\n")
+        sb.append("</section>\\n")
+// Vanilla JavaScript Filter & Search Engine
         sb.append("<script>\n")
         sb.append("  let activeSev = 'ALL';\n")
         sb.append("  let activeCat = 'ALL';\n")
