@@ -11,9 +11,9 @@ ViewLint keeps static analysis as the default CI path and makes device execution
 | Static-only | Push, pull request, schedule, or manual dispatch | GitHub-hosted Ubuntu | JDK 17/21 build, tests, static audit, benchmark reports |
 | Selected-emulator | Manual dispatch | Self-hosted Linux runner labelled `android-emulator` | Caller-selected Gradle runtime task against one explicitly selected online emulator |
 | Hosted-emulator | Manual dispatch | GitHub-hosted Ubuntu with a provisioned Android emulator | Builds the repository's smoke consumer, runs M5/M6 through the reusable M7 action, and verifies result JSON, screenshot integrity, and UI hierarchy |
-| Full-verification | Manual dispatch | Hosted static matrix + hosted-emulator + selected-emulator | Static matrix plus both emulator profiles |
+| Full-verification | Manual dispatch | Hosted static matrix + hosted-emulator | Static matrix plus the hosted runtime and visual-evidence acceptance profile |
 
-The self-hosted profile remains available for teams with a persistent emulator. The hosted profile provisions a disposable API 35 Google APIs x86_64 emulator and does not require repository-owned self-hosted infrastructure.
+The self-hosted profile remains available for teams with a persistent emulator. The hosted profile provisions a disposable API 35 Google APIs x86_64 emulator and does not require repository-owned self-hosted infrastructure. Full-verification uses the hosted profile, so it does not wait for a separately configured self-hosted runner.
 
 ## Release acceptance smoke consumer
 
