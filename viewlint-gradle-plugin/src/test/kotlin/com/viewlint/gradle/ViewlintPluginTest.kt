@@ -291,6 +291,14 @@ class ViewlintPluginTest {
                 .buildAndFail()
 
             assertTrue("Dedicated gate task should enforce the configured policy:\n${gateResult.output}", gateResult.output.contains("Viewlint aggregate quality gate failed"))
+
+            val recoveryResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Report generation should recover after a gate failure:\n${recoveryResult.output}", recoveryResult.output.contains("BUILD SUCCESSFUL"))
         } finally {
             projectDir.deleteRecursively()
         }
