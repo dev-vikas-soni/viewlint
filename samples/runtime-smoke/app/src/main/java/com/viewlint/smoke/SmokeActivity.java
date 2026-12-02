@@ -10,6 +10,7 @@ public final class SmokeActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         TextView label = new TextView(this);
+        label.setId(R.id.smoke_label);
         label.setText("ViewLint runtime smoke passed");
         label.setTextSize(22f);
         label.setGravity(Gravity.CENTER);
