@@ -17,4 +17,7 @@ open class ViewlintRuntimeExtension @Inject constructor(objects: ObjectFactory) 
     val visualEvidenceDirectory: org.gradle.api.file.DirectoryProperty = objects.directoryProperty()
     val sourceAnchorsFile: RegularFileProperty = objects.fileProperty()
     val visualDiffAllowedChangedPixelRatio: Property<Double> = objects.property(Double::class.java).convention(0.0)
+    val visualBaselineImportManifest: RegularFileProperty = objects.fileProperty()
+    val visualBaselineImportSourceDirectory: org.gradle.api.file.DirectoryProperty = objects.directoryProperty()
+    val visualBaselineImportOverwriteExisting: Property<Boolean> = objects.property(Boolean::class.java).convention(false)
 }

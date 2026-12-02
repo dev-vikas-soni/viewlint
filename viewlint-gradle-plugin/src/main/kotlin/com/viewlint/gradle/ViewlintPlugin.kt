@@ -813,6 +813,17 @@ class ViewlintPlugin : Plugin<Project> {
             config.isCanBeResolved = true
             config.description = "Explicit ViewLint runtime scenario driver providers."
         }
+        project.tasks.register("viewlintImportVisualBaselines", ViewlintImportVisualBaselinesTask::class.java) { task ->
+            task.group = "verification"
+            task.description = "Imports explicitly mapped Paparazzi or Roborazzi PNGs as ViewLint visual baselines."
+            task.manifestFile.set(runtimeExtension.visualBaselineImportManifest)
+            task.sourceDirectory.set(runtimeExtension.visualBaselineImportSourceDirectory)
+            task.destinationDirectory.set(
+                runtimeExtension.visualBaselineDirectory.orElse(project.layout.buildDirectory.dir("viewlint/visual-baselines"))
+            )
+            task.overwriteExisting.set(runtimeExtension.visualBaselineImportOverwriteExisting)
+        }
+
         val runtimeAggregateTask = project.tasks.register("viewlintRuntime", ViewlintRuntimeTask::class.java) { task ->
             configureRuntimeTask(project, task, runtimeExtension, runtimeDriversConfig, "project")
             task.description = "Runs explicitly configured ViewLint scenarios on a local emulator."
