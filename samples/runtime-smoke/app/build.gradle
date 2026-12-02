@@ -1,0 +1,70 @@
+buildscript {
+    repositories {
+        google()
+        mavenCentral()
+        gradlePluginPortal()
+    }
+    dependencies {
+        classpath 'com.android.tools.build:gradle:8.13.2'
+        classpath files('../../../viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin.jar')
+    }
+}
+
+apply plugin: 'com.android.application'
+apply plugin: com.viewlint.gradle.ViewlintPlugin
+
+android {
+    namespace 'com.viewlint.smoke'
+    compileSdkVersion 35
+
+    defaultConfig {
+        applicationId 'com.viewlint.smoke'
+        minSdkVersion 23
+        targetSdkVersion 35
+        versionCode 1
+        versionName '1.0'
+    }
+}
+
+def runtimeDriverClasses = layout.buildDirectory.dir('runtime-driver/classes')
+def runtimeDriverJar = layout.buildDirectory.file('libs/runtime-smoke-driver.jar')
+def pluginRuntimeJar = file('../../../viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin.jar')
+
+tasks.register('compileRuntimeSmokeDriver', Exec) {
+    inputs.files(fileTree('src/runtimeDriver/java'), fileTree('src/runtimeDriver/resources'))
+    inputs.file(pluginRuntimeJar)
+    outputs.dir(runtimeDriverClasses)
+    doFirst {
+        runtimeDriverClasses.get().asFile.mkdirs()
+    }
+    commandLine 'javac',
+        '-cp', pluginRuntimeJar.absolutePath,
+        '-d', runtimeDriverClasses.get().asFile.absolutePath,
+        file('src/runtimeDriver/java/com/viewlint/smoke/SmokeScenarioDriver.java').absolutePath
+}
+
+tasks.register('runtimeSmokeDriverJar', Jar) {
+    dependsOn tasks.named('compileRuntimeSmokeDriver')
+    archiveFileName = 'runtime-smoke-driver.jar'
+    destinationDirectory = layout.buildDirectory.dir('libs')
+    from runtimeDriverClasses
+    from 'src/runtimeDriver/resources'
+}
+
+dependencies {
+    viewlintRuntimeDrivers files(runtimeDriverJar)
+}
+
+viewlintRuntimeConfig {
+    apkFile.set(file("$buildDir/outputs/apk/debug/app-debug.apk"))
+    scenarioPlanFile.set(file('runtime-smoke-scenario-plan.json'))
+    applicationId.set('com.viewlint.smoke')
+    uninstallAfterRun.set(false)
+    captureVisualEvidence.set(true)
+    visualDiffAllowedChangedPixelRatio.set(0.0d)
+}
+
+tasks.named('viewlintRuntime') {
+    dependsOn tasks.named('assembleDebug')
+    dependsOn tasks.named('runtimeSmokeDriverJar')
+}
