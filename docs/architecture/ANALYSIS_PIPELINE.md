@@ -2,9 +2,9 @@
 
 ## 1. Gradle task setup
 
-Applying the plugin registers `viewlint`, `viewlintReport`, `viewlintQualityGate`, and `viewlintBaseline`. The plugin wires `viewlint` into `check` when enabled and `runOnCheck` is true.
+Applying the plugin registers lifecycle entry points `viewlint`, `viewlintReport`, `viewlintQualityGate`, and `viewlintBaseline`, plus one authoritative project analysis task (`viewlintAnalyze`) for non-Android projects. The analysis task owns report outputs and writes a machine-readable gate outcome. `viewlintReport` depends only on analysis; `viewlintQualityGate` consumes the outcome and enforces policy; `viewlint` composes both. The plugin wires `viewlint` into `check` when enabled and `runOnCheck` is true.
 
-For Android application, library, and dynamic-feature projects, AGP public variant/artifact APIs register variant analysis tasks. Public project-level tasks aggregate those variants. Non-Android projects retain the project-level analysis path.
+For Android application, library, and dynamic-feature projects, AGP public variant/artifact APIs register exactly one analysis task per variant. Each variant task owns only its variant report directory and gate-result file. Project-level lifecycle tasks aggregate variant analysis and, when requested, gate evaluation. Reporting does not depend on gate evaluation, so reports remain available without turning a report-only invocation into a quality-gate failure.
 
 ## 2. Android variant context and inputs
 
