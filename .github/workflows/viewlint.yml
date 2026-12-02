@@ -7,12 +7,34 @@ on:
     branches: [ "main", "master" ]
   schedule:
     - cron: '30 4 * * 1'
+  workflow_dispatch:
+    inputs:
+      verification_mode:
+        description: Select static, selected-emulator, or combined verification.
+        required: true
+        type: choice
+        default: static-only
+        options:
+          - static-only
+          - selected-emulator
+          - full-verification
+      runtime_task:
+        description: Gradle task configured by the consuming project for runtime execution.
+        required: false
+        type: string
+        default: viewlintRuntime
+      emulator_serial:
+        description: Optional adb serial; leave empty to require exactly one online emulator.
+        required: false
+        type: string
+        default: ''
 
 permissions:
   contents: read
 
 jobs:
   build-and-test:
+    if: ${{ github.event_name != 'workflow_dispatch' || inputs.verification_mode == 'static-only' || inputs.verification_mode == 'full-verification' }}
     name: Build & Compatibility Test Suite
     runs-on: ubuntu-latest
     strategy:
@@ -40,6 +62,12 @@ jobs:
 
       - name: Grant execute permission for gradlew
         run: chmod +x gradlew
+
+      - name: Validate evidence packaging scripts
+        run: |
+          bash -n scripts/package_viewlint_evidence.sh scripts/test_package_viewlint_evidence.sh scripts/test_viewlint_ci_contract.sh
+          bash scripts/test_package_viewlint_evidence.sh
+          bash scripts/test_viewlint_ci_contract.sh
 
       - name: Run Build, Test Suite & Viewlint Audit
         env:
@@ -92,3 +120,36 @@ jobs:
             viewlint-analyzer/build/reports/viewlint/m1-scale-process-memory.json
           if-no-files-found: ignore
 
+      - name: Create static evidence checksums
+        if: always()
+        env:
+          VIEWLINT_EVIDENCE_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
+          VIEWLINT_EVIDENCE_TASK: check viewlint
+        run: bash scripts/package_viewlint_evidence.sh .
+
+      - name: Upload static ViewLint reports and test results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: viewlint-static-reports-jdk-${{ matrix['java-version'] }}
+          path: |
+            build/reports/viewlint
+            **/build/reports/viewlint
+            **/build/reports/tests
+          if-no-files-found: ignore
+          retention-days: 14
+
+  selected-emulator:
+    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'selected-emulator' || inputs.verification_mode == 'full-verification') }}
+    name: Selected emulator runtime verification
+    runs-on: [self-hosted, linux, x64, android-emulator]
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Run reusable ViewLint runtime action
+        uses: ./.github/actions/viewlint-runtime
+        with:
+          runtime_task: ${{ inputs.runtime_task }}
+          emulator_serial: ${{ inputs.emulator_serial }}
+          artifact_name: viewlint-runtime-evidence-${{ github.run_id }}

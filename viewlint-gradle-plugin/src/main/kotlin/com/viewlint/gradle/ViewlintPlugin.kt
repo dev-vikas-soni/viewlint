@@ -805,6 +805,9 @@ class ViewlintPlugin : Plugin<Project> {
             ViewlintRuntimeExtension::class.java,
             project.objects
         )
+        // CI runners commonly expose the selected emulator through ANDROID_SERIAL.
+        // An explicit DSL value still wins over this environment-backed convention.
+        runtimeExtension.emulatorSerial.convention(project.providers.environmentVariable("ANDROID_SERIAL"))
         val runtimeDriversConfig = project.configurations.create("viewlintRuntimeDrivers") { config ->
             config.isCanBeConsumed = false
             config.isCanBeResolved = true

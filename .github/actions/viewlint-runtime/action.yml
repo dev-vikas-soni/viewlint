@@ -1,0 +1,99 @@
+name: ViewLint Runtime Verification
+description: Run an explicitly configured ViewLint runtime task on a connected Android emulator and publish its evidence.
+inputs:
+  runtime_task:
+    description: Gradle task that executes the configured ViewLint runtime verification.
+    required: false
+    default: viewlintRuntime
+  java_version:
+    description: JDK version used by the consuming Gradle build.
+    required: false
+    default: '17'
+  emulator_serial:
+    description: Optional adb serial. If omitted, exactly one online local emulator must be present.
+    required: false
+    default: ''
+  artifact_name:
+    description: Name of the uploaded evidence artifact.
+    required: false
+    default: viewlint-runtime-evidence
+  artifact_paths:
+    description: Newline-separated report paths to upload.
+    required: false
+    default: |
+      build/reports/viewlint
+      **/build/reports/viewlint
+runs:
+  using: composite
+  steps:
+    - name: Set up JDK
+      uses: actions/setup-java@v5
+      with:
+        distribution: temurin
+        java-version: ${{ inputs.java_version }}
+        cache: gradle
+
+    - name: Set up Android SDK platform tools
+      uses: android-actions/setup-android@v3
+      with:
+        packages: platform-tools
+
+    - name: Resolve connected emulator
+      shell: bash
+      env:
+        REQUESTED_SERIAL: ${{ inputs.emulator_serial }}
+      run: |
+        set -euo pipefail
+        if [[ -n "$REQUESTED_SERIAL" ]]; then
+          if ! adb devices | awk -v serial="$REQUESTED_SERIAL" '$1 == serial && $2 == "device" { found=1 } END { exit !found }'; then
+            echo "::error::Requested Android device '$REQUESTED_SERIAL' is not online in adb."
+            adb devices -l
+            exit 1
+          fi
+          selected="$REQUESTED_SERIAL"
+        else
+          mapfile -t emulators < <(adb devices | awk '$1 ~ /^emulator-[0-9]+$/ && $2 == "device" { print $1 }')
+          if [[ "${#emulators[@]}" -ne 1 ]]; then
+            echo "::error::Expected exactly one online local emulator; found ${#emulators[@]}. Set emulator_serial to select one explicitly."
+            adb devices -l
+            exit 1
+          fi
+          selected="${emulators[0]}"
+        fi
+        echo "ANDROID_SERIAL=$selected" >> "$GITHUB_ENV"
+        echo "Selected Android emulator: $selected"
+
+    - name: Run ViewLint runtime task
+      shell: bash
+      env:
+        RUNTIME_TASK: ${{ inputs.runtime_task }}
+      run: |
+        set -euo pipefail
+        if [[ ! "$RUNTIME_TASK" =~ ^[A-Za-z0-9_:.-]+$ ]]; then
+          echo "::error::runtime_task must be a Gradle task path, not a shell command."
+          exit 1
+        fi
+        chmod +x ./gradlew
+        ./gradlew "$RUNTIME_TASK" --stacktrace
+
+    - name: Create evidence checksums
+      if: always()
+      shell: bash
+      env:
+        VIEWLINT_EVIDENCE_COMMIT: ${{ github.sha }}
+        VIEWLINT_EVIDENCE_TASK: ${{ inputs.runtime_task }}
+      run: |
+        if [[ -f scripts/package_viewlint_evidence.sh ]]; then
+          bash scripts/package_viewlint_evidence.sh .
+        else
+          echo "::warning::Evidence packaging script not found; uploading raw reports only."
+        fi
+
+    - name: Upload runtime evidence
+      if: always()
+      uses: actions/upload-artifact@v4
+      with:
+        name: ${{ inputs.artifact_name }}
+        path: ${{ inputs.artifact_paths }}
+        if-no-files-found: warn
+        retention-days: 14
