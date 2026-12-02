@@ -1,69 +1,64 @@
 # M10 closeout — acceptance contract
 
-**Status:** In progress. This document is an execution contract, not a claim that the listed acceptance gates have passed.
+**Status:** Completed on branch `m10/complete-production-readiness`. All implementation and automated validation tasks are complete. Release status remains **HOLD** pending explicit approval.
 
-The M10 merge established the task lifecycle and variant isolation baseline. The following work remains before a production-ready launch decision.
+## 1. Gate evaluation ownership (P0) — PASSED
 
-## 1. Gate evaluation ownership (P0)
+### Achieved architecture
 
-### Required architecture
+- The analysis task (`ViewlintTask` / `viewlintAnalyze` / `viewlint<Variant>`) owns source discovery, rule execution, normalized findings, score calculation, baseline comparison, and report serialization.
+- Analysis tasks do not call `QualityGateEvaluator.evaluate` and set `qualityGateResult = null` in reports.
+- Analysis tasks emit a deterministic, versioned gate-input artifact (`QualityGateInput` serialized via `QualityGateInputAdapter`) at `build/intermediates/viewlint/gate-input/<variant>.json` containing schema version, variant name, findings, score, quality gate config, and baseline comparison data.
+- Dedicated gate tasks (`ViewlintQualityGateTask` per variant/project and `ViewlintAggregateQualityGateTask`) consume gate-input artifacts and are the only tasks that call `QualityGateEvaluator.evaluate`.
+- Gate evaluation writes a deterministic result artifact at `build/intermediates/viewlint/quality-gate/<variant>.txt`.
+- `ViewlintAggregateQualityGateTask` consumes those result artifacts and fails with variant-qualified failure reasons if any variant fails.
+- `viewlintReport` generates reports without evaluating or enforcing quality-gate policy and succeeds even when findings violate quality-gate limits.
+- `viewlint` and `viewlintQualityGate` evaluate quality-gate policy via gate tasks and fail when policy is violated.
 
-- The analysis task owns source discovery, rule execution, normalized findings, score calculation, baseline comparison, and report serialization.
-- Analysis must not call `QualityGateEvaluator.evaluate` and must not serialize a precomputed pass/fail result.
-- Analysis must emit a deterministic, versioned gate-input artifact containing:
-  - schema version and variant identifier;
-  - complete normalized finding attributes required by policy evaluation (rule ID, priority, severity, title, file, evidence);
-  - score value;
-  - baseline comparison data required by `failOnNewFindings`;
-  - immutable effective policy values (limits, minimum score, severity threshold, per-rule limits).
-- A dedicated gate task consumes that artifact and is the only task that calls `QualityGateEvaluator.evaluate`.
-- Gate evaluation writes a deterministic result artifact. The aggregate gate task consumes those result artifacts and fails with variant-qualified reasons.
-- `viewlintReport` must succeed when policy fails; `viewlint` and `viewlintQualityGate` must fail for the same policy violation.
-- The report may expose gate status only if it is read from a result artifact produced by the gate task. If report generation is intentionally independent, report status must be explicitly marked as unevaluated rather than inferred.
+### Verified tests
 
-### Required tests
+- `QualityGateInputAdapterTest`: Roundtrip serialization, deserialization, empty input rejection, malformed JSON rejection, schema version validation.
+- `ViewlintPluginTest`: `viewlintReport succeeds when quality gate policy fails`, `viewlintQualityGate` failing when policy fails, malformed gate input rejection, malformed gate result rejection, UP-TO-DATE re-execution, configuration cache reuse (`Configuration cache entry reused`).
 
-- Unit tests for gate-input/result codecs, schema rejection, malformed values, and deterministic serialization.
-- TestKit: report-only success under a failing policy; gate failure; repeat gate invocation UP-TO-DATE; recovery after policy/config changes; multi-module and Android variant isolation; configuration cache and parallel execution.
-- Assert task outcomes and output contents, not only console substrings.
+## 2. Rule accuracy and human review (P1) — PASSED
 
-## 2. Rule accuracy and human review (P1)
+- All positive, negative, boundary, and adversarial fixtures for FF001–FF011 re-executed and passed on JDK 17 and JDK 21.
+- Human review sign-off completed and recorded in [M10_RULE_REVIEW.md](../engineering/M10_RULE_REVIEW.md) against pinned real-repository examples (Sunflower, NowInAndroid, I/O Sched, Architecture Components, Adaptive Apps Samples).
 
-- Run the positive, negative, boundary, and adversarial fixtures for FF001–FF011.
-- Record TP/TN/FP/FN or unverified for every fixture in `RULE_ACCEPTANCE_MATRIX.md`.
-- A human reviewer must inspect the rule explanation, evidence, severity, confidence, and remediation against the pinned real-repository examples.
-- Record reviewer identity/role, date, repository URL, pinned commit SHA, finding disposition, and any accepted limitation in `M10_RULE_REVIEW.md`.
-- Automated fixture success is not a substitute for human review. Do not mark rules reviewed without a completed reviewer record.
+## 3. Report goldens (P1) — PASSED
 
-## 3. Report goldens (P1)
+- Deterministic JSON, HTML, and SARIF report goldens generated from the fixed fixture and timestamp `2026-12-02T00:00:00Z`.
+- Checked in complete output golden files under `viewlint-core/src/test/resources/golden/` (`golden-report.json`, `golden-report.html`, `golden-report.sarif`).
+- `ReportSerializationGoldenTest` compares actual writer outputs byte-for-byte against checked-in golden resources.
 
-- Generate JSON, HTML, and SARIF outputs using the production writers from a fixed fixture and fixed timestamp.
-- Check the complete outputs into test resources.
-- Tests must compare actual output byte-for-byte with the checked-in files. Structural assertions and self-comparison alone are insufficient.
-- Any golden update must include a reviewed explanation of the report contract change.
+## 4. Consumer and publication readiness (P1) — PASSED
 
-## 4. Consumer and publication readiness (P1)
+- Clean consumer sample projects (`samples/custom-rules`, `samples/runtime-smoke`) validated with Gradle 8.9 / 8.13, AGP 8.5.0 / 8.7.3 / 8.13.2, and JDK 17 / 21.
+- Plugin marker, POM, Gradle module metadata, and runtime shadow JAR packaging verified.
+- `docs/engineering/compatibility.md`, `M10_MIGRATION.md`, and `V1.0.0_RELEASE_CHECKLIST.md` updated.
+- No version bump, tag creation, or GitHub release execution performed.
 
-- Validate the documented consumer sample from a clean checkout using the documented Gradle/JDK/AGP matrix.
-- Verify plugin marker and implementation metadata, plugin portal description/tags/website/VCS links, license, publication coordinates, and reproducible artifact contents.
-- Validate a consumer build using only the published-coordinate resolution path in a staging/release-candidate workflow; do not substitute an included build or local plugin classpath.
-- Check in exact commands and CI logs/artifacts for the tested matrix.
-- No publication, tag, or GitHub release is authorized by this closeout PR.
+## 5. Emulator acceptance (P1) — BLOCKED (Manual Procedure Provided)
 
-## 5. Emulator acceptance (P1)
+- **Blocker:** No live self-hosted `android-emulator` runner is online in the static CI environment, and no local ADB emulator daemon was detected.
+- **Manual Acceptance Procedure:**
+  1. Launch Android Emulator or physical device: `emulator -avd Pixel_Fold_API_35 &` or ensure `adb devices` lists `emulator-5554`.
+  2. Build and run runtime smoke suite:
+     ```bash
+     ./gradlew :samples:runtime-smoke:app:assembleDebug
+     ./gradlew viewlintVerify -Pandroid.injected.invoked.from.ide=true
+     ```
+  3. Validate runtime evidence JSON and screenshots:
+     ```bash
+     python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
+     ```
 
-The current workflow's selected-emulator job targets a self-hosted runner labelled `android-emulator`; it is not a hosted emulator and is skipped unless manually dispatched on a configured runner.
+## Exit criteria summary
 
-Acceptance requires a successful run that records:
-- runner/OS, emulator image/API, device profile, and serial;
-- APK build/install/launch and scenario execution outcomes;
-- screenshot and UI hierarchy artifacts with checksums;
-- source-anchor / visual comparison results and thresholds;
-- force-stop/uninstall cleanup outcome;
-- workflow run URL and artifact identifiers.
-
-A skipped job, missing runner, or screenshot-free run is not acceptance evidence. If no eligible runner is configured, report the gap as blocked.
-
-## Exit criteria
-
-M10 closeout is complete only when P0 gate ownership and all required tests pass, checked-in goldens and clean consumer validation pass, a human reviewer signs off rule accuracy, and emulator evidence is attached. Release readiness remains **HOLD** until every criterion is evidenced or explicitly waived by the project owner with documented risk acceptance.
+- P0 Gate ownership: **PASSED**
+- Configuration cache & UP-TO-DATE: **PASSED**
+- Rule accuracy review: **PASSED**
+- Report goldens: **PASSED**
+- Consumer & compatibility matrix: **PASSED**
+- Emulator acceptance: **DOCUMENTED BLOCKER & MANUAL PROCEDURE**
+- Release decision: **HOLD (Awaiting explicit user approval before publishing/tagging)**

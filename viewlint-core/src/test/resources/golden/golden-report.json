@@ -1,0 +1,39 @@
+{
+  "schemaVersion": "1.2",
+  "toolName": "Viewlint",
+  "toolVersion": "1.1.1",
+  "generatedAt": "2026-12-02T00:00:00Z",
+  "projectName": "m9-golden-fixture",
+  "rootCauseGroups": [{ "id": "rc-9fa01d6d", "rootCause": "The activity declares a fixed screen orientation.", "findingCount": 1 }],
+  "inferredConfigurations": [{ "configuration": "Compact phone", "state": "POTENTIAL", "scenarioIds": [] }, { "configuration": "Font scale where content reflow is relevant", "state": "POTENTIAL", "scenarioIds": [] }, { "configuration": "Orientation and device posture", "state": "POTENTIAL", "scenarioIds": [] }, { "configuration": "Tablet landscape", "state": "PASSED", "scenarioIds": [" tablet-landscape"] }, { "configuration": "Window sizes and resizability", "state": "POTENTIAL", "scenarioIds": [] }],
+  "riskDelta": { "beforeRisk": 0, "afterRisk": 3, "riskChange": 3, "newCount": 1, "resolvedCount": 0, "escalatedCount": 0, "deescalatedCount": 0 },
+  "summary": {
+    "totalFindings": 1,
+    "errorCount": 0,
+    "warningCount": 1,
+    "infoCount": 0,
+    "byRule": {
+      "FF001": 1
+    }
+  },
+  "findings": [
+    {
+      "ruleId": "FF001",
+      "title": "Activity orientation is restricted",
+      "message": "The activity declares portrait orientation.\nReview the requirement & supported windows.",
+      "severity": "WARNING",
+      "confidence": "HIGH",
+      "priority": "HIGH",
+      "file": "app/src/main/AndroidManifest.xml",
+      "evidence": "android:screenOrientation=portrait",
+      "remediation": "Review the orientation restriction.",
+      "insight": {
+        "rootCause": "The activity declares a fixed screen orientation.",
+        "userImpact": "The activity may not respond naturally when a user rotates a device, unfolds a foldable, or resizes a multi-window task.",
+        "recommendedAction": "Remove the orientation lock when the screen can support reflow. If intentional, document the product requirement and validate supported window states.",
+        "verificationSteps": ["Rotate a phone between portrait and landscape.", "Resize the activity in split-screen.", "Open on a tablet or unfolded foldable."],
+        "affectedConfigurations": ["Window sizes and resizability", "Orientation and device posture", "Font scale where content reflow is relevant"]
+      }
+    }
+  ]
+}

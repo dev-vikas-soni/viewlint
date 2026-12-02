@@ -385,10 +385,11 @@ class ViewlintPluginTest {
                 }
 
                 tasks.register("corruptViewlintGateResult") {
-                    dependsOn("viewlintAnalyze")
+                    dependsOn("viewlintQualityGateProject")
                     doLast {
                         file("build/intermediates/viewlint/quality-gate/project.txt")
-                            .writeText("project\\nnot-a-boolean\\n")
+                            .also { it.parentFile.mkdirs() }
+                            .writeText("project\nnot-a-boolean\n")
                     }
                 }
 
@@ -415,7 +416,7 @@ class ViewlintPluginTest {
                 .buildAndFail()
 
             assertTrue(
-                "Malformed gate artifact must fail with a clear diagnostic:\\n" + result.output,
+                "Malformed gate artifact must fail with a clear diagnostic:\n" + result.output,
                 result.output.contains("Viewlint quality-gate result is malformed")
             )
         } finally {
@@ -423,4 +424,127 @@ class ViewlintPluginTest {
         }
     }
 
+    @Test
+    fun `viewlintReport succeeds when quality gate policy fails`() {
+        val projectDir = Files.createTempDirectory("viewlint-report-only-policy").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-report-only-policy""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                    failOn = "WARNING"
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait"/>
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val reportResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "viewlintReport must succeed even when quality gate policy is violated:\n${reportResult.output}",
+                reportResult.output.contains("BUILD SUCCESSFUL")
+            )
+            assertTrue(
+                "JSON report should be generated",
+                File(projectDir, "build/reports/viewlint/viewlint-report.json").isFile
+            )
+            assertTrue(
+                "Gate input artifact should be generated",
+                File(projectDir, "build/intermediates/viewlint/gate-input/project.json").isFile
+            )
+
+            val gateResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGate", "--stacktrace")
+                .buildAndFail()
+
+            assertTrue(
+                "viewlintQualityGate must fail when quality gate policy is violated:\n${gateResult.output}",
+                gateResult.output.contains("Viewlint aggregate quality gate failed")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `quality gate rejects malformed input artifact`() {
+        val projectDir = Files.createTempDirectory("viewlint-malformed-gate-input").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-malformed-gate-input""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                }
+
+                tasks.register("corruptGateInput") {
+                    dependsOn("viewlintAnalyze")
+                    doLast {
+                        file("build/intermediates/viewlint/gate-input/project.json")
+                            .writeText("corrupt-invalid-json")
+                    }
+                }
+
+                tasks.named("viewlintQualityGateProject") {
+                    dependsOn("corruptGateInput")
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application />
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGate", "--stacktrace")
+                .buildAndFail()
+
+            assertTrue(
+                "Malformed gate input artifact must fail with a clear diagnostic:\n" + result.output,
+                result.output.contains("Viewlint quality-gate input is malformed")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
 }
