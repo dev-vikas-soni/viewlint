@@ -51,8 +51,8 @@ class VisualBaselineImportTaskTest {
         )
     }
 
-    private fun runner(project: File, vararg args: String): org.gradle.testkit.runner.BuildResult =
-        GradleRunner.create().withProjectDir(project).withPluginClasspath().withArguments(*args).build()
+    private fun runner(project: File, vararg args: String): GradleRunner =
+        GradleRunner.create().withProjectDir(project).withPluginClasspath().withArguments(*args)
 
     private fun withProject(block: (File) -> Unit) {
         val project = Files.createTempDirectory("viewlint-baseline-import-test").toFile()
