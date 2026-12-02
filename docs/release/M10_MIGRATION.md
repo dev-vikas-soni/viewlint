@@ -6,9 +6,10 @@
 
 | Task | Behavior |
 |---|---|
-| `viewlint` | Runs analysis/report generation (`viewlintAnalyze` / `viewlint<Variant>`) and then enforces quality gate policy via `viewlintQualityGate`. |
+| `viewlint` | Top-level lifecycle entry point. Runs analysis/report generation (`viewlintAnalyze` / `viewlint<Variant>`) and then enforces quality gate policy via `viewlintQualityGate`. |
 | `viewlintReport` | Runs analysis and generates JSON, HTML, SARIF reports without evaluating or enforcing quality gate policy. Always succeeds regardless of policy thresholds. |
-| `viewlintQualityGate` | Consumes the `QualityGateInput` artifact (`build/intermediates/viewlint/gate-input/<variant>.json`) produced by analysis, evaluates policy using `QualityGateEvaluator.evaluate`, writes `quality-gate/<variant>.txt`, and fails the build if policy is violated. |
+| `viewlintQualityGate` | Project-level aggregate gate entry point. Triggers variant/project gate evaluation tasks (`viewlintQualityGateProject` / `viewlintQualityGate<Variant>`) and `viewlintAggregateQualityGate`. |
+| `viewlintAggregateQualityGate` | Internal aggregate gate task that consumes all variant gate result artifacts (`quality-gate/<variant>.txt`), verifies variant policy outcomes, and enforces build failure if any variant violated gate limits. |
 | `viewlintBaseline` | Runs the authoritative analysis path used to create/update baseline data. |
 | `viewlintAnalyze` | Internal non-Android project analysis task; produces `gate-input/project.json` and writes reports. |
 | `viewlint<Variant>` | One Android analysis task per variant, producing variant-isolated reports and `gate-input/<variant>.json`. |
