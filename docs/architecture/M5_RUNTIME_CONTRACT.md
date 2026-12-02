@@ -1,18 +1,18 @@
 # M5-A — Runtime execution contract
 
-M5 introduces opt-in runtime verification without changing the static-analysis execution path. This document defines the runtime-facing contract before emulator, ADB, install, launch, UI automation, or Gradle task implementation.
+M5 implementation is merged to main. This document records the runtime execution contract and the implementation that realizes it. The contract preserves the static-analysis path while adding explicitly requested local-emulator execution.
 
 ## Scope
 
-M5-A defines execution lifecycle states and legal transitions, target capability semantics, the scenario-driver boundary, timeout and cancellation behavior, observations, logs, and terminal outcomes.
+The M5-A contract defines execution lifecycle states and legal transitions, target capability semantics, the scenario-driver boundary, timeout and cancellation behavior, observations, logs, and terminal outcomes. Later M5 work implements the local adapter, app session, scenario engine, and Gradle task integration.
 
-It does not implement device discovery, ADB, artifact resolution, installation, launch, UI automation, screenshot capture, or Gradle task registration. Those belong to M5-C through M5-F. Screenshot and visual comparison remain M6.
+Those later implementation stages are now present in the main-branch runtime module and Gradle plugin. Screenshot/hierarchy evidence and pixel comparison are documented in M6.
 
 ## Dependency and module rule
 
 The runtime contract must remain independent of Gradle, AGP, Android SDK classes, ADB process APIs, emulator implementations, and screenshot libraries. It consumes a runtime-neutral scenario descriptor projected from M4's selected scenario. The projection preserves the M4 scenario ID, environment dimensions, tags, description, and selection reasons; it must not rerun risk selection or reinterpret planner semantics.
 
-The static path must not depend on runtime implementation artifacts. Runtime dependencies are introduced only by explicitly requested runtime tasks in later milestones.
+The static core does not depend on the runtime module. Runtime tasks are explicitly requested and are not wired to check or assemble.
 
 ## Execution lifecycle
 
@@ -100,9 +100,11 @@ The run result records a stable run ID, variant/artifact identity when later sup
 - Static analysis tests and tasks remain unchanged and do not resolve runtime tooling.
 
 
-## M5 implementation checkpoint (single PR)
+## M5 implementation record (merged to main)
 
-The implementation is organized as five commits: M5-A contract/tests; M5-B module boundary; M5-C emulator adapter; M5-D install/launch/cleanup; M5-E scenario execution plus M5-F Gradle integration.
+The M5-A through M5-F implementation was merged. This status records implementation presence; it does not claim developer-emulator acceptance. The remaining end-to-end acceptance run must validate local emulator discovery, APK installation, launch, driver execution, result reporting, and cleanup.
+
+The implementation was delivered in six work packages: M5-A contract/tests; M5-B module boundary; M5-C emulator adapter; M5-D install/launch/cleanup; M5-E scenario execution; and M5-F Gradle integration.
 
 ### M5-B — Runtime module
 
@@ -129,4 +131,4 @@ The engine accepts the ordered selected descriptors from M4, checks explicit dri
 - Configure `viewlintRuntimeConfig` with `scenarioPlanFile` (the selected M4 plan JSON), `emulatorSerial`, and, for a non-AGP project, `apkFile` and `applicationId`. Runtime drivers are supplied through the `viewlintRuntimeDrivers` configuration as `ScenarioDriver` ServiceLoader providers.
 - The M4 plan file must contain the planner's original `selected` list. Each entry has a `scenario` object plus its `score` and `reasons`; ViewLint preserves this order and metadata rather than planning again.
 
-Hosted CI has no guaranteed booted Android emulator. Adapter/session behavior is covered with deterministic fake-ADB tests; emulator-backed install/launch/scenario/cleanup validation must be run on a developer-controlled emulator before M5 can be marked complete. M6 adds optional screenshot and hierarchy capture through the scenario completion callback; see [M6 visual verification](M6_VISUAL_VERIFICATION.md).
+Hosted CI has no guaranteed booted Android emulator. Adapter/session behavior is covered with deterministic fake-ADB tests; emulator-backed install/launch/scenario/cleanup validation must be run on a developer-controlled emulator before M5 can be marked fully accepted. M6 adds optional screenshot and hierarchy capture through the scenario completion callback; see [M6 visual verification](M6_VISUAL_VERIFICATION.md).

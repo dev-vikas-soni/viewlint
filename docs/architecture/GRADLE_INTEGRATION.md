@@ -1,24 +1,40 @@
 # Gradle integration
 
-## Plugin and tasks
+## Plugin and static tasks
 
-The plugin ID is `io.github.dev-vikas-soni.viewlint`. Applying it creates the `viewlint` extension and registers four tasks:
+The plugin ID is io.github.dev-vikas-soni.viewlint. Applying it creates the viewlint extension and registers the static analysis tasks:
 
-- `viewlint`
-- `viewlintReport`
-- `viewlintQualityGate`
-- `viewlintBaseline`
+- viewlint
+- viewlintReport
+- viewlintQualityGate
+- viewlintBaseline
 
-The first three use `ViewlintTask`; the baseline task depends on `viewlint`. The plugin optionally wires the main `viewlint` task into `check`.
+The static analysis/reporting tasks share the configured analysis inputs. The baseline task depends on the analysis task. When enabled and runOnCheck are true, the project-level viewlint task is wired into check.
+
+## Android variant integration
+
+For Android application, library, and dynamic-feature variants, the plugin uses public AGP variant/artifact APIs to register variant-aware analysis. Variant tasks receive the merged manifest artifact, variant platform metadata, source-manifest provenance, and variant-scoped Kotlin/resource source providers. Public aggregate tasks schedule variant work and collect gate outcomes in deterministic variant order.
+
+This is distinct from the non-Android/project-level path, which discovers source files under configured project roots. Do not describe Android analysis as a single post-evaluation project scan, and do not describe the project-level fallback as merged-manifest analysis.
+
+## Optional runtime tasks on main
+
+The main branch registers opt-in runtime tasks:
+
+- viewlintRuntime: aggregate runtime entry point.
+- viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug): Android application variant runtime task.
+- viewlintVerify: explicit combined static and runtime verification entry point.
+
+Runtime configuration is provided by viewlintRuntimeConfig; scenario-driver dependencies are supplied through viewlintRuntimeDrivers. A runtime task requires a selected M4 scenario plan, a resolvable APK, application ID, and explicit ready local emulator serial. Runtime tasks are not wired to check or assemble.
+
+The runtime task installs and launches the app, loads developer-authored ScenarioDriver service providers, records outcomes, and attempts cleanup. Uninstall is disabled by default. Screenshot and hierarchy capture is disabled unless captureVisualEvidence is enabled.
 
 ## Configuration and execution
 
-Top-level extension values are ordinary mutable properties. Nested `sourceSets`, `qualityGate`, and `customRules` values use Gradle provider-backed properties. The plugin configures task inputs and outputs and marks the analysis task `@DisableCachingByDefault`.
+Top-level static extension values are mutable properties. Nested sourceSets, qualityGate, and customRules values use Gradle provider-backed properties. Runtime configuration uses provider-backed properties.
 
-## AGP integration
+The static analysis task is marked DisableCachingByDefault because it audits project source files and manifests. Runtime tasks are also not cacheable because they execute against an external mutable emulator and collect environment-specific evidence.
 
-The current plugin resolves optional platform metadata through `DefaultAgpPlatformResolverAdapter` after project evaluation. The adapter is intentionally separate from analyzer rules, but it is not a public AGP variant API pipeline and does not create one task per variant. Avoid describing this release as merged-manifest or variant-artifact analysis.
+## Configuration cache and compatibility
 
-## Configuration cache
-
-The repository includes TestKit coverage for configuration-cache reuse. This is a tested behavior of the current release; changes to task inputs, project access, or plugin lifecycle wiring should retain that coverage.
+The repository includes TestKit coverage for configuration-cache behavior and explicit AGP/Gradle compatibility points. See [compatibility and verification](../engineering/compatibility.md) for the exact pairs exercised. Do not infer support for every version between those points or for future major versions.

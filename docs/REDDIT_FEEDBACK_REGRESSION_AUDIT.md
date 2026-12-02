@@ -1,6 +1,6 @@
-# ViewLint 1.1.0 — Reddit Feedback Regression Audit
+# Historical ViewLint 1.1.0 — Reddit Feedback Regression Audit
 
-This audit document analyzes community feedback on ViewLint (Reddit feedback), identifies root causes, documents current implementation behavior, and outlines proposed fixes, regression tests, and acceptance criteria for ViewLint 1.1.0.
+This is a historical engineering record of the Reddit-feedback review conducted for ViewLint 1.1.0. Its descriptions of implementation behavior and proposed fixes are time-bound to that review; they are not a reliable description of current main-branch behavior. Use the current rule catalog, rule contract matrix, and executable tests for current behavior. The proposed work below is retained as historical context, not as a list of outstanding defects.
 
 ---
 
@@ -9,23 +9,23 @@ This audit document analyzes community feedback on ViewLint (Reddit feedback), i
 ### Original Problem
 Community concern: FF007 treated hardcoded dimensions (such as 150dp or similar thresholds) as automatically problematic without understanding the component's role, layout context, or parent constraints. Fixed dimensions can be legitimate for OTP input fields, buttons, touch targets, icons, illustrations, compact controls, and decorative components.
 
-### Current Implementation Behavior
+### Implementation behavior recorded at the time of the 1.1.0 audit
 `HardcodedDimensionAnalyzer` previously used hardcoded numeric thresholds (e.g. `dpValue <= 48.0`, `dpValue <= 64.0`, and confidence levels based on whether `dpValue > 120.0`). While it excluded small visual elements and input surfaces, large fixed dimensions or moderate fixed dimensions (e.g., 150dp) without text content were flagged with MEDIUM/HIGH confidence without deeper semantic context on bounding parent constraints or scroll relationships.
 
 ### Root Cause
 Static analysis relied heavily on absolute numeric size thresholds (e.g., > 64dp, > 120dp) rather than evaluating layout semantics, bounding parent constraints, axis orientation, and scroll mitigation comprehensively.
 
 ### Relevant Source Files
-- [HardcodedDimensionAnalyzer.kt](file:///Users/vikassoni/Documents/fold-fail/viewlint-analyzer/src/main/kotlin/com/viewlint/analyzer/compose/rules/HardcodedDimensionAnalyzer.kt)
+- [HardcodedDimensionAnalyzer.kt](../viewlint-analyzer/src/main/kotlin/com/viewlint/analyzer/compose/rules/HardcodedDimensionAnalyzer.kt)
 - [ComposeSourceParser.kt](file:///Users/vikassoni/Documents/fold-fail/viewlint-analyzer/src/main/kotlin/com/viewlint/analyzer/compose/ComposeSourceParser.kt)
 
-### Proposed Fix
+### Proposed follow-up recorded at the time of the audit
 1. Remove reliance on arbitrary universal dimension cutoffs for classifying structural risks.
 2. Evaluate semantic context: component role, scroll relationship (e.g., inside LazyColumn/LazyRow or verticalScroll), parent container constraints, and modifier chains (e.g., defaultMinSize, weight, fillMaxWidth).
 3. When context is ambiguous or insufficient, assign UNKNOWN/LOW confidence instead of manufacturing high-confidence findings.
 4. Ensure legitimate fixed dimensions (buttons, touch targets, icons, compact controls, OTP cells, bounded decorative components) are correctly recognized and not falsely flagged.
 
-### Required Regression Tests
+### Regression tests requested by the historical audit
 - OTP input with intentional fixed dimensions.
 - Small icon and button with fixed dimensions.
 - Touch-target dimensions.
@@ -35,7 +35,7 @@ Static analysis relied heavily on absolute numeric size thresholds (e.g., > 64dp
 - Modifier chains containing `defaultMinSize`.
 - Dimensions with ambiguous semantic roles (assigned LOW/UNKNOWN confidence).
 
-### Acceptance Criteria
+### Acceptance criteria proposed by the historical audit
 - Legitimate fixed geometry is not incorrectly reported as high confidence.
 - Genuine adaptive layout risks remain detectable.
 - No universal dimension threshold substitutes for semantic analysis.
@@ -164,3 +164,10 @@ Broad file-system tree traversal without respecting Gradle source-set boundaries
 ### Acceptance Criteria
 - Production reports are free of test/demo/benchmark pollution.
 - Source sets are correctly filtered by default and configurable via Gradle DSL.
+
+
+---
+
+## Current status and reading guidance
+
+This audit is retained for historical context. Do not assume that the proposed fixes are still pending, that every described root cause remains present, or that the old acceptance criteria describe current implementation. Current rule behavior is defined by the source code, executable tests, [rule contract matrix](engineering/RULE_CONTRACT_MATRIX.md), and [rule catalog](rules/README.md). The old local-machine file links have been replaced with repository-relative source links.

@@ -1,3 +1,5 @@
+> **Status on main:** M7 implementation is merged. Static CI profiles and evidence-packaging checks are distinct from exercising the reusable runtime action on a configured self-hosted emulator runner; that runtime-action validation remains pending.
+
 # M7 — CI and ecosystem integration
 
 ## Verification profiles

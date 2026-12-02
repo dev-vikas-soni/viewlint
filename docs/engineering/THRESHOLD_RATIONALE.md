@@ -1,36 +1,31 @@
-# Viewlint Static Analysis Threshold Rationales
+# Static-analysis heuristic rationale and evidence limits
 
-## Executive Summary
+## Purpose
 
-To avoid arbitrary heuristic numbers, every threshold in Viewlint is grounded in **Android Platform Guidelines**, **Material Design 3 Specifications**, or **Android Accessibility Guidelines**.
+This page records design considerations for heuristic thresholds used during earlier ViewLint rule development. It is not a normative Android/Material specification and must not be used as a substitute for reading the current analyzer implementation and rule tests.
 
-This document documents the rationale, component scope, and axis application for all thresholds used across rules FF001–FF010.
+The previous version stated that every threshold was grounded in Android Platform Guidelines, Material Design 3, or Android Accessibility Guidelines. That statement was too broad and is withdrawn.
 
----
+## Distinguish guidance from analyzer heuristics
 
-## 1. Threshold Rationale Table
+| Value recorded in earlier rule work | Earlier rule area | What can responsibly be said |
+|---|---|---|
+| 48dp | Compose fixed-size heuristics | Android accessibility guidance commonly recommends a 48 × 48dp touch target. That is a recommendation for interactive target size; it does not establish that every dimension at or below 48dp is adaptive-safe or should be suppressed. |
+| 64dp | Compose leaf/control heuristics | A heuristic boundary used in earlier analysis. It is not a universal Material Design upper bound for icons, thumbnails, avatars, or chips. |
+| 120dp | Compose fixed-height/content heuristics | A heuristic intended to distinguish larger fixed-height content regions. It is not an Android platform clipping threshold. |
+| 300dp | XML inner-dimension heuristics | A heuristic discussed in relation to compact windows. It is not a guarantee that a 300dp child overflows or that all compact windows have a 320dp usable width. |
+| 15 XML nodes | XML layout complexity | A structural complexity heuristic. Node count alone does not prove that a layout needs a qualified resource variant. |
 
-| Threshold | Rule Target | Targeted Axis | Applicable Component Roles | Technical Rationale & Platform Context |
-| :--- | :--- | :--- | :--- | :--- |
-| **$\le 48\text{dp}$** | FF007, FF008, FF010 | Width & Height | `LEAF_CONTROL`, `INPUT_SURFACE` | **Android Accessibility Guidelines**: Recommends a minimum touch target size of $48 \times 48\text{dp}$ for interactive elements (icons, badges, dividers, spacers, buttons). Sizing $\le 48\text{dp}$ is a standard accessibility design constraint, not an adaptive layout defect. |
-| **$\le 64\text{dp}$** | FF007, FF010 | Width & Height | `LEAF_CONTROL` | **Material Design 3 Component Spec**: Upper bound for standard visual thumbnails, avatars, progress indicators, and chips. Visual leaf graphics without text content do not suffer from variable text clipping. |
-| **$> 120\text{dp}$** | FF007 | Height | `CONTENT_CONTAINER`, `SCREEN_LAYOUT` | **Content Clipping Risk Threshold**: Fixed container heights $> 120\text{dp}$ containing multi-line dynamic text or dynamic children risk vertical text truncation when localized text expands or screen density changes, unless internal scrolling is provided. |
-| **$\ge 300\text{dp}$** | FF004 | Width & Height | Non-scroll XML Views | **Compact Screen Boundary Spec**: Compact phone window widths start at $320\text{dp}$. A non-scroll inner view locking both dimensions $\ge 300\text{dp}$ risks overflowing compact or split-screen windows. |
-| **Node Count $> 15$** | FF005 | XML Hierarchy | Root Layout Containers | **Layout Complexity Heuristic**: XML layouts containing $> 15$ DOM nodes represent multi-view screen layouts that benefit from tablet-qualified resource variants (`layout-sw600dp`). |
+## Interpretation requirements
 
----
+- A fixed dimension is not inherently a defect. Component role, axis, parent constraints, scrolling, content variability, and adaptive alternatives matter.
+- Accessibility touch-target recommendations must not be confused with the size of a visual element.
+- Confidence should reflect the evidence available to the source parser. Unresolved symbols, aliases, helper functions, and incomplete parent/child context should reduce certainty.
+- Missing a recognized adaptive cue does not prove that adaptive behavior is absent.
+- A source-level rule cannot establish actual runtime clipping, letterboxing, or interaction behavior.
 
-## 2. Confidence Matrix Across Threshold Boundaries
+## Maintenance rule
 
-Confidence ratings are computed deterministically based on threshold boundaries and role evidence:
+Before changing or documenting a threshold, inspect the current analyzer implementation and its positive/negative/boundary tests. Update this page only with values verified in code. Cite the exact external platform guidance for normative claims and label implementation-specific values as heuristics. If a threshold is no longer present, remove it from the current rule rationale rather than preserving it as an active contract.
 
-```mermaid
-graph TD
-    A[Dimension Value] --> B{Value <= 48dp?}
-    B -- Yes --> C[Bypass / Suppress]
-    B -- No --> D{Value <= 64dp & Leaf Control?}
-    D -- Yes --> C
-    D -- No --> E{Value > 120dp & Container/Screen?}
-    E -- Yes --> F[Severity: WARNING • Confidence: HIGH]
-    E -- No --> G[Severity: WARNING • Confidence: MEDIUM]
-```
+See the [rule contract matrix](RULE_CONTRACT_MATRIX.md), [benchmark methodology](benchmark-methodology.md), and [rule catalog](../rules/README.md).
