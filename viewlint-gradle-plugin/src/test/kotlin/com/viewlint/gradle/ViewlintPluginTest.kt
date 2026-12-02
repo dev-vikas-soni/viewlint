@@ -317,6 +317,10 @@ class ViewlintPluginTest {
             )
             File(projectDir, "build.gradle.kts").writeText(
                 """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
                 subprojects {
                     apply(plugin = "io.github.dev-vikas-soni.viewlint")
                 }
