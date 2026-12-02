@@ -8,9 +8,9 @@ Identify adaptive-UI risks in Android source, explain which environments may be 
 
 ## Release boundary
 
-The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M4 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
+The documented published release remains **1.1.1** until a newer version is tagged and published. Main has advanced through M1–M7 after that release. This roadmap describes main; do not assume every merged capability is present in plugin 1.1.1.
 
-ViewLint main includes opt-in local runtime execution and visual evidence capture for explicitly selected scenarios. These capabilities are not part of the published 1.1.1 release; emulator-backed validation remains a separate acceptance gate.
+ViewLint main includes opt-in local runtime execution, visual evidence capture, CI profiles, and checksummed evidence packaging. These capabilities are not part of the published 1.1.1 release; emulator-backed validation remains a separate acceptance gate.
 
 ## Main-branch milestone status
 
@@ -21,9 +21,9 @@ ViewLint main includes opt-in local runtime execution and visual evidence captur
 | M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete |
 | M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete |
 | M4 | Scenario planning | Deterministic, risk-driven selection of bounded phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete |
-| M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | In progress — CI and emulator validation pending |
-| M6 | Visual and semantic comparison | Per-scenario screenshots, secure hierarchy evidence, deterministic pixel diffs, source/runtime correlation and Gradle reporting | In progress — implementation on this PR; emulator-backed validation pending |
-| M7 | CI and ecosystem integration | Explicit static/emulator CI profiles, reusable runtime action, checksummed evidence bundles and consumer extension points | In progress — implementation on this PR; self-hosted emulator validation pending |
+| M5 | Runtime verification | Runtime contract, isolated runtime module, local emulator discovery, safe install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | Implementation merged; emulator-backed acceptance pending |
+| M6 | Visual and semantic comparison | Per-scenario screenshots, secure hierarchy evidence, deterministic pixel diffs, source/runtime correlation and Gradle reporting | Implementation merged; emulator-backed acceptance pending |
+| M7 | CI and ecosystem integration | Explicit static/emulator CI profiles, reusable runtime action, checksummed evidence bundles and consumer extension points | Static CI and packaging checks passed; configured-emulator action acceptance pending |
 
 Milestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.
 
@@ -63,7 +63,7 @@ The comparator is pixel-based, not layout normalization: dimensions must match a
 
 **Implementation in progress on the M7 PR.** The CI workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates a selected adb target, invokes a consumer-configured Gradle runtime task, and uploads evidence. CI packages report checksums and metadata separately from static SARIF findings. Runtime execution remains opt-in and requires a configured self-hosted runner labelled `android-emulator`; see [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Hosted CI does not claim emulator validation. M7 remains incomplete until the static matrix and packaging tests pass and the runtime action is exercised on a configured emulator runner.
 
-## Architecture principles
+| M8 | Screenshot ecosystem adapters | Explicit Paparazzi and Roborazzi evidence import, canonical baseline normalization, provenance and safe Gradle integration | In progress — contract and implementation on the M8 PR |\n\nMilestones are capability gates, not calendar commitments. Completion requires exit criteria and test evidence.\n\n## M8 — Screenshot ecosystem adapters\n\nM8 connects ViewLint's existing visual-comparison pipeline to screenshots produced by established Android screenshot-testing tools without bundling or invoking those tools. The initial adapters target Paparazzi and Roborazzi. Imports are explicit, manifest-driven, provenance-preserving, and opt-in; they must never silently rewrite baselines or run as part of `check`/`assemble`. See [M8 screenshot ecosystem adapters](docs/architecture/M8_SCREENSHOT_ECOSYSTEM_ADAPTERS.md).\n\n## Architecture principles
 
 1. Static first, runtime opt-in.
 2. Views and Compose parity with separate source frontends.

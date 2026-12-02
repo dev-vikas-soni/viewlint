@@ -28,7 +28,7 @@ This documentation tracks the repository's main-branch implementation. The lates
 - [Built-in rule contract matrix (FF001–FF011)](engineering/RULE_CONTRACT_MATRIX.md)
 
 ## Product direction
-- [Product roadmap](../ROADMAP.md) — completed M1–M3 work, M4 scenario planning, and later runtime/visual milestones.
+- [Product roadmap](../ROADMAP.md) — milestone status through M8, including runtime, visual, CI, and screenshot-tool integration.
 - [Target architecture](roadmap/target-architecture.md) — proposed separation of static analysis, scenario planning, runtime execution, and visual evidence.
 
 ## Contribute
@@ -38,4 +38,4 @@ This documentation tracks the repository's main-branch implementation. The lates
 
 ## Current capability boundary
 
-The main branch supports static source analysis, an internal semantic UI model, and Android variant-aware analysis using AGP public APIs. It does not launch emulators, install APKs, execute UI scenarios, inspect runtime hierarchies, capture screenshots, or compare rendered output. Preview and screenshot-tool discovery must not be represented as executed validation.
+The main branch supports static analysis, variant-aware analysis, opt-in runtime verification, visual evidence capture/comparison, and CI evidence packaging. Emulator-backed acceptance remains outstanding for M5/M6/M7. Screenshot-tool integration is import-only: declared artifacts are not evidence that a screenshot test was executed successfully unless its producer result is also supplied.

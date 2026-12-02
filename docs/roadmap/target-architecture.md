@@ -10,7 +10,7 @@ Preserve a useful static-only path with no emulator requirement and no runtime d
 
 Main includes separate XML/Compose parsers projecting into semantic UI model schema v1; Compose FF007 consuming semantic nodes; public AGP variant/artifact integration; per-variant merged-manifest and source-manifest provenance; variant-scoped source discovery; isolated baselines; and deterministic aggregate quality-gate reporting.
 
-Main does not execute scenarios, control emulators, capture runtime screenshots, inspect runtime UI hierarchies, or perform visual comparisons.
+Main includes opt-in scenario execution, local ADB emulator control, screenshot and hierarchy capture, deterministic pixel comparison, and CI evidence packaging. M5/M6 still require emulator-backed acceptance; M7's runtime action requires a configured runner.
 
 ## Proposed pipeline
 
@@ -53,7 +53,7 @@ Main does not execute scenarios, control emulators, capture runtime screenshots,
 | Scenario planner | Risk-to-environment mapping and bounded selection | Deterministic and explainable |
 | Runtime core | Scenario execution contracts, result model, timeouts | No emulator implementation assumptions |
 | Emulator adapter | ADB/emulator lifecycle, install, launch, capture | Runtime-only optional dependency |
-| Screenshot adapters | Paparazzi/Roborazzi and other supported integrations | Separate optional adapters |
+| Screenshot adapters | Paparazzi/Roborazzi and other supported integrations | Separate optional adapters; M8 imports declared artifacts without depending on tool internals |
 | Visual engine | Image normalization, alignment, region diffs | Runtime/report path only |
 | Report | Static findings plus separate runtime evidence and artifact links | Static report remains usable alone |
 
