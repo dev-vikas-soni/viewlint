@@ -39,4 +39,4 @@ This documentation tracks the repository's main-branch implementation. The lates
 
 ## Current capability boundary
 
-The main branch supports static analysis, variant-aware analysis, opt-in runtime verification, visual evidence capture/comparison, and CI evidence packaging. Emulator-backed acceptance remains outstanding for M5/M6/M7. Screenshot-tool integration is import-only: declared artifacts are not evidence that a screenshot test was executed successfully unless its producer result is also supplied.
+The main branch supports static analysis, variant-aware analysis, opt-in runtime verification, visual evidence capture/comparison, and CI evidence packaging. Emulator-backed acceptance remains outstanding for M5/M6/M7. Screenshot-tool integration is import-only: Paparazzi and Roborazzi adapters import explicitly declared PNG artifacts, and imported baselines are not evidence that a screenshot test was executed successfully. M8 implementation and documentation are complete on PR #70; CI acceptance is still pending, so this work is not yet part of merged main.
