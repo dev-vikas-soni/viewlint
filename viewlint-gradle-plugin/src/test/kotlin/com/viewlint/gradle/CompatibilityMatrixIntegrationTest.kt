@@ -182,4 +182,50 @@ class CompatibilityMatrixIntegrationTest {
             rootDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `groovy dsl application project compatibility`() {
+        val projectDir = Files.createTempDirectory("viewlint-groovy-compat").toFile()
+
+        try {
+            File(projectDir, "settings.gradle").writeText(
+                """rootProject.name = 'groovy-compat-fixture'"""
+            )
+
+            File(projectDir, "build.gradle").writeText(
+                """
+                plugins {
+                    id 'io.github.dev-vikas-soni.viewlint'
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".GroovyActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlint", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "Expected FF001 in Groovy DSL compatibility test:\n${result.output}",
+                result.output.contains("FF001")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
 }

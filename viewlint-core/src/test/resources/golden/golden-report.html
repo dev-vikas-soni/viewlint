@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Viewlint Adaptive Quality Report — m9-golden-fixture</title>
+<style>
+  :root {
+    --bg-page: #F8FAFC;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #F1F5F9;
+    --border-color: #E2E8F0;
+    --border-strong: #CBD5E1;
+    --text-primary: #0F172A;
+    --text-secondary: #475569;
+    --text-muted: #64748B;
+    --accent-blue: #2563EB;
+    --accent-blue-hover: #1D4ED8;
+    --accent-blue-light: #EFF6FF;
+    --error-red: #DC2626;
+    --error-bg: #FEE2E2;
+    --error-border: #FCA5A5;
+    --warning-yellow: #D97706;
+    --warning-bg: #FEF3C7;
+    --warning-border: #FCD34D;
+    --info-blue: #0284C7;
+    --info-bg: #E0F2FE;
+    --info-border: #BAE6FD;
+    --success-green: #059669;
+    --success-bg: #D1FAE5;
+    --shadow-sm: 0 1px 2px 0 rgba(0, 0, 0, 0.05);
+    --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.05), 0 2px 4px -1px rgba(0, 0, 0, 0.03);
+    --shadow-lg: 0 10px 15px -3px rgba(0, 0, 0, 0.08), 0 4px 6px -2px rgba(0, 0, 0, 0.04);
+  }
+  * { box-sizing: border-box; }
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    margin: 0; padding: 0; background: var(--bg-page); color: var(--text-primary); line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+  }
+  .header {
+    background: var(--bg-surface); border-bottom: 1px solid var(--border-color); padding: 20px 32px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 16px;
+    box-shadow: var(--shadow-sm);
+  }
+  .brand { display: flex; align-items: center; gap: 14px; }
+  .brand-icon { width: 38px; height: 38px; background: var(--text-primary); border-radius: 10px; display: flex; align-items: center; justify-content: center; padding: 6px; }
+  .brand-title { font-size: 22px; font-weight: 800; color: var(--text-primary); margin: 0; letter-spacing: -0.5px; }
+  .brand-sub { font-size: 12px; font-weight: 700; color: var(--accent-blue); letter-spacing: 1.5px; text-transform: uppercase; }
+  .risk-badge { padding: 8px 16px; border-radius: 9999px; font-size: 12px; font-weight: 800; letter-spacing: 0.5px; text-transform: uppercase; }
+  .risk-high { background: var(--error-bg); color: var(--error-red); border: 1px solid var(--error-border); }
+  .risk-medium { background: var(--warning-bg); color: var(--warning-yellow); border: 1px solid var(--warning-border); }
+  .risk-low { background: var(--success-bg); color: var(--success-green); border: 1px solid #A7F3D0; }
+  .main-container { max-width: 1360px; margin: auto; padding: 32px 24px; }
+  .meta-bar {
+    background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px;
+    padding: 16px 24px; margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 24px;
+    font-size: 14px; color: var(--text-secondary); box-shadow: var(--shadow-sm);
+  }
+  .meta-item strong { color: var(--text-primary); }
+  .summary-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 16px; margin-bottom: 24px;
+  }
+  .metric-card {
+    background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px;
+    box-shadow: var(--shadow-sm); transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }
+  .metric-card:hover { transform: translateY(-2px); box-shadow: var(--shadow-md); }
+  .metric-title { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 6px; text-transform: uppercase; letter-spacing: 0.5px; }
+  .metric-num { font-size: 30px; font-weight: 800; color: var(--text-primary); line-height: 1.1; }
+  .top-risks-card {
+    background: var(--bg-surface); border: 1px solid #93C5FD; border-radius: 12px; padding: 24px; margin-bottom: 24px;
+    box-shadow: var(--shadow-sm);
+  }
+  .top-risks-card h2 { font-size: 16px; margin: 0 0 16px 0; color: var(--accent-blue); display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .top-risk-item {
+    background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; padding: 14px 18px; margin-bottom: 10px;
+    display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap;
+  }
+  .top-risk-reason { font-size: 12px; color: var(--accent-blue); font-weight: 600; margin-top: 4px; }
+  .dist-grid {
+    display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; margin-bottom: 24px;
+  }
+  .dist-card {
+    background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px; padding: 20px; box-shadow: var(--shadow-sm);
+  }
+  .dist-card h3 { margin: 0 0 14px 0; font-size: 15px; color: var(--text-primary); border-bottom: 1px solid var(--border-color); padding-bottom: 10px; font-weight: 700; }
+  .bar-row { margin-bottom: 10px; }
+  .bar-label { display: flex; justify-content: space-between; font-size: 13px; color: var(--text-secondary); margin-bottom: 4px; font-weight: 500; }
+  .bar-track { height: 8px; background: var(--bg-subtle); border-radius: 4px; overflow: hidden; }
+  .bar-fill { height: 100%; border-radius: 4px; }
+  .file-summary-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  .file-summary-table th, .file-summary-table td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border-color); }
+  .file-summary-table th { color: var(--text-muted); font-weight: 600; background: var(--bg-subtle); }
+  .controls-bar {
+    position: sticky; top: 0; z-index: 100; background: var(--bg-surface); border: 1px solid var(--border-color);
+    border-radius: 12px; padding: 16px 20px; margin-bottom: 20px; display: flex; flex-wrap: wrap;
+    gap: 12px; align-items: center; justify-content: space-between; box-shadow: var(--shadow-md);
+  }
+  .search-input {
+    background: var(--bg-surface); border: 1px solid var(--border-strong); color: var(--text-primary);
+    padding: 9px 14px; border-radius: 8px; font-size: 14px; min-width: 260px; flex: 1; outline: none;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .search-input:focus { border-color: var(--accent-blue); box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.15); }
+  .filter-group { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+  .filter-btn {
+    background: var(--bg-surface); border: 1px solid var(--border-color); color: var(--text-secondary);
+    padding: 7px 12px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: all 0.15s ease;
+  }
+  .filter-btn:hover { border-color: var(--border-strong); color: var(--text-primary); background: var(--bg-subtle); }
+  .filter-btn.active { background: var(--accent-blue-light); border-color: var(--accent-blue); color: var(--accent-blue); }
+  .action-btn {
+    background: var(--bg-subtle); border: 1px solid var(--border-color); color: var(--text-primary); padding: 7px 12px;
+    border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; transition: background 0.15s ease;
+  }
+  .action-btn:hover { background: var(--border-color); }
+  .finding-card {
+    background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px;
+    margin-bottom: 12px; overflow: hidden; box-shadow: var(--shadow-sm); transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+  .finding-card:hover { border-color: var(--border-strong); box-shadow: var(--shadow-md); }
+  .finding-header {
+    padding: 16px 20px; cursor: pointer; display: flex; align-items: center; justify-content: space-between;
+    gap: 16px; user-select: none;
+  }
+  .finding-header:focus-visible { outline: 2px solid var(--accent-blue); outline-offset: -2px; }
+  .finding-title-group { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; flex: 1; }
+  .badge { padding: 3px 8px; border-radius: 6px; font-size: 11px; font-weight: 700; letter-spacing: 0.3px; text-transform: uppercase; }
+  .badge-ERROR { background: var(--error-bg); color: var(--error-red); border: 1px solid var(--error-border); }
+  .badge-WARNING { background: var(--warning-bg); color: var(--warning-yellow); border: 1px solid var(--warning-border); }
+  .badge-INFO { background: var(--info-bg); color: var(--info-blue); border: 1px solid var(--info-border); }
+  .badge-HIGH { background: var(--success-bg); color: var(--success-green); border: 1px solid #A7F3D0; }
+  .badge-MEDIUM { background: var(--warning-bg); color: var(--warning-yellow); border: 1px solid var(--warning-border); }
+  .badge-LOW { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-color); }
+  .badge-prio-CRITICAL { background: #7F1D1D; color: #FFFFFF; }
+  .badge-prio-HIGH { background: var(--error-bg); color: var(--error-red); border: 1px solid var(--error-border); }
+  .badge-prio-MEDIUM { background: var(--warning-bg); color: var(--warning-yellow); border: 1px solid var(--warning-border); }
+  .badge-prio-LOW { background: var(--bg-subtle); color: var(--text-muted); border: 1px solid var(--border-color); }
+  .finding-rule { font-family: monospace; font-size: 13px; font-weight: 700; color: var(--accent-blue); }
+  .finding-title { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+  .finding-file { font-family: monospace; font-size: 12px; color: var(--text-secondary); opacity: 0.9; }
+  .arrow-icon { transition: transform 0.2s ease; font-size: 12px; color: var(--text-muted); }
+  .finding-card.open .arrow-icon { transform: rotate(180deg); }
+  .finding-body { display: none; padding: 20px 24px; border-top: 1px solid var(--border-color); background: #FAFDFD; }
+  .finding-card.open .finding-body { display: block; }
+  .detail-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 24px; }
+  @media (max-width: 900px) { .detail-grid { grid-template-columns: 1fr; } }
+  .detail-section-title { font-size: 11px; font-weight: 700; text-transform: uppercase; color: var(--accent-blue); letter-spacing: 0.8px; margin-bottom: 6px; }
+  .detail-text { font-size: 14px; color: var(--text-primary); margin-bottom: 14px; line-height: 1.5; }
+  .code-block {
+    background: var(--bg-subtle); border: 1px solid var(--border-color); border-radius: 8px; padding: 12px 14px;
+    font-family: monospace; font-size: 13px; color: var(--text-primary); overflow-x: auto; margin-bottom: 14px;
+  }
+  .remediation-box {
+    background: var(--accent-blue-light); border: 1px solid #BFDBFE; border-radius: 8px; padding: 14px;
+    font-size: 13px; color: #1E40AF; margin-bottom: 14px; line-height: 1.5;
+  }
+  .side-card { background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 8px; padding: 16px; font-size: 13px; box-shadow: var(--shadow-sm); }
+  .empty-state { text-align: center; padding: 48px 24px; background: var(--bg-surface); border: 1px solid var(--border-color); border-radius: 12px; font-size: 15px; color: var(--text-secondary); box-shadow: var(--shadow-sm); }
+  .footer { margin-top: 48px; border-top: 1px solid var(--border-color); padding: 24px 0; text-align: center; font-size: 13px; color: var(--text-muted); }
+</style>
+</head>
+<body>
+<div class="header">
+  <div class="brand">
+    <div class="brand-icon">
+      <svg width="24" height="24" viewBox="0 0 512 512" fill="none">
+        <g stroke="#38BDF8" stroke-width="28" stroke-linecap="square" fill="none">
+          <path d="M 112 160 L 112 112 L 160 112"/>
+          <path d="M 352 112 L 400 112 L 400 160"/>
+          <path d="M 112 352 L 112 400 L 160 400"/>
+          <path d="M 352 400 L 400 400 L 400 352"/>
+        </g>
+        <path d="M 152 136 L 208 136 L 256 368 L 200 368 Z" fill="#FFFFFF"/>
+        <path d="M 304 136 L 360 136 L 296 232 L 248 232 Z" fill="#38BDF8"/>
+        <path d="M 280 268 L 336 268 L 256 368 L 200 368 L 232 320 Z" fill="#38BDF8"/>
+      </svg>
+    </div>
+    <div>
+      <div class="brand-title">Viewlint</div>
+      <div class="brand-sub">Adaptive Quality Report</div>
+    </div>
+  </div>
+  <div class="risk-badge risk-medium">MEDIUM ADAPTIVE RISK</div>
+</div>
+<div class="main-container">
+  <div class="meta-bar">
+    <div class="meta-item">Project: <strong>m9-golden-fixture</strong></div>
+    <div class="meta-item">Generated: <strong>2026-12-02T00:00:00Z</strong></div>
+    <div class="meta-item">Tool Version: <strong>Viewlint v2.0.0</strong></div>
+  </div>
+  <div class="summary-grid">
+    <div class="metric-card"><div class="metric-title">Total Findings</div><div class="metric-num">1</div></div>
+    <div class="metric-card"><div class="metric-title">Errors</div><div class="metric-num" style="color: var(--error-red);">0</div></div>
+    <div class="metric-card"><div class="metric-title">Warnings</div><div class="metric-num" style="color: var(--warning-yellow);">1</div></div>
+    <div class="metric-card"><div class="metric-title">Informational</div><div class="metric-num" style="color: var(--info-blue);">0</div></div>
+    <div class="metric-card"><div class="metric-title">Rules Executed</div><div class="metric-num" style="color: var(--accent-blue);">10</div></div>
+  </div>
+  <div class="top-risks-card">
+    <h2>⚡ Top Adaptive Risks (Prioritized Investigation)</h2>
+    <div class="top-risk-item">
+      <div>
+        <div><span class="badge badge-WARNING">WARNING</span> <span class="badge badge-prio-HIGH">HIGH</span> <span class="finding-rule">FF001</span> <strong style="color: var(--text-primary);">Activity orientation is restricted</strong></div>
+        <div style="font-size: 13px; color: var(--text-secondary); margin-top: 4px;">The activity declares portrait orientation.
+Review the requirement &amp; supported windows.</div>
+        <div class="top-risk-reason">Priority Score: 40 • Explicit manifest activity restriction impacting multi-window / foldable orientation</div>
+      </div>
+      <div class="finding-file">app/src/main/AndroidManifest.xml</div>
+    </div>
+  </div>
+  <div class="dist-grid">
+    <div class="dist-card">
+      <h3>Severity Distribution</h3>
+      <div class="bar-row"><div class="bar-label"><span>Errors (0)</span><span>0%</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: var(--error-red);"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Warnings (1)</span><span>100%</span></div><div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--warning-yellow);"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Informational (0)</span><span>0%</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: var(--info-blue);"></div></div></div>
+    </div>
+    <div class="dist-card">
+      <h3>Analysis Surface Breakdown</h3>
+      <div class="bar-row"><div class="bar-label"><span>Android Manifest (FF001-002)</span><span>1 (100%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 100%; background: #0891B2;"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>XML Layouts (FF003-006)</span><span>0 (0%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: var(--accent-blue);"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Jetpack Compose (FF007-010)</span><span>0 (0%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: #6366F1;"></div></div></div>
+    </div>
+    <div class="dist-card">
+      <h3>Confidence Distribution</h3>
+      <div class="bar-row"><div class="bar-label"><span>High Confidence</span><span>1 (100%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 100%; background: var(--success-green);"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Medium Confidence</span><span>0 (0%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: var(--warning-yellow);"></div></div></div>
+      <div class="bar-row"><div class="bar-label"><span>Low Confidence</span><span>0 (0%)</span></div><div class="bar-track"><div class="bar-fill" style="width: 0%; background: var(--text-muted);"></div></div></div>
+    </div>
+  </div>
+  <div class="dist-card" style="margin-bottom: 24px;">
+    <h3>Screen & File Risk Summaries</h3>
+    <table class="file-summary-table">
+      <thead><tr><th>File Location</th><th>Total Risks</th><th>Primary Severity</th><th>Highest Priority</th><th>Primary Rule</th></tr></thead>
+      <tbody>
+        <tr>
+          <td><code style="color: var(--accent-blue); font-weight: 600;">app/src/main/AndroidManifest.xml</code></td>
+          <td><strong>1</strong></td>
+          <td><span class="badge badge-WARNING">WARNING</span></td>
+          <td><span class="badge badge-prio-HIGH">HIGH</span></td>
+          <td><span class="finding-rule">FF001</span></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+  <div class="controls-bar">
+    <input type="text" id="searchInput" class="search-input" placeholder="Search rule ID, title, file path, evidence..." oninput="applyFilters()">
+    <div class="filter-group">
+      <button class="filter-btn active" data-filter="sev" data-val="ALL" onclick="setFilter('sev', 'ALL')">All Sev (1)</button>
+      <button class="filter-btn" data-filter="sev" data-val="WARNING" onclick="setFilter('sev', 'WARNING')">Warning (1)</button>
+    </div>
+    <div class="filter-group">
+      <button class="filter-btn active" data-filter="cat" data-val="ALL" onclick="setFilter('cat', 'ALL')">All Surfaces</button>
+      <button class="filter-btn" data-filter="cat" data-val="MANIFEST" onclick="setFilter('cat', 'MANIFEST')">Manifest (1)</button>
+    </div>
+    <div class="filter-group">
+      <button class="action-btn" onclick="toggleExpandAll(true)">Expand All</button>
+      <button class="action-btn" onclick="toggleExpandAll(false)">Collapse All</button>
+      <button class="action-btn" onclick="resetFilters()">Reset</button>
+    </div>
+    <div id="matchingCount" style="font-size: 13px; font-weight: 600; color: var(--text-muted); width: 100%; margin-top: 4px;">Showing 1 of 1 findings</div>
+  </div>
+  <div id="findingsContainer">
+    <div class="finding-card" id="card-0" data-sev="WARNING" data-cat="MANIFEST" data-conf="HIGH" data-prio="HIGH" data-rule="FF001" data-search="ff001 activity orientation is restricted app/src/main/androidmanifest.xml android:screenorientation=portrait the activity declares portrait orientation.
+review the requirement &amp; supported windows.">
+      <div class="finding-header" tabindex="0" role="button" aria-expanded="false" aria-controls="body-0" onclick="toggleCard(0)" onkeydown="if(event.key==='Enter'||event.key===' '){toggleCard(0);event.preventDefault();}">
+        <div class="finding-title-group">
+          <span class="badge badge-WARNING">WARNING</span>
+          <span class="badge badge-prio-HIGH">HIGH PRIORITY</span>
+          <span class="badge badge-HIGH">HIGH CONFIDENCE</span>
+          <span class="finding-rule">FF001</span>
+          <span class="finding-title">Activity orientation is restricted</span>
+        </div>
+        <div class="finding-file">app/src/main/AndroidManifest.xml</div>
+        <div class="arrow-icon">▼</div>
+      </div>
+      <div class="finding-body" id="body-0">
+        <div class="detail-grid">
+          <div>
+            <div class="detail-section-title">What Was Detected</div>
+            <div class="detail-text">The activity declares portrait orientation.
+Review the requirement &amp; supported windows.</div>
+            <div class="detail-section-title">Source Evidence</div>
+            <div class="code-block">android:screenOrientation=portrait</div>
+            <div class="detail-section-title">Why This Affects Adaptive UI</div>
+            <div class="detail-text">The activity may not respond naturally when a user rotates a device, unfolds a foldable, or resizes a multi-window task.</div>
+            <div class="detail-section-title">Root Cause</div>
+            <div class="detail-text">The activity declares a fixed screen orientation.</div>
+            <div class="detail-section-title">Recommended Action</div>
+            <div class="remediation-box">💡 <strong>Recommended change:</strong> Remove the orientation lock when the screen can support reflow. If intentional, document the product requirement and validate supported window states.</div>
+            <div class="detail-section-title">How to Verify</div>
+            <ol class="detail-text">
+              <li>Rotate a phone between portrait and landscape.</li>
+              <li>Resize the activity in split-screen.</li>
+              <li>Open on a tablet or unfolded foldable.</li>
+            </ol>
+            <div class="detail-section-title">Configurations to Review</div>
+            <ul class="detail-text">
+              <li>Window sizes and resizability</li>
+              <li>Orientation and device posture</li>
+              <li>Font scale where content reflow is relevant</li>
+            </ul>
+          </div>
+          <div>
+            <div class="side-card">
+              <div class="detail-section-title">Rule Context</div>
+              <div style="margin-bottom: 12px; font-weight: 600;">Android Manifest Rule • Activity Orientation Lock</div>
+              <div class="detail-section-title">Priority Score</div>
+              <div style="margin-bottom: 12px;"><strong>HIGH: High priority; direct constraint override or orientation lock.</strong></div>
+              <div class="detail-section-title">Confidence Rating</div>
+              <div style="margin-bottom: 12px;"><strong>HIGH: Direct, explicit, or overriding layout constraint declared without adaptive handling.</strong></div>
+              <div class="detail-section-title">File Location</div>
+              <div style="word-break: break-all; font-family: monospace; font-size: 12px;">app/src/main/AndroidManifest.xml</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="noMatchState" class="empty-state" style="display: none;">🔍 No findings match your current search or filter selection. Click 'Reset' to view all findings.</div>
+  </div>
+  <div class="footer">
+    <div><strong>Viewlint v2.0.0</strong> • Generated at 2026-12-02T00:00:00Z</div>
+    <div style="margin-top: 6px; opacity: 0.8;">Designed for Android Adaptive UI Quality Audit • Open Source on <a href="https://github.com/dev-vikas-soni/viewlint" style="color: var(--accent-blue); text-decoration: none; font-weight: 600;">GitHub</a></div>
+  </div>
+</div>
+<section class="dist-card report-intelligence"><h2>Report Intelligence</h2><h3>Root-cause groups</h3><ul>
+<li><strong>The activity declares a fixed screen orientation.</strong> — 1 finding(s); files: app/src/main/AndroidManifest.xml</li>
+</ul><h3>Configurations and evidence</h3><ul>
+<li>Compact phone — POTENTIAL; scenarios: none</li>
+<li>Font scale where content reflow is relevant — POTENTIAL; scenarios: none</li>
+<li>Orientation and device posture — POTENTIAL; scenarios: none</li>
+<li>Tablet landscape — PASSED; scenarios: tablet-landscape</li>
+<li>Window sizes and resizability — POTENTIAL; scenarios: none</li>
+</ul>
+<h3>Baseline risk delta</h3><p>Before: 0; after: 3; change: 3</p>
+</section>
+
+<script>
+  let activeSev = 'ALL';
+  let activeCat = 'ALL';
+  const totalCount = 1;
+  function toggleCard(index) {
+    const card = document.getElementById('card-' + index);
+    const header = card ? card.querySelector('.finding-header') : null;
+    if (card) {
+      const isOpen = card.classList.toggle('open');
+      if (header) header.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+    }
+  }
+  function toggleExpandAll(expand) {
+    document.querySelectorAll('.finding-card').forEach(card => {
+      if (card.style.display !== 'none') {
+        if (expand) card.classList.add('open'); else card.classList.remove('open');
+        const header = card.querySelector('.finding-header');
+        if (header) header.setAttribute('aria-expanded', expand ? 'true' : 'false');
+      }
+    });
+  }
+  function setFilter(type, value) {
+    if (type === 'sev') activeSev = value;
+    if (type === 'cat') activeCat = value;
+    document.querySelectorAll('.filter-btn[data-filter="' + type + '"]').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-val') === value);
+    });
+    applyFilters();
+  }
+  function resetFilters() {
+    document.getElementById('searchInput').value = '';
+    activeSev = 'ALL';
+    activeCat = 'ALL';
+    document.querySelectorAll('.filter-btn').forEach(btn => {
+      btn.classList.toggle('active', btn.getAttribute('data-val') === 'ALL');
+    });
+    applyFilters();
+  }
+  function applyFilters() {
+    const query = document.getElementById('searchInput').value.toLowerCase().trim();
+    const cards = document.querySelectorAll('.finding-card');
+    let visibleCount = 0;
+    cards.forEach(card => {
+      const sev = card.getAttribute('data-sev');
+      const cat = card.getAttribute('data-cat');
+      const search = card.getAttribute('data-search') || '';
+      const matchesSev = (activeSev === 'ALL' || sev === activeSev);
+      const matchesCat = (activeCat === 'ALL' || cat === activeCat);
+      const matchesQuery = (!query || search.includes(query));
+      if (matchesSev && matchesCat && matchesQuery) {
+        card.style.display = 'block';
+        visibleCount++;
+      } else {
+        card.style.display = 'none';
+      }
+    });
+    const counter = document.getElementById('matchingCount');
+    if (counter) counter.innerText = `Showing ${visibleCount} of ${totalCount} findings`;
+    const noMatchState = document.getElementById('noMatchState');
+    if (noMatchState) {
+      noMatchState.style.display = (visibleCount === 0 && cards.length > 0) ? 'block' : 'none';
+    }
+  }
+</script>
+</body>
+</html>

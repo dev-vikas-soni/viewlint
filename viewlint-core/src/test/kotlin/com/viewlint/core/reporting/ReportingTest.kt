@@ -56,7 +56,7 @@ class ReportingTest {
         assertTrue(json.contains("\"insight\""))
         assertTrue(json.contains("\"rootCause\""))
         assertTrue(json.contains("\"verificationSteps\""))
-        assertTrue(json.contains("toolVersion\": \"1.1.1\""))
+        assertTrue(json.contains("toolVersion\": \"2.0.0\""))
     }
 
 
@@ -105,7 +105,7 @@ class ReportingTest {
         assertTrue(html.contains("FF001"))
         assertTrue(html.contains("HIGH CONFIDENCE"))
         assertTrue(html.contains("HIGH PRIORITY"))
-        assertTrue(html.contains("Viewlint v1.1.1"))
+        assertTrue(html.contains("Viewlint v2.0.0"))
         assertTrue(html.contains("--bg-page: #F8FAFC"))
         assertTrue(html.contains("--bg-surface: #FFFFFF"))
         assertTrue(html.contains("Top Adaptive Risks"))
@@ -132,7 +132,7 @@ class ReportingTest {
         val sarif = SarifReportWriter.write(sampleReport)
         assertTrue(sarif.contains("sarif-schema-2.1.0.json"))
         assertTrue(sarif.contains("FF001"))
-        assertTrue(sarif.contains("1.1.1"))
+        assertTrue(sarif.contains("2.0.0"))
         assertTrue(sarif.contains("Remediation:"))
         assertTrue(sarif.contains("\"rootCause\":"))
         assertTrue(sarif.contains("\"verificationSteps\":"))

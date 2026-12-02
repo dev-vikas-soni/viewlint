@@ -16,6 +16,8 @@ import com.viewlint.core.ViewlintEngine
 import com.viewlint.core.module.ModuleAttribution
 import com.viewlint.core.qualitygate.QualityGateConfig
 import com.viewlint.core.qualitygate.QualityGateEvaluator
+import com.viewlint.core.qualitygate.QualityGateInput
+import com.viewlint.core.qualitygate.QualityGateInputAdapter
 import com.viewlint.core.reporting.ViewlintReport
 import com.viewlint.core.reporting.insights.FindingInsightEngine
 import com.viewlint.core.reporting.ViewlintReportMetadata
@@ -158,9 +160,8 @@ abstract class ViewlintTask : DefaultTask() {
     @get:PathSensitive(RELATIVE)
     abstract val baselineFiles: ConfigurableFileCollection
 
-    @get:Optional
     @get:OutputFile
-    abstract val qualityGateResultFile: RegularFileProperty
+    abstract val qualityGateInputFile: RegularFileProperty
 
     @get:Input
     abstract val deferQualityGateFailure: Property<Boolean>
@@ -387,8 +388,6 @@ abstract class ViewlintTask : DefaultTask() {
             rulePolicies = qgRulePolicies.getOrElse(emptyMap())
         )
 
-        val qualityGateResult = QualityGateEvaluator.evaluate(findings, score, qgConfig, baselineComparison)
-
         val summary = ViewlintSummary(
             totalFindings = findings.size,
             errorCount = findings.count { it.severity == Severity.ERROR },
@@ -406,7 +405,7 @@ abstract class ViewlintTask : DefaultTask() {
             summary = summary,
             findings = findings,
             score = score,
-            qualityGateResult = qualityGateResult,
+            qualityGateResult = null,
             baselineComparison = baselineComparison,
             modules = modules
         )
@@ -481,31 +480,22 @@ abstract class ViewlintTask : DefaultTask() {
                     println(String.format("%-20s %-8d %-8d %-8d", mod.moduleName, mod.score, mod.errorCount, mod.warningCount))
                 }
             }
-
-            println()
-            println("Quality Gate Status: ${if (qualityGateResult.passed) "PASSED" else "FAILED"}")
-            if (!qualityGateResult.passed) {
-                println("Failure Reasons:")
-                qualityGateResult.failedReasons.forEach { reason ->
-                    println("  - $reason")
-                }
-            }
             println("------------------------------------------------------")
         }
 
-        qualityGateResultFile.orNull?.asFile?.let { resultFile ->
-            resultFile.parentFile.mkdirs()
-            val encodedReasons = qualityGateResult.failedReasons.map { reason ->
-                java.util.Base64.getEncoder().encodeToString(reason.toByteArray(Charsets.UTF_8))
-            }
-            val resultLines = listOf(
-                variantName.getOrElse("project"),
-                qualityGateResult.passed.toString()
-            ) + encodedReasons
-            resultFile.writeText(resultLines.joinToString("\n", postfix = "\n"))
-        }
+        val qgInput = QualityGateInput(
+            schemaVersion = QualityGateInputAdapter.CURRENT_SCHEMA_VERSION,
+            variantName = variantName.getOrElse("project"),
+            findings = findings,
+            score = score,
+            config = qgConfig,
+            baselineComparison = baselineComparison
+        )
 
-        // Quality-gate failure is enforced by the dedicated lifecycle/evaluation task.
+        qualityGateInputFile.orNull?.asFile?.let { inputFile ->
+            inputFile.parentFile.mkdirs()
+            inputFile.writeText(QualityGateInputAdapter.toJson(qgInput))
+        }
     }
 
     private fun createVariantContext(root: Path, platformContext: PlatformContext): AndroidVariantContext? {
@@ -727,6 +717,59 @@ private fun invokeAgpOneArg(target: Any, methodName: String, argument: Any): Any
     return method.invoke(target, argument)
 }
 
+@DisableCachingByDefault(because = "Evaluates quality-gate policy against analysis gate input.")
+abstract class ViewlintQualityGateTask : DefaultTask() {
+
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val qualityGateInputFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val qualityGateResultFile: RegularFileProperty
+
+    @get:Input
+    abstract val variantName: Property<String>
+
+    @TaskAction
+    fun evaluate() {
+        val inputFile = qualityGateInputFile.orNull?.asFile
+        if (inputFile == null || !inputFile.isFile) {
+            throw GradleException(
+                "Viewlint quality-gate input is missing: " + (inputFile?.absolutePath ?: "unspecified") +
+                    ". Run the corresponding analysis task before evaluating the gate."
+            )
+        }
+
+        val input = try {
+            QualityGateInputAdapter.fromJson(inputFile.readText())
+        } catch (e: Exception) {
+            throw GradleException(
+                "Viewlint quality-gate input is malformed: " + inputFile.absolutePath + ". " + e.message,
+                e
+            )
+        }
+
+        val qualityGateResult = QualityGateEvaluator.evaluate(
+            input.findings,
+            input.score,
+            input.config,
+            input.baselineComparison
+        )
+
+        val resultFile = qualityGateResultFile.get().asFile
+        resultFile.parentFile.mkdirs()
+        val encodedReasons = qualityGateResult.failedReasons.map { reason ->
+            java.util.Base64.getEncoder().encodeToString(reason.toByteArray(Charsets.UTF_8))
+        }
+        val resultLines = listOf(
+            input.variantName,
+            qualityGateResult.passed.toString()
+        ) + encodedReasons
+        resultFile.writeText(resultLines.joinToString("\n", postfix = "\n"))
+    }
+}
+
 
 @DisableCachingByDefault(because = "Aggregates per-variant quality-gate outcomes after every variant report is produced.")
 abstract class ViewlintAggregateQualityGateTask : DefaultTask() {
@@ -739,27 +782,63 @@ abstract class ViewlintAggregateQualityGateTask : DefaultTask() {
     fun verify() {
         data class VariantFailure(val variant: String, val reasons: List<String>)
 
-        val failures = resultFiles.files
-            .filter { it.isFile }
-            .mapNotNull { file ->
+        // Missing or malformed outcomes must never be interpreted as a passing gate.
+        val outcomes = resultFiles.files
+            .sortedBy { it.absolutePath }
+            .map { file ->
+                if (!file.isFile) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is missing: " + file.absolutePath +
+                            ". Run the corresponding analysis task before evaluating the gate."
+                    )
+                }
+
                 val lines = file.readLines()
-                if (lines.size < 2 || lines[1].toBooleanStrictOrNull() != false) {
-                    null
-                } else {
-                    val reasons = lines.drop(2).map { encoded ->
+                if (lines.size < 2 || lines[0].isBlank()) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is malformed: " + file.absolutePath +
+                            ". Expected a variant name and a boolean outcome."
+                    )
+                }
+
+                val passed = lines[1].toBooleanStrictOrNull()
+                    ?: throw GradleException(
+                        "Viewlint quality-gate result is malformed: " + file.absolutePath +
+                            ". Expected true or false as the second line."
+                    )
+
+                val reasons = try {
+                    lines.drop(2).filter { it.isNotBlank() }.map { encoded ->
                         String(java.util.Base64.getDecoder().decode(encoded), Charsets.UTF_8)
                     }
-                    VariantFailure(lines[0], reasons)
+                } catch (exception: IllegalArgumentException) {
+                    throw GradleException(
+                        "Viewlint quality-gate result contains an invalid Base64 failure reason: " +
+                            file.absolutePath,
+                        exception
+                    )
                 }
-            }
-            .sortedBy { it.variant }
 
+                if (passed && reasons.isNotEmpty()) {
+                    throw GradleException(
+                        "Viewlint quality-gate result is inconsistent: a passing outcome contains " +
+                            "failure reasons in " + file.absolutePath
+                    )
+                }
+
+                if (passed) null else VariantFailure(
+                    lines[0],
+                    reasons.ifEmpty { listOf("Analysis reported a failed gate without a failure reason.") }
+                )
+            }
+
+        val failures = outcomes.filterNotNull().sortedBy { it.variant }
         if (failures.isNotEmpty()) {
             val message = buildString {
-                appendLine("Viewlint aggregate quality gate failed for ${failures.size} variant(s).")
+                appendLine("Viewlint aggregate quality gate failed for " + failures.size + " variant(s).")
                 failures.forEach { failure ->
-                    appendLine("Variant: ${failure.variant}")
-                    failure.reasons.forEach { reason -> appendLine("  - $reason") }
+                    appendLine("Variant: " + failure.variant)
+                    failure.reasons.forEach { reason -> appendLine("  - " + reason) }
                 }
             }.trimEnd()
             throw GradleException(message)
@@ -879,15 +958,33 @@ class ViewlintPlugin : Plugin<Project> {
             task.description = "Performs the authoritative ViewLint analysis and writes reports."
             configureTask(task)
             task.deferQualityGateFailure.set(true)
-            task.qualityGateResultFile.set(
-                project.layout.buildDirectory.file("intermediates/viewlint/quality-gate/project.txt")
+            task.qualityGateInputFile.set(
+                project.layout.buildDirectory.file("intermediates/viewlint/gate-input/project.json")
             )
+        }
+
+        val projectGateTask = project.tasks.register("viewlintQualityGateProject", ViewlintQualityGateTask::class.java) { task ->
+            task.group = "verification"
+            task.description = "Evaluates ViewLint quality-gate results produced by project analysis."
+            task.variantName.set("project")
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            task.qualityGateResultFile.set(project.layout.buildDirectory.file("intermediates/viewlint/quality-gate/project.txt"))
+        }
+
+        aggregateQualityGateTask.configure {
+            it.resultFiles.from(projectGateTask.flatMap { gate -> gate.qualityGateResultFile })
+        }
+
+        val qualityGateTask = project.tasks.register("viewlintQualityGate") { task ->
+            task.group = "verification"
+            task.description = "Evaluates ViewLint quality-gate results produced by analysis."
+            task.dependsOn(projectGateTask, aggregateQualityGateTask)
         }
 
         val taskProvider = project.tasks.register("viewlint") { task ->
             task.group = "verification"
             task.description = "Runs ViewLint analysis and evaluates its quality gate."
-            task.dependsOn(analysisTask, "viewlintQualityGate")
+            task.dependsOn(analysisTask, qualityGateTask)
         }
 
         val reportTask = project.tasks.register("viewlintReport") { task ->
@@ -902,15 +999,6 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(taskProvider, runtimeAggregateTask)
         }
 
-        val qualityGateTask = project.tasks.register("viewlintQualityGate") { task ->
-            task.group = "verification"
-            task.description = "Evaluates ViewLint quality-gate results produced by analysis."
-            task.dependsOn(analysisTask, aggregateQualityGateTask)
-        }
-        aggregateQualityGateTask.configure {
-            it.resultFiles.from(analysisTask.flatMap { analysis -> analysis.qualityGateResultFile })
-        }
-
         project.tasks.register("viewlintBaseline") { task ->
             task.group = "verification"
             task.description = "Generates or updates ViewLint baseline file."
@@ -919,6 +1007,10 @@ class ViewlintPlugin : Plugin<Project> {
 
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
             project.pluginManager.withPlugin(pluginId) {
+                analysisTask.configure { it.enabled = false }
+                projectGateTask.configure { it.enabled = false }
+                aggregateQualityGateTask.configure { it.resultFiles.setFrom(emptyList<File>()) }
+
                 // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
                 // Resolve the public AGP API from AGP's own classloader instead of packaging
                 // a second copy of gradle-api in ViewLint's plugin classpath.
@@ -996,8 +1088,8 @@ class ViewlintPlugin : Plugin<Project> {
                         configureTask(task)
                         task.variantName.set(variantName)
                         task.deferQualityGateFailure.set(true)
-                        task.qualityGateResultFile.set(
-                            project.layout.buildDirectory.file("intermediates/viewlint/quality-gate/$variantName.txt")
+                        task.qualityGateInputFile.set(
+                            project.layout.buildDirectory.file("intermediates/viewlint/gate-input/$variantName.json")
                         )
                         task.variantBuildType.set(buildType.orEmpty())
                         task.variantProductFlavors.set(
@@ -1023,9 +1115,20 @@ class ViewlintPlugin : Plugin<Project> {
                             ))
                         }
                     }
+
+                    val variantGateTask = project.tasks.register("viewlintQualityGate$suffix", ViewlintQualityGateTask::class.java) { task ->
+                        task.group = "verification"
+                        task.description = "Evaluates ViewLint quality-gate results for variant '$variantName'."
+                        task.variantName.set(variantName)
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        task.qualityGateResultFile.set(
+                            project.layout.buildDirectory.file("intermediates/viewlint/quality-gate/$variantName.txt")
+                        )
+                    }
+
                     aggregateQualityGateTask.configure {
-                        it.dependsOn(variantTask)
-                        it.resultFiles.from(variantTask.flatMap { variant -> variant.qualityGateResultFile })
+                        it.dependsOn(variantGateTask)
+                        it.resultFiles.from(variantGateTask.flatMap { gate -> gate.qualityGateResultFile })
                     }
                     analysisTask.configure {
                         it.enabled = false

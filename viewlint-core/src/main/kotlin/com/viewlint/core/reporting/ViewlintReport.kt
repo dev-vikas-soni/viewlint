@@ -31,7 +31,7 @@ data class ViewlintReportMetadata(
     val variantContext: AndroidVariantContext? = null
 ) {
     companion object {
-        const val VIEWLINT_VERSION = "1.1.1"
+        const val VIEWLINT_VERSION = "2.0.0"
     }
 }
 
