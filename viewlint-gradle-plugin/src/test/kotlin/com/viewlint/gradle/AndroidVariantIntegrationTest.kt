@@ -10,12 +10,12 @@ import java.nio.file.Files
 class AndroidVariantIntegrationTest {
 
     @Test
-    fun `supports AGP 8.13.2 with Gradle 8.13`() {
+    fun `supports AGP 8_13_2 with Gradle 8_13`() {
         verifyVariantIsolation(agpVersion = "8.13.2", gradleVersion = "8.13")
     }
 
     @Test
-    fun `supports AGP 8.7.3 with Gradle 8.9`() {
+    fun `supports AGP 8_7_3 with Gradle 8_9`() {
         verifyVariantIsolation(agpVersion = "8.7.3", gradleVersion = "8.9")
     }
 
