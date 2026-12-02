@@ -1,6 +1,7 @@
 package com.viewlint.core.reporting.html
 
 import com.viewlint.core.reporting.ViewlintReport
+import com.viewlint.core.reporting.insights.FindingInsightEngine
 
 object HtmlReportWriter {
 
@@ -395,19 +396,8 @@ object HtmlReportWriter {
                     else -> "COMPOSE"
                 }
 
-                val adaptiveImpact = when (finding.ruleId) {
-                    "FF001" -> "Explicit orientation locks cause letterboxing, pillarboxing, or broken window resizing when users rotate devices, fold/unfold foldables, or enter split-screen mode."
-                    "FF002" -> "Fixed aspect-ratio limits prevent activities from scaling across wide foldable inner displays or multi-window splits."
-                    "FF003" -> "Hardcoded root widths in XML layouts stop views from expanding to fill tablet or desktop window boundaries."
-                    "FF004" -> "Large hardcoded dp bounds on non-scrolling views risk clipping or layout truncation on smaller or split window sizes."
-                    "FF005" -> "Complex layout hierarchies lacking adaptive qualifiers (-w600dp, -land) miss opportunities for multi-pane tablet layouts."
-                    "FF006" -> "Absolute positioning locks views to hardcoded X/Y coordinates, breaking view alignment when screen sizes change."
-                    "FF007" -> "Fixed composable size modifiers constrain content panels across variable window sizes, risking clipped content."
-                    "FF008" -> "Required size modifiers override parent incoming constraints, forcing exact bounds that ignore window boundaries."
-                    "FF009" -> "Complex screen composables lacking WindowSizeClass or responsive branching may render unadapted single-column layouts on tablets."
-                    "FF010" -> "Combining fixed width and height modifiers locks component boundaries in both dimensions, preventing responsive reflow."
-                    else -> "Fixed layout constraints hinder responsive screen adaptation across varied Android form factors."
-                }
+                val insight = FindingInsightEngine.enrich(finding)
+                val adaptiveImpact = escapeHtml(insight.userImpact)
 
                 val confidenceExplanation = when (finding.confidence.name) {
                     "HIGH" -> "HIGH: Direct, explicit, or overriding layout constraint declared without adaptive handling."
@@ -461,8 +451,22 @@ object HtmlReportWriter {
                 sb.append("            <div class=\"detail-section-title\">Why This Affects Adaptive UI</div>\n")
                 sb.append("            <div class=\"detail-text\">$adaptiveImpact</div>\n")
 
+                sb.append("            <div class=\"detail-section-title\">Root Cause</div>\n")
+                sb.append("            <div class=\"detail-text\">${escapeHtml(insight.rootCause)}</div>\n")
                 sb.append("            <div class=\"detail-section-title\">Recommended Action</div>\n")
-                sb.append("            <div class=\"remediation-box\">💡 <strong>Remediation:</strong> ${escapeHtml(finding.remediation)}</div>\n")
+                sb.append("            <div class=\"remediation-box\">💡 <strong>Recommended change:</strong> ${escapeHtml(insight.recommendedAction)}</div>\n")
+                sb.append("            <div class=\"detail-section-title\">How to Verify</div>\n")
+                sb.append("            <ol class=\"detail-text\">\n")
+                insight.verificationSteps.forEach { step ->
+                    sb.append("              <li>${escapeHtml(step)}</li>\n")
+                }
+                sb.append("            </ol>\n")
+                sb.append("            <div class=\"detail-section-title\">Configurations to Review</div>\n")
+                sb.append("            <ul class=\"detail-text\">\n")
+                insight.affectedConfigurations.forEach { configuration ->
+                    sb.append("              <li>${escapeHtml(configuration)}</li>\n")
+                }
+                sb.append("            </ul>\n")
                 sb.append("          </div>\n")
 
                 sb.append("          <div>\n")

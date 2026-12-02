@@ -1,6 +1,7 @@
 package com.viewlint.core.reporting.sarif
 
 import com.viewlint.core.reporting.ViewlintReport
+import com.viewlint.core.reporting.insights.FindingInsightEngine
 
 object SarifReportWriter {
 
@@ -13,8 +14,8 @@ object SarifReportWriter {
         sb.append("    {\n")
         sb.append("      \"tool\": {\n")
         sb.append("        \"driver\": {\n")
-        sb.append("          \"name\": \"${report.metadata.toolName}\",\n")
-        sb.append("          \"version\": \"${report.metadata.toolVersion}\",\n")
+        sb.append("          \"name\": \"${escapeJson(report.metadata.toolName)}\",\n")
+        sb.append("          \"version\": \"${escapeJson(report.metadata.toolVersion)}\",\n")
         sb.append("          \"rules\": [\n")
 
         val uniqueRules = report.findings.map { it.ruleId }.distinct().sorted()
@@ -48,12 +49,32 @@ object SarifReportWriter {
             }
             val relativePath = normalizePath(finding.file)
             val fingerprint = "${finding.ruleId}:${finding.file}:${finding.evidence}".hashCode().toUInt().toString(16)
+            val insight = FindingInsightEngine.enrich(finding)
 
             sb.append("        {\n")
             sb.append("          \"ruleId\": \"${escapeJson(finding.ruleId)}\",\n")
             sb.append("          \"level\": \"$level\",\n")
             sb.append("          \"message\": {\n")
             sb.append("            \"text\": \"${escapeJson(finding.message)} Remediation: ${escapeJson(finding.remediation)}\"\n")
+            sb.append("          },\n")
+            sb.append("          \"properties\": {\n")
+            sb.append("            \"confidence\": \"${finding.confidence.name}\",\n")
+            sb.append("            \"priority\": \"${finding.priority.name}\",\n")
+            sb.append("            \"rootCause\": \"${escapeJson(insight.rootCause)}\",\n")
+            sb.append("            \"userImpact\": \"${escapeJson(insight.userImpact)}\",\n")
+            sb.append("            \"recommendedAction\": \"${escapeJson(insight.recommendedAction)}\",\n")
+            sb.append("            \"verificationSteps\": [")
+            insight.verificationSteps.forEachIndexed { stepIndex, step ->
+                if (stepIndex > 0) sb.append(", ")
+                sb.append("\"${escapeJson(step)}\"")
+            }
+            sb.append("],\n")
+            sb.append("            \"affectedConfigurations\": [")
+            insight.affectedConfigurations.forEachIndexed { configIndex, configuration ->
+                if (configIndex > 0) sb.append(", ")
+                sb.append("\"${escapeJson(configuration)}\"")
+            }
+            sb.append("]\n")
             sb.append("          },\n")
             sb.append("          \"partialFingerprints\": {\n")
             sb.append("            \"primaryLocationLineHash\": \"$fingerprint\"\n")
@@ -94,8 +115,8 @@ object SarifReportWriter {
         return normalized
     }
 
-    private fun escapeJson(input: String): String {
-        return input
+    private fun escapeJson(input: String): String =
+        input
             .replace("\\", "\\\\")
             .replace("\"", "\\\"")
             .replace("\b", "\\b")
@@ -103,5 +124,4 @@ object SarifReportWriter {
             .replace("\n", "\\n")
             .replace("\r", "\\r")
             .replace("\t", "\\t")
-    }
 }
