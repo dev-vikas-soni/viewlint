@@ -4,7 +4,7 @@
 
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
+    id("io.github.dev-vikas-soni.viewlint") version "2.0.0"
 }
 ```
 
@@ -19,6 +19,8 @@ To run it through the normal verification lifecycle, keep `runOnCheck = true` (t
 ```bash
 ./gradlew check
 ```
+
+The `viewlint` lifecycle task runs analysis and then enforces the configured quality gate. Use `viewlintReport` when you want reports without gate enforcement, or `viewlintQualityGate` when you want an explicit gate step.
 
 ## 3. Open the report
 

@@ -2,9 +2,9 @@
 
 **A practical guide to finding and reducing Android adaptive-UI risks**
 
-This manual is written for Android developers using Kotlin DSL or Groovy DSL. It starts with a first successful analysis, then explains how to interpret findings, adopt ViewLint safely in an existing app, configure CI, and use the optional runtime workflow available in the repository's main branch.
+This manual is written for Android developers using Kotlin DSL or Groovy DSL. It starts with a first successful analysis, then explains how to interpret findings, adopt ViewLint safely in an existing app, configure CI, and use the optional runtime workflow.
 
-> **Version boundary:** The examples in the static-analysis chapters describe the published 1.1.1 plugin behavior unless stated otherwise. The runtime, visual-evidence, and CI-runtime chapters describe capabilities merged to the repository's main branch. They must not be assumed to exist in a published plugin artifact until a release containing them is published. The planned 2.0.0 release must be validated and published before its coordinates are advertised as available.
+> **Version:** These instructions target the published ViewLint 2.0.0 plugin. Runtime execution and visual-evidence workflows remain explicitly opt-in and require configured emulator infrastructure.
 
 ## 1. What ViewLint does
 
@@ -45,7 +45,7 @@ The following is the currently published coordinate documented by this repositor
 
 ```kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
+    id("io.github.dev-vikas-soni.viewlint") version "2.0.0"
 }
 ```
 
@@ -53,7 +53,7 @@ plugins {
 
 ```groovy
 plugins {
-    id 'io.github.dev-vikas-soni.viewlint' version '1.1.1'
+    id 'io.github.dev-vikas-soni.viewlint' version '2.0.0'
 }
 ```
 
@@ -87,7 +87,7 @@ To run the normal Gradle verification lifecycle:
 ./gradlew check
 ```
 
-The `viewlint` task is wired into `check` by default when `runOnCheck` is enabled. If your project has multiple Android variants, ViewLint schedules variant-scoped analysis through the Android Gradle Plugin integration.
+The `viewlint` lifecycle task runs analysis and quality-gate enforcement when `runOnCheck` is enabled. For Android projects, ViewLint schedules variant-scoped analysis through the Android Gradle Plugin integration.
 
 ### Where are the reports?
 
@@ -129,7 +129,7 @@ Do not silence a finding solely to make the report green. If the rule is wrong f
 
 ## 6. What the built-in rules cover
 
-ViewLint 1.1.1 documents eleven built-in rules:
+ViewLint 2.0.0 includes eleven built-in rules:
 
 | Rule | Area | What it looks for |
 |---|---|---|
@@ -400,7 +400,7 @@ The main-branch task names are:
 
 Before running, confirm that the intended emulator is booted and that the configured APK, application ID, plan, and driver provider match the app under test.
 
-## 13. Optional screenshot and hierarchy evidence (main branch)
+## 13. Optional screenshot and hierarchy evidence
 
 When `captureVisualEvidence` is enabled, the runtime workflow can capture:
 
@@ -419,7 +419,7 @@ Important limitations:
 - UIAutomator hierarchy is not a complete Compose semantics or accessibility tree.
 - A screenshot does not prove interaction behavior, accessibility, or correctness across all device configurations.
 
-The M6 implementation still requires developer-controlled emulator validation. Treat the resulting evidence as one input to review, alongside UI tests and manual/device verification.
+Emulator-backed execution and evidence capture must be validated on a developer-controlled device. Treat the resulting evidence as one input to review, alongside UI tests and manual/device verification.
 
 ## 14. Custom rules
 
@@ -512,7 +512,7 @@ No findings means no configured rule matched the scanned inputs; it does not mea
 - [ ] Validate important screens on representative phones, tablets, foldables, orientations, and font scales.
 - [ ] Treat runtime and screenshot evidence as separate, opt-in validation—not a replacement for UI tests or accessibility testing.
 
-## 17. Further reading
+## 17. Further reading\n\n- [2.0.0 migration guide](../release/M10_MIGRATION.md)\n- [2.0.0 release notes](../release/V2.0.0_RELEASE_NOTES.md)
 
 - [Installation](installation.md)
 - [Quickstart](quickstart.md)

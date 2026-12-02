@@ -5,9 +5,20 @@
 
 **Adaptive Android UI risk analysis with static source inspection and opt-in runtime verification.**
 
-ViewLint is a Gradle plugin for identifying source-level patterns that can make interfaces less adaptable across phones, tablets, foldables, and resizable windows. Static analysis reports findings with source locations, evidence, confidence, and remediation guidance. The repository's main branch also contains an optional local-emulator workflow for executing explicitly selected scenarios and collecting screenshot and hierarchy evidence.
+ViewLint is a Gradle plugin for identifying source-level patterns that can make interfaces less adaptable across phones, tablets, foldables, and resizable windows. Static analysis reports findings with source locations, evidence, confidence, and remediation guidance. Optional runtime verification executes explicitly selected scenarios on a developer-controlled emulator and collects visual and hierarchy evidence.
 
 > Static findings, planned scenarios, executed scenarios, and visual comparisons are separate evidence types. A clean static report does not prove runtime correctness, and a captured screenshot is not an accessibility or interaction assertion.
+
+## ViewLint 2.0.0
+
+**2.0.0 is published to the Gradle Plugin Portal.** This release completes the M10 production-readiness work, including quality-gate policy isolation, Gradle task ownership, report-only execution, deterministic gate artifacts, and stronger consumer/build validation.
+
+- Plugin ID: `io.github.dev-vikas-soni.viewlint`
+- Version: `2.0.0`
+- [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint)
+- Git tag: `v2.0.0`
+
+See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [migration guide](docs/release/M10_MIGRATION.md), and [changelog](CHANGELOG.md).
 
 ## What it checks
 
@@ -16,26 +27,11 @@ ViewLint is a Gradle plugin for identifying source-level patterns that can make 
 | Android manifests | Orientation restrictions, aspect-ratio restrictions, and disabled resizability (FF001, FF002, FF011), interpreted with available variant platform context |
 | XML layouts | Fixed root dimensions, large fixed inner dimensions, missing qualified layout variants, and absolute positioning (FF003–FF006) |
 | Jetpack Compose | Fixed dimensions, restrictive required-size modifiers, missing recognized adaptive cues, and restrictive modifier combinations (FF007–FF010) |
-| Semantic analysis | Independent XML/Compose parsers project source facts into an internal semantic UI model; Compose FF007 consumes semantic nodes |
 | Android build context | AGP variant tasks, merged manifests, target/compile SDK metadata, build type, flavors, source-manifest provenance, and variant-scoped source discovery |
-| Static reports and CI | Console, JSON, HTML, SARIF 2.1.0, baselines, isolated variant baselines, and quality gates |
-| Optional runtime verification (main branch) | Explicit M4 scenario plans, local ADB emulator execution, developer-authored scenario drivers, install/launch/cleanup, screenshot and UIAutomator hierarchy evidence, pixel comparison, and optional source/runtime correlation |
+| Static reports and CI | Console, JSON, HTML, SARIF 2.1.0, baselines, isolated variant baselines, and independent quality gates |
+| Optional runtime verification | Explicit scenario plans, local ADB emulator execution, developer-authored scenario drivers, screenshots, UIAutomator hierarchy evidence, and deterministic pixel comparison |
 
 See the [rule catalog](docs/rules/README.md) for rule details and limitations.
-
-## Release and branch boundaries
-
-The documented published plugin version is **1.1.1**. The 1.1.1 release coordinate below provides the static-analysis capability shipped in that release. The repository's main branch has additional merged work for variant-aware analysis, scenario planning, and opt-in runtime/visual verification. Do not assume main-branch features are available from the published 1.1.1 artifact.
-
-M5, M6, and M7 implementation work is merged to main. Developer-controlled emulator acceptance for runtime execution and visual evidence, and execution of the reusable runtime action on a configured self-hosted emulator runner, remain separate validation gates. The M8 Paparazzi/Roborazzi import proposal was closed without merging and is not a main-branch capability. See [ROADMAP.md](ROADMAP.md).
-
-## Requirements and compatibility
-
-The plugin targets Java 17 bytecode. The checked-in TestKit suite explicitly verifies AGP 8.7.3 with Gradle 8.9 and AGP 8.13.2 with Gradle 8.13. CI runs the repository suite on JDK 17 and JDK 21. These tested points do not guarantee every Gradle/AGP/JDK/Kotlin Gradle Plugin combination. See [compatibility notes](docs/engineering/compatibility.md).
-
-## User manual
-
-New to ViewLint? Start with the [complete user manual](docs/getting-started/USER_MANUAL.md), which walks through installation, first analysis, findings, configuration, baselines, quality gates, CI, runtime verification boundaries, and troubleshooting.
 
 ## Install
 
@@ -43,7 +39,7 @@ Kotlin DSL:
 
 ~~~kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
+    id("io.github.dev-vikas-soni.viewlint") version "2.0.0"
 }
 ~~~
 
@@ -51,11 +47,11 @@ Groovy DSL:
 
 ~~~groovy
 plugins {
-    id 'io.github.dev-vikas-soni.viewlint' version '1.1.1'
+    id 'io.github.dev-vikas-soni.viewlint' version '2.0.0'
 }
 ~~~
 
-This is the published release coordinate. Check the [changelog](CHANGELOG.md) and [roadmap](ROADMAP.md) before assuming a capability merged to main is included in that release.
+The plugin is available from the [Gradle Plugin Portal](https://plugins.gradle.org/plugin/io.github.dev-vikas-soni.viewlint).
 
 ## Run static analysis
 
@@ -63,20 +59,28 @@ This is the published release coordinate. Check the [changelog](CHANGELOG.md) an
 ./gradlew viewlint
 ~~~
 
-The plugin also registers viewlintReport, viewlintQualityGate, and viewlintBaseline. On Android projects, public aggregate tasks schedule variant analyses. On non-Android Gradle projects, the project-level analysis path remains available. When enabled and runOnCheck are true, viewlint is wired into check.
+The plugin also registers `viewlintReport`, `viewlintQualityGate`, and `viewlintBaseline`. On Android projects, public aggregate tasks schedule variant analyses. On non-Android Gradle projects, the project-level analysis path remains available. When enabled and `runOnCheck` is true, `viewlint` is wired into `check`.
 
-Reports are written under build/reports/viewlint/; Android variant reports are isolated by variant name.
+Reports are written under `build/reports/viewlint/`; Android variant reports are isolated by variant name.
 
-## Optional runtime verification on main
+## Understand the 2.0.0 task model
 
-Runtime execution is explicitly requested and requires a configured local Android emulator, an APK, a selected M4 scenario plan, and a developer-authored ScenarioDriver provider. It is not automatically attached to check or assemble.
+| Task | Purpose |
+|---|---|
+| `viewlint` | Runs analysis/report generation and then enforces quality-gate policy |
+| `viewlintReport` | Generates reports without evaluating or enforcing quality-gate policy |
+| `viewlintQualityGate` | Explicit quality-gate entry point |
+| `viewlintBaseline` | Creates or updates baseline data |
 
-The main-branch tasks are:
-- viewlintRuntime: aggregate runtime task.
-- viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug): runtime task associated with an Android application variant.
-- viewlintVerify: explicitly combines static analysis and runtime verification.
+The analysis task owns source discovery, rule execution, scoring, baseline comparison, report serialization, and deterministic gate-input artifacts. Dedicated gate tasks consume those artifacts and own policy evaluation. This keeps report generation independent from gate enforcement.
 
-Runtime configuration is exposed through viewlintRuntimeConfig; drivers are supplied through viewlintRuntimeDrivers using Java ServiceLoader. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), and [M7 CI integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md). Emulator execution must be validated on a developer-controlled device; hosted CI does not imply an emulator is available.
+See the [2.0.0 migration guide](docs/release/M10_MIGRATION.md) for task behavior, outputs, and adoption guidance.
+
+## Optional runtime verification
+
+Runtime execution is explicitly requested and requires a configured local Android emulator, an APK, a selected scenario plan, and a developer-authored `ScenarioDriver` provider. It is not automatically attached to `check` or `assemble`.
+
+Runtime and visual verification are separate from the static analysis path. Emulator-backed smoke validation remains environment-dependent; do not interpret a skipped emulator job as a passing runtime test. See [runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), and [runtime smoke instructions](samples/runtime-smoke/README.md).
 
 ## Configure static analysis
 
@@ -105,39 +109,41 @@ For the full static and runtime DSL, read the [configuration reference](docs/con
 
 The HTML report is an offline interactive report. JSON is intended for downstream tooling. SARIF 2.1.0 can be uploaded to supported code-scanning services. The adaptive UI score is a static-analysis prioritization metric, not a runtime correctness or device-coverage score.
 
-For gradual adoption, configure failOn = "NEW" and review the generated baseline. Android variants use separate baseline files derived from the configured path. Aggregate Android gate failures are reported after variant reports have been produced.
+For gradual adoption, configure `failOn = "NEW"` and review the generated baseline. Android variants use separate baseline files derived from the configured path. Aggregate Android gate failures are reported after variant reports have been produced.
 
 Read [reporting](docs/guides/reporting.md), [baselines](docs/guides/baseline.md), and [quality gates](docs/guides/quality-gates.md).
 
 ## Custom rules
 
-ViewLint exposes a public SPI in viewlint-api. Providers are discovered with Java ServiceLoader from dependencies declared on viewlintRules. See the [custom rule guide](docs/custom-rules.md) and [sample provider](samples/custom-rules). Custom rule code executes inside the Gradle build process; only add dependencies from sources you trust.
+ViewLint exposes a public SPI in `viewlint-api`. Providers are discovered with Java ServiceLoader from dependencies declared on `viewlintRules`. See the [custom rule guide](docs/custom-rules.md) and [sample provider](samples/custom-rules). Custom rule code executes inside the Gradle build process; only add dependencies from sources you trust.
 
 ## Architecture
 
-- viewlint-api: public rule and finding contracts.
-- viewlint-core: analysis context, engine, baselines, scoring, quality gates, and report writers.
-- viewlint-runtime: runtime-neutral execution contracts, local ADB adapter, scenario execution, and visual evidence implementation.
-- viewlint-analyzer: manifest, XML, and Compose source analyzers, semantic model, and built-in rules.
-- viewlint-gradle-plugin: Gradle extension, static and runtime tasks, AGP variant integration, source discovery, platform metadata, and custom-rule classpath.
-- samples:custom-rules: example provider.
+- `viewlint-api`: public rule and finding contracts.
+- `viewlint-core`: analysis context, engine, baselines, scoring, quality gates, and report writers.
+- `viewlint-runtime`: runtime-neutral execution contracts, local ADB adapter, scenario execution, and visual evidence implementation.
+- `viewlint-analyzer`: manifest, XML, and Compose source analyzers, semantic model, and built-in rules.
+- `viewlint-gradle-plugin`: Gradle extension, static and runtime tasks, AGP variant integration, source discovery, platform metadata, and custom-rule classpath.
+- `samples/custom-rules`: example provider.
 
 See [architecture](docs/architecture/README.md), [semantic UI model](docs/architecture/SEMANTIC_UI_MODEL.md), and [M3 variant context](docs/architecture/M3_VARIANT_CONTEXT.md).
+
+## Compatibility
+
+The plugin targets Java 17 bytecode. The checked-in consumer suite explicitly verifies selected AGP/Gradle combinations; these tested points do not guarantee every combination. See [compatibility notes](docs/engineering/compatibility.md).
 
 ## Scope and limitations
 
 - Static analysis is heuristic; it cannot establish actual rendering, text clipping, accessibility behavior, or runtime navigation outcomes.
 - Kotlin analysis is source-based, not compiler-backed type resolution or full data-flow analysis.
 - XML parsing does not reproduce all AAPT2/runtime resource-selection behavior.
-- Android analysis uses AGP variant inputs and merged manifests where available; the project-level path remains available outside Android variants.
-- The semantic UI model is internal. Compose FF007 consumes semantic nodes; do not assume every built-in rule has migrated.
 - Runtime verification executes only explicitly selected scenarios with explicitly registered drivers against a selected local emulator. It is not automatic UI crawling or exhaustive device coverage.
 - Screenshot comparison is deterministic pixel comparison, not perceptual similarity or layout normalization. Hierarchy capture is not a complete Compose semantics or accessibility tree.
 - A clean report means no configured rule matched the scanned inputs, not that the app is universally adaptive.
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for merged milestones, outstanding emulator acceptance, the published-release boundary, and the status of the unmerged M8 proposal.
+See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction.
 
 ## Contribute
 

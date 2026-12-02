@@ -1,65 +1,64 @@
 # M10 closeout — acceptance contract
 
-<<<<<<< HEAD
-**Status:** Completed on branch `m10/complete-production-readiness`. All implementation and automated validation tasks are complete. Release status remains **HOLD** pending explicit approval.
+**Status:** M10 implementation merged and ViewLint 2.0.0 published on December 2, 2026.  
+**Release:** [2.0.0 release record](../release/V2.0.0_RELEASE_CHECKLIST.md)  
+**Boundary:** Publication completion does not imply that optional emulator-backed runtime acceptance was executed.
 
-## 1. Gate evaluation ownership (P0) — PASSED
+## 1. Quality-gate evaluation ownership — PASSED
 
 ### Achieved architecture
 
-- The analysis task (`ViewlintTask` / `viewlintAnalyze` / `viewlint<Variant>`) owns source discovery, rule execution, normalized findings, score calculation, baseline comparison, and report serialization.
-- Analysis tasks do not call `QualityGateEvaluator.evaluate` and set `qualityGateResult = null` in reports.
-- Analysis tasks emit a deterministic, versioned gate-input artifact (`QualityGateInput` serialized via `QualityGateInputAdapter`) at `build/intermediates/viewlint/gate-input/<variant>.json` containing schema version, variant name, findings, score, quality gate config, and baseline comparison data.
-- Dedicated gate tasks (`ViewlintQualityGateTask` per variant/project and `ViewlintAggregateQualityGateTask`) consume gate-input artifacts and are the only tasks that call `QualityGateEvaluator.evaluate`.
-- Gate evaluation writes a deterministic result artifact at `build/intermediates/viewlint/quality-gate/<variant>.txt`.
-- `ViewlintAggregateQualityGateTask` consumes those result artifacts and fails with variant-qualified failure reasons if any variant fails.
-- `viewlintReport` generates reports without evaluating or enforcing quality-gate policy and succeeds even when findings violate quality-gate limits.
-- `viewlint` and `viewlintQualityGate` evaluate quality-gate policy via gate tasks and fail when policy is violated.
+- Analysis tasks own source discovery, rule execution, normalized findings, score calculation, baseline comparison, and report serialization.
+- Analysis tasks emit a deterministic, versioned gate-input artifact (`QualityGateInput`) at `build/intermediates/viewlint/gate-input/<variant>.json`.
+- Dedicated gate tasks consume gate-input artifacts and are the only tasks that call `QualityGateEvaluator.evaluate`.
+- Gate evaluation writes deterministic result artifacts under `build/intermediates/viewlint/quality-gate/`.
+- The aggregate gate consumes project/variant results and reports variant-qualified failure reasons.
+- `viewlintReport` generates reports without evaluating or enforcing quality-gate policy.
+- `viewlint` and `viewlintQualityGate` enforce policy through the dedicated gate tasks.
 
-### Verified tests
+### Verification
 
-- `QualityGateInputAdapterTest`: Roundtrip serialization, deserialization, empty input rejection, malformed JSON rejection, schema version validation.
-- `ViewlintPluginTest`: `viewlintReport succeeds when quality gate policy fails`, `viewlintQualityGate` failing when policy fails, malformed gate input rejection, malformed gate result rejection, UP-TO-DATE re-execution, configuration cache reuse (`Configuration cache entry reused`).
+- Adapter tests cover roundtrip serialization, empty input rejection, malformed JSON rejection, and schema-version validation.
+- TestKit covers report-only success when policy fails, gate failure behavior, malformed artifacts, UP-TO-DATE re-execution, and configuration-cache reuse.
+- Parallel multi-module behavior and second-invocation task outcomes are covered by the release-head test suite.
 
-## 2. Rule accuracy and human review (P1) — PASSED
+## 2. Rule quality and human review — PASSED
 
-- All positive, negative, boundary, and adversarial fixtures for FF001–FF011 re-executed and passed on JDK 17 and JDK 21.
-- Human review sign-off completed and recorded in [M10_RULE_REVIEW.md](../engineering/M10_RULE_REVIEW.md) against pinned real-repository examples (Sunflower, NowInAndroid, I/O Sched, Architecture Components, Adaptive Apps Samples).
+- Positive, negative, boundary, and adversarial fixtures for FF001–FF011 were re-executed on JDK 17 and JDK 21.
+- Human review dispositions for representative findings and recommendations are recorded in [M10 rule review](../engineering/M10_RULE_REVIEW.md).
+- Fixture results are not presented as production-wide precision/recall measurements.
 
-## 3. Report goldens (P1) — PASSED
+## 3. Deterministic report goldens — PASSED
 
-- Deterministic JSON, HTML, and SARIF report goldens generated from the fixed fixture and timestamp `2026-12-02T00:00:00Z`.
-- Checked in complete output golden files under `viewlint-core/src/test/resources/golden/` (`golden-report.json`, `golden-report.html`, `golden-report.sarif`).
-- `ReportSerializationGoldenTest` compares actual writer outputs byte-for-byte against checked-in golden resources.
+- Deterministic JSON, HTML, and SARIF report goldens are checked in under `viewlint-core/src/test/resources/golden/`.
+- `ReportSerializationGoldenTest` compares writer output byte-for-byte with the checked-in fixtures.
 
-## 4. Consumer and publication readiness (P1) — PASSED
+## 4. Consumer and publication readiness — PASSED
 
-- Clean consumer sample projects (`samples/custom-rules`, `samples/runtime-smoke`) validated with Gradle 8.9 / 8.13, AGP 8.5.0 / 8.7.3 / 8.13.2, and JDK 17 / 21.
-- Plugin marker, POM, Gradle module metadata, and runtime shadow JAR packaging verified.
-- `docs/engineering/compatibility.md`, `M10_MIGRATION.md`, and `V1.0.0_RELEASE_CHECKLIST.md` updated.
-- No version bump, tag creation, or GitHub release execution performed.
+- Consumer integration coverage and selected Gradle/AGP/JDK compatibility points are documented in [compatibility notes](../engineering/compatibility.md).
+- Plugin validation completed with zero errors.
+- Local Maven publication completed for `io.github.dev-vikas-soni:viewlint-gradle-plugin:2.0.0`.
+- Gradle Plugin Portal publication completed successfully.
+- Annotated Git tag `v2.0.0` was created and pushed.
+- Release and migration documentation were updated.
 
-## 5. Emulator acceptance (P1) — BLOCKED (Manual Procedure Provided)
+## 5. Emulator acceptance — PENDING SEPARATE ENVIRONMENT VALIDATION
 
-- **Blocker:** No live self-hosted `android-emulator` runner is online in the static CI environment, and no local ADB emulator daemon was detected.
-- **Manual Acceptance Procedure:**
-  1. Launch Android Emulator or physical device: `emulator -avd Pixel_Fold_API_35 &` or ensure `adb devices` lists `emulator-5554`.
-  2. Build and run runtime smoke suite:
-     ```bash
-     ./gradlew :samples:runtime-smoke:app:assembleDebug
-     ./gradlew viewlintVerify -Pandroid.injected.invoked.from.ide=true
-     ```
-  3. Validate runtime evidence JSON and screenshots:
-     ```bash
-     python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
-     ```
+- A live developer-controlled emulator or configured self-hosted `android-emulator` runner is required.
+- Static CI, TestKit coverage, and publication do not prove APK installation, live driver execution, screenshot/hierarchy capture, pixel comparison, or cleanup on an emulator.
+- The reproducible manual procedure is documented in [runtime smoke instructions](../../samples/runtime-smoke/README.md).
+- Execute the procedure and attach result JSON and visual evidence before marking this section passed.
 
-## Exit criteria summary
+## Exit summary
 
-- P0 Gate ownership: **PASSED**
-- Configuration cache & UP-TO-DATE: **PASSED**
-- Rule accuracy review: **PASSED**
-- Report goldens: **PASSED**
-- Consumer & compatibility matrix: **PASSED**
-- Emulator acceptance: **DOCUMENTED BLOCKER & MANUAL PROCEDURE**
-- Release decision: **HOLD (Awaiting explicit user approval before publishing/tagging)**
+| Area | Status |
+|---|---|
+| Quality-gate task ownership and isolation | **PASSED** |
+| Gradle task behavior and cache/parallel coverage | **PASSED** |
+| FF001–FF011 fixture and human review | **PASSED** |
+| JSON/HTML/SARIF report goldens | **PASSED** |
+| Consumer compatibility and plugin validation | **PASSED** |
+| Gradle Plugin Portal publication and Git tag | **PUBLISHED** |
+| Live emulator runtime acceptance | **PENDING — separate environment validation** |
+
+M10's production-readiness implementation and 2.0.0 release are complete. The remaining emulator work is a separately tracked validation item and must not be inferred as passed.

@@ -1,10 +1,10 @@
 # ViewLint documentation
 
-This documentation describes the repository's main-branch implementation. The published plugin version may lag behind merged main-branch work; consult the [changelog](../CHANGELOG.md) and [roadmap](../ROADMAP.md) for release boundaries and outstanding acceptance gates.
+**Current published release: 2.0.0.** This hub documents the published plugin and clearly identifies optional workflows that require developer-controlled emulator infrastructure. See the [changelog](../CHANGELOG.md) and [product roadmap](../ROADMAP.md) for release history and future priorities.
 
 ## Start here
-- [Complete user manual](getting-started/USER_MANUAL.md) — beginner-friendly end-to-end guide, from installation through CI and troubleshooting.
-- [Install ViewLint](getting-started/installation.md)
+- [Complete user manual](getting-started/USER_MANUAL.md) — end-to-end guide, from installation through CI and troubleshooting.
+- [Install ViewLint 2.0.0](getting-started/installation.md)
 - [Run your first static analysis](getting-started/quickstart.md)
 - [Configure static and runtime tasks](configuration.md)
 - [Browse the built-in rules](rules/README.md)
@@ -16,6 +16,7 @@ This documentation describes the repository's main-branch implementation. The pu
 - [Quality gates](guides/quality-gates.md)
 - [CI integration](guides/ci-integration.md)
 - [Custom rules](custom-rules.md)
+- [2.0.0 migration guide](release/M10_MIGRATION.md)
 
 ## Understand ViewLint
 - [Architecture overview](architecture/README.md)
@@ -30,12 +31,16 @@ This documentation describes the repository's main-branch implementation. The pu
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 - [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
-- [M1 closeout audit](engineering/M1_CLOSEOUT_AUDIT.md)
 - [Built-in rule contract matrix (FF001–FF011)](engineering/RULE_CONTRACT_MATRIX.md)
 
+## Release engineering
+- [2.0.0 release notes](release/V2.0.0_RELEASE_NOTES.md)
+- [2.0.0 release verification checklist](release/V2.0.0_RELEASE_CHECKLIST.md)
+- [M10 closeout acceptance contract](roadmap/M10_CLOSEOUT_ACCEPTANCE_CONTRACT.md)
+
 ## Product direction
-- [Product roadmap](../ROADMAP.md) — merged milestones, outstanding validation, published release boundary, and unmerged M8 proposal.
-- [Target architecture](roadmap/target-architecture.md) — current architecture, implemented pipeline, and remaining validation work.
+- [Product roadmap](../ROADMAP.md) — shipped milestones, post-release priorities, validation boundaries, and longer-term direction.
+- [Target architecture](roadmap/target-architecture.md)
 
 ## Contribute
 - [Contributor onboarding](CONTRIBUTOR_ONBOARDING.md)
@@ -45,6 +50,6 @@ This documentation describes the repository's main-branch implementation. The pu
 
 ## Current capability boundary
 
-Main supports static source analysis, an internal semantic UI model, Android variant-aware analysis, deterministic risk-driven scenario planning, and opt-in local-emulator runtime execution with screenshot and UIAutomator hierarchy evidence. Runtime tasks require an explicitly selected emulator, APK, M4 scenario plan, and registered scenario driver; they are not wired into check or assemble.
+Static analysis, semantic UI modeling, Android variant-aware analysis, risk-driven scenario planning, actionable report intelligence, and Gradle quality-gate isolation are part of the 2.0.0 release.
 
-M5/M6 emulator acceptance and M7 runtime-action validation remain distinct from the fact that their implementation is merged. M8 Paparazzi/Roborazzi baseline import was proposed but not merged. The published 1.1.1 plugin should not be assumed to include main-branch runtime capabilities.
+Runtime execution and visual evidence are opt-in workflows. They require an explicitly selected emulator, APK, scenario plan, and registered scenario driver. CI runtime execution additionally requires a configured self-hosted runner labelled `android-emulator`. A skipped or unavailable emulator job is not a passing runtime test. Paparazzi/Roborazzi baseline import was proposed as M8 but was not merged and is not a supported capability.

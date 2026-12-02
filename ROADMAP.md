@@ -1,107 +1,125 @@
 # ViewLint Roadmap
 
-> Product direction: Android UI compatibility analysis for XML Views and Jetpack Compose. This roadmap distinguishes merged main-branch implementation, validation acceptance, and published release capabilities.
+> **Current release: 2.0.0 — published December 2, 2026.** This roadmap separates shipped release capabilities, merged implementation, environment-dependent validation, and future product direction.
 
-## Product goal
+## Product direction
 
-Identify adaptive-UI risks in Android source, explain which environments may be affected, and progressively validate selected risks with runtime evidence. XML Views and Compose remain independent source frontends, with shared reasoning only where parity is demonstrated.
+ViewLint helps Android teams identify adaptive-UI risks early, understand why a source pattern may be restrictive, and progressively validate selected scenarios with runtime evidence.
 
-## Release boundary
+The product is built around four principles:
 
-The documented published plugin release is **1.1.1**. Main contains merged development beyond that artifact. Runtime, visual verification, and CI integration described below are main-branch capabilities and must not be assumed to exist in the published 1.1.1 plugin.
+1. Static analysis must remain useful without an emulator.
+2. Runtime verification is explicit, opt-in, and evidence-producing.
+3. XML Views and Jetpack Compose retain independent source frontends.
+4. Findings, scenario plans, executed scenarios, and visual comparisons must never be conflated.
 
-M5, M6, and M7 implementation changes are merged. Their remaining acceptance work is explicitly called out below. M8 screenshot-ecosystem import work was developed on PR #70, then closed without merging; it is not part of main and must not be described as supported functionality.
+## Release status
 
-## Main-branch milestone status
+| Release | Status | Summary |
+|---|---|---|
+| 0.7.x–1.0.0 | Published | Initial plugin, static rule set, reports, and adoption workflow |
+| 1.1.1 | Published | Runtime/dependency stability and consumer integration coverage |
+| **2.0.0** | **Published — Dec 2, 2026** | Gradle production readiness, isolated quality-gate evaluation, deterministic gate artifacts, report-only execution, and release validation |
 
-| Milestone | Focus | Main-branch implementation | Remaining validation / status |
+**Current plugin coordinate:** `io.github.dev-vikas-soni.viewlint:2.0.0`
+
+Install instructions and the authoritative release history are in the [README](README.md), [installation guide](docs/getting-started/installation.md), and [changelog](CHANGELOG.md).
+
+## Milestone history
+
+| Milestone | Focus | Status | Outcome |
 |---|---|---|---|
-| M0 | Static foundation | Plugin, rules, reports, baselines, quality gates, custom-rule SPI | Complete for shipped static scope |
-| M1 | Static analysis trust | Rule acceptance matrix, external corpus review, scale/memory evidence, parser uncertainty contract | Complete for agreed M1 scope; fixture/corpus results are not production-wide accuracy claims |
-| M2 | Semantic UI model | Versioned internal IR, independent XML/Compose projections, Compose FF007 migration, parity tests | Complete for agreed M2 scope |
-| M3 | Platform and variant intelligence | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates | Complete for agreed M3 scope |
-| M4 | Risk-driven scenario planning | Deterministic bounded selection of phone, tablet, foldable, split-screen/resizable, landscape, and font-scale scenarios | Complete for agreed M4 scope; selection is a plan, not execution evidence |
-| M5 | Runtime verification | Runtime contract/module, local ADB emulator adapter, install/launch/cleanup, explicit scenario drivers, opt-in Gradle tasks and TestKit coverage | Implementation merged; developer-controlled emulator validation remains pending |
-| M6 | Visual and hierarchy evidence | Per-scenario screenshots, UIAutomator hierarchy XML, deterministic pixel comparison, source/runtime correlation, Gradle reporting | Implementation merged; developer-controlled emulator capture and comparison validation remains pending |
-| M7 | CI and evidence packaging | Static/emulator CI profiles, reusable runtime action, checksummed evidence packaging and consumer extension points | Implementation merged; static workflow/packaging validation is distinct from runtime-action execution on a configured self-hosted emulator runner, which remains pending |
-| M8 | Screenshot ecosystem import | Paparazzi/Roborazzi manifest-driven baseline import was proposed on PR #70 | Closed without merge; not implemented on main |
+| M0 | Static foundation | Complete | Plugin, built-in rules, reports, baselines, quality gates, custom-rule SPI |
+| M1 | Static-analysis trust | Complete | Rule acceptance matrix, corpus review, scale/memory characterization, parser uncertainty contract |
+| M2 | Semantic UI model | Complete | Internal semantic model with independent XML/Compose projections; Compose FF007 migration |
+| M3 | Platform and variant intelligence | Complete | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates |
+| M4 | Risk-driven scenario planning | Complete | Deterministic bounded scenario selection; plans remain distinct from execution evidence |
+| M5 | Opt-in runtime verification | Implementation merged; device acceptance environment-dependent | Local ADB adapter, explicit scenario drivers, install/launch/cleanup, opt-in Gradle tasks |
+| M6 | Visual and hierarchy evidence | Implementation merged; device acceptance environment-dependent | Screenshots, UIAutomator hierarchy XML, deterministic pixel comparison, provenance and source/runtime correlation |
+| M7 | CI and evidence packaging | Implementation merged; runtime runner validation environment-dependent | Static/emulator profiles, reusable runtime action, checksummed evidence packaging |
+| M8 | Screenshot ecosystem import | Not merged | Paparazzi/Roborazzi import proposal was closed; no adapter support is claimed |
+| M9 | Actionable report intelligence | Implemented and merged | Root-cause groups, evidence-aware configuration states, risk deltas, cross-format report integration, golden/structural validation and review record |
+| **M10** | **Gradle production readiness** | **Complete; 2.0.0 published** | Task ownership and gate isolation, deterministic gate-input/result artifacts, report-only behavior, Gradle reliability, compatibility and rule-review evidence, release documentation |
 
-Milestones are capability and evidence gates, not calendar commitments. “Implementation merged” does not mean every environment-specific acceptance test has passed.
+Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
-## M1 — Static analysis trust
+## What shipped in 2.0.0
 
-**Complete for the agreed scope.** M1 established a rule acceptance matrix, pinned corpus review, repeatable scale/process-memory characterization, and parser uncertainty contract. Curated fixtures and external corpus samples do not support universal production precision/recall claims. See [M1 closeout audit](docs/engineering/M1_CLOSEOUT_AUDIT.md) and [static-analysis reliability](docs/engineering/STATIC_ANALYSIS_RELIABILITY.md).
+### Gradle task and quality-gate architecture
 
-## M2 — Shared semantic UI model
+- Analysis tasks own source discovery, rule execution, score calculation, baseline comparison, and report serialization.
+- Analysis tasks emit deterministic, versioned quality-gate input artifacts.
+- Dedicated project/variant gate tasks own policy evaluation.
+- Aggregate Android gate evaluation consumes variant gate results and reports variant-qualified failures.
+- `viewlintReport` generates reports without enforcing quality-gate policy.
+- `viewlint` remains the convenient analysis-plus-gate lifecycle entry point.
 
-**Complete for the agreed scope.** M2 introduced internal schema v1 while retaining independent XML and Compose parsers. Both frontends project source spans, provenance, axis constraints, relationships, scroll context, adaptive evidence, raw facts, and explicit uncertainty. Compose FF007 consumes semantic nodes. The migration did not replace either parser or migrate every rule. See [semantic UI model contract](docs/architecture/SEMANTIC_UI_MODEL.md).
+### Production-readiness work
 
-## M3 — Platform and variant intelligence
+- Stronger task output ownership and variant isolation.
+- Gradle TestKit coverage for report-only behavior, gate failures, configuration-cache reuse, multi-module execution, and UP-TO-DATE behavior.
+- Android consumer compatibility checks for explicitly exercised AGP/Gradle/JDK combinations.
+- FF001–FF011 acceptance fixtures and documented human rule/recommendation review.
+- Deterministic JSON, HTML, and SARIF report goldens.
+- Updated migration and release documentation.
 
-**Complete for the agreed scope (M3-A through M3-I).** M3 introduced public AGP variant/artifact integration, per-variant merged manifests and platform context, source-manifest provenance, variant-scoped Kotlin/resource discovery, aggregate task wiring, compatibility fixtures, isolated variant baselines, and deterministic aggregate quality-gate failures. Java-only/non-Android projects retain their project-level path.
+See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout contract](docs/roadmap/M10_CLOSEOUT_ACCEPTANCE_CONTRACT.md), and [migration guide](docs/release/M10_MIGRATION.md).
 
-Explicitly tested Android pairs: AGP 8.7.3 + Gradle 8.9, and AGP 8.13.2 + Gradle 8.13. See [M3 variant context](docs/architecture/M3_VARIANT_CONTEXT.md) and [compatibility](docs/engineering/compatibility.md).
+## Post-release priorities
 
-## M4 — Plan adaptive scenarios from risk
+The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
-**Complete for the agreed M4 scope.** The planner produces a deterministic, bounded selection from a stable scenario catalog. Risk severity drives selection; tie-breaking is stable, duplicate IDs are rejected, selection reasons are retained, and unaddressed risks are reported when the budget is exhausted. See [M4 scenario planning](docs/architecture/M4_SCENARIO_PLANNING.md).
+### P1 — External consumer validation
 
-A selected scenario is a plan only: it is not evidence that it ran or passed. M4 does not imply automatic Preview discovery, screenshot-tool discovery, resource-qualifier resolution, or runtime execution.
+- [ ] Validate plugin resolution and application from a clean consumer project using the published 2.0.0 coordinate.
+- [ ] Exercise `viewlint`, `viewlintReport`, and `viewlintQualityGate` in a representative multi-module Android consumer.
+- [ ] Verify report locations, variant isolation, baseline behavior, and quality-gate failure semantics from the consumer's perspective.
+- [ ] Publish a reproducible sample repository or copy-pasteable minimal consumer fixture.
+- [ ] Record Gradle, AGP, JDK, and Kotlin Gradle Plugin versions for every verified combination.
 
-## M5 — Opt-in runtime verification
+### P1 — Runtime acceptance evidence
 
-**Implementation merged; emulator acceptance pending.** The viewlint-runtime module owns runtime contracts and adapters and depends on viewlint-core only for M4 scenario input types. The static core does not depend on the runtime module. The local ADB adapter discovers/inspects local emulators; install/launch/force-stop is explicit, with uninstall disabled unless opted in. Scenario execution consumes the selected M4 plan without invoking the planner again and loads only explicit ScenarioDriver service providers.
+- [ ] Run the runtime smoke consumer on a developer-controlled Android API 35 emulator.
+- [ ] Verify APK install/launch, registered driver execution, result JSON, screenshot, hierarchy XML, and cleanup.
+- [ ] Exercise failure and timeout cleanup paths.
+- [ ] Run the reusable CI runtime action on an online self-hosted runner labelled `android-emulator`.
+- [ ] Attach reproducible runtime evidence; skipped jobs must remain marked as skipped, never passed.
 
-The opt-in viewlintRuntime, viewlintRuntime followed by the Android variant name (for example, viewlintRuntimeDebug), and viewlintVerify tasks are not wired into check or assemble. M5 is not fully accepted until a developer-controlled emulator run validates discovery, install, launch, driver execution, result reporting, and cleanup. See [M5 runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md).
+Runtime verification remains optional and is not a prerequisite for ordinary static analysis.
 
-## M6 — Visual and hierarchy evidence
+### P2 — Developer experience and documentation
 
-**Implementation merged; emulator acceptance pending.** When viewlintRuntimeConfig.captureVisualEvidence is enabled, the runtime task captures a PNG screenshot and UIAutomator hierarchy XML for executed scenarios. It records screenshot digests and scenario/variant/device provenance, supports configured PNG baselines and deterministic pixel comparison, and can correlate explicit static source anchors with hierarchy nodes.
+- [ ] Add a minimal end-to-end sample for Kotlin DSL and Groovy DSL.
+- [ ] Improve report examples with realistic findings and clear confidence/evidence explanations.
+- [ ] Add troubleshooting for common plugin-resolution, variant, baseline, and CI integration issues.
+- [ ] Document custom-rule authoring and compatibility expectations with a maintained sample provider.
 
-Capture is disabled by default. The comparator requires matching image dimensions and does not resize or align images. UIAutomator hierarchy is not a complete Compose semantics tree. A missing baseline is reported as missing, not as a passing comparison. M6 still requires a developer-controlled emulator run that produces and validates real evidence. See [M6 visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md).
+### P2 — Adoption and feedback
 
-## M7 — CI, reporting, and ecosystem
+- [ ] Collect feedback from external Android teams using real application modules.
+- [ ] Track reproducible false positives, false negatives, performance regressions, and compatibility issues.
+- [ ] Add a lightweight issue template for rule-quality and consumer-integration reports.
+- [ ] Prioritize fixes based on reproducibility and user impact, not rule-count growth.
 
-**Implementation merged; runtime-action validation pending.** The workflow defines static-only, selected-emulator, and full-verification profiles. A reusable composite action validates an explicitly selected ADB target, invokes a consumer-configured Gradle runtime task, and uploads evidence. Static findings, test outputs, runtime evidence, and evidence checksums remain separate artifacts.
+## Longer-term exploration
 
-The runtime profile requires a configured self-hosted runner labelled android-emulator; the action does not provision system images or boot a device farm. Static CI and packaging checks do not prove that the runtime action has been exercised on a real emulator. See [M7 CI and ecosystem integration](docs/architecture/M7_CI_ECOSYSTEM_INTEGRATION.md).
+These directions require separate design proposals and acceptance criteria; none should be represented as committed functionality until implemented and validated.
 
-## M9 — Actionable report intelligence
+- **M11 — Consumer confidence:** published-artifact smoke tests, compatibility automation, reproducible integration fixtures, and release regression checks.
+- **M12 — Report experience:** clearer finding navigation, actionable evidence presentation, and better large-project report ergonomics.
+- **M13 — Rule ecosystem:** stable custom-rule authoring guidance, rule metadata contracts, and broader XML/Compose coverage where evidence supports it.
+- **M14 — Runtime workflow:** improve scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory.
+- **Future — Ecosystem interoperability:** evaluate explicit adapters for screenshot testing ecosystems only after a separately scoped proposal and robust fixture strategy.
 
-**Implementation merged in [PR #75](https://github.com/dev-vikas-soni/viewlint/pull/75).** The deterministic insight catalog, cross-finding root-cause groups, explicit configuration evidence states (potential/planned/selected/executed/passed/failed/skipped), optional before/after severity-weighted risk deltas, and cross-format report integration are on main. Grouping is additive and never suppresses individual findings; missing execution evidence remains potential rather than passed.
+## Compatibility and evidence boundaries
 
-The new comparison and inference contracts are wired into HTML/JSON/SARIF report-level sections by ReportIntelligenceBuilder. Explicit scenario evidence controls configuration states; missing evidence remains POTENTIAL. Baseline risk deltas require an explicitly supplied prior finding set. Cross-format deterministic integration tests are present. Whole-output golden digests and JSON/SARIF structural compatibility checks are being added in the M9 acceptance follow-up. A source-level recommendation review is documented separately; independent human review remains a required acceptance activity and automated checks do not constitute reviewer sign-off. See [M9 actionable report intelligence](docs/roadmap/M9_ACTIONABLE_REPORT_INTELLIGENCE.md) and [M9 human review matrix](docs/engineering/M9_HUMAN_REVIEW_MATRIX.md).
+- Explicitly tested Android combinations are listed in [compatibility notes](docs/engineering/compatibility.md). Do not infer support for untested combinations.
+- Static findings are heuristic signals, not proof of runtime defects.
+- A selected scenario is a plan, not an executed test.
+- Screenshot comparison is deterministic pixel comparison; it is not perceptual matching or accessibility validation.
+- Runtime CI requires an explicitly configured emulator runner. A skipped emulator job is not evidence of success.
+- The adaptive UI score is a prioritization aid, not a universal correctness metric.
 
-## M10 — Gradle production readiness
+## Contributing to the roadmap
 
-**In progress on the M10 implementation branch.** M10 hardens task ownership and task graph behavior, Gradle reliability, AGP compatibility, FF001–FF011 rule trust, emulator-backed runtime acceptance, and release engineering. The acceptance checklist and evidence boundaries are tracked in [M10 production readiness](docs/roadmap/M10_GRADLE_PRODUCTION_READINESS.md). No publication, version change, tag, or GitHub release is part of this milestone implementation.
-
-The initial task-architecture slice introduces a single project analysis owner, report-only lifecycle behavior, a separate gate-enforcement entry point, per-variant output ownership, narrower AGP-selected inputs, and deterministic custom-rule classloader closure. Full policy evaluation still needs to move behind the dedicated gate task; M10-A is not complete until that refactor and final task-graph tests are accepted.
-
-## M8 — Screenshot ecosystem adapters
-
-**Not merged.** PR #70 proposed explicit manifest-driven import of Paparazzi/Roborazzi PNG baselines. It was closed without merge after repeated CI fixture failures. No M8 adapter support is claimed on main. Revisit only after the PR's fixture and CI issues are independently resolved and a new change is proposed.
-
-## Architecture principles
-
-1. Static analysis remains useful without an emulator.
-2. Runtime verification is opt-in and isolated from the static core.
-3. Views and Compose use separate source frontends.
-4. Public Gradle/AGP contracts only.
-5. Evidence types remain distinct; unknown is not safe.
-6. Scenario selection is risk-driven and bounded.
-7. Tool, variant, environment, and artifact provenance are reproducible.
-8. No unsafe automatic UI crawling.
-9. Platform behavior is versioned and traceable.
-10. Claims of completion follow observed test evidence, not implementation intent.
-
-## Non-goals
-
-- Building a hosted device farm as the core product.
-- Claiming exhaustive coverage of every device/OEM skin.
-- Replacing AndroidX UI tests, Espresso, Compose UI tests, Paparazzi, or Roborazzi.
-- Treating screenshots alone as proof of accessibility or interaction correctness.
-- Making emulator execution mandatory for every Gradle build.
-- Publishing a universal adaptive-UI score without a defensible validation model.
-
-For implementation details, see [target architecture](docs/roadmap/target-architecture.md) and the [documentation hub](docs/README.md).
+Roadmap items are deliberately evidence-oriented. A proposal should include the user problem, scope, compatibility impact, test strategy, failure modes, and acceptance criteria. See [contributor onboarding](docs/CONTRIBUTOR_ONBOARDING.md) and [contribution guidelines](docs/contributing/contribution-guidelines.md).
