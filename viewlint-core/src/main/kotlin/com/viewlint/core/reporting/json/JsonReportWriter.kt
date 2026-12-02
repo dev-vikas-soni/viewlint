@@ -1,6 +1,7 @@
 package com.viewlint.core.reporting.json
 
 import com.viewlint.core.reporting.ViewlintReport
+import com.viewlint.core.reporting.insights.FindingInsightEngine
 
 object JsonReportWriter {
 
@@ -152,7 +153,25 @@ object JsonReportWriter {
             sb.append("      \"priority\": \"${finding.priority}\",\n")
             sb.append("      \"file\": \"${escapeJson(finding.file)}\",\n")
             sb.append("      \"evidence\": \"${escapeJson(finding.evidence)}\",\n")
-            sb.append("      \"remediation\": \"${escapeJson(finding.remediation)}\"\n")
+            val insight = FindingInsightEngine.enrich(finding)
+            sb.append("      \"remediation\": \"${escapeJson(finding.remediation)}\",\\n")
+            sb.append("      \"insight\": {\\n")
+            sb.append("        \"rootCause\": \"${escapeJson(insight.rootCause)}\",\\n")
+            sb.append("        \"userImpact\": \"${escapeJson(insight.userImpact)}\",\\n")
+            sb.append("        \"recommendedAction\": \"${escapeJson(insight.recommendedAction)}\",\\n")
+            sb.append("        \"verificationSteps\": [")
+            insight.verificationSteps.forEachIndexed { stepIndex, step ->
+                if (stepIndex > 0) sb.append(", ")
+                sb.append("\"${escapeJson(step)}\"")
+            }
+            sb.append("],\\n")
+            sb.append("        \"affectedConfigurations\": [")
+            insight.affectedConfigurations.forEachIndexed { configIndex, configuration ->
+                if (configIndex > 0) sb.append(", ")
+                sb.append("\"${escapeJson(configuration)}\"")
+            }
+            sb.append("]\\n")
+            sb.append("      }\\n")
             sb.append("    }")
             if (index < sortedFindings.size - 1) sb.append(",")
             sb.append("\n")
