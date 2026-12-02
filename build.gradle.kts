@@ -23,9 +23,15 @@ tasks.register("viewlint") {
     description = "Audits project source files and manifests for adaptive risks."
     dependsOn(":viewlint-gradle-plugin:shadowJar")
 
+    val shadowJarTask = project(":viewlint-gradle-plugin").tasks.named("shadowJar", org.gradle.api.tasks.bundling.Jar::class.java)
+    val shadowJarProvider = shadowJarTask.flatMap { it.archiveFile }
+    val rootLayoutDir = project.layout.projectDirectory.asFile
+    val projectVersion = project.version.toString()
+    val projectName = project.name
+    val buildReportsDir = project.layout.buildDirectory.dir("reports/viewlint").get().asFile
+
     doLast {
-        val pluginJarProvider = project(":viewlint-gradle-plugin").tasks.named("shadowJar", org.gradle.api.tasks.bundling.Jar::class.java)
-        val pluginJar = pluginJarProvider.get().archiveFile.get().asFile
+        val pluginJar = shadowJarProvider.get().asFile
 
         val classLoader = java.net.URLClassLoader(
             arrayOf(pluginJar.toURI().toURL()),
@@ -43,7 +49,7 @@ tasks.register("viewlint") {
         val registryInstance = instanceField.get(null)
         val rules = registryClass.getMethod("defaultRules").invoke(registryInstance) as List<*>
 
-        val rootPath = project.layout.projectDirectory.asFile.toPath()
+        val rootPath = rootLayoutDir.toPath()
         val manifests = mutableListOf<java.nio.file.Path>()
 
         java.nio.file.Files.walk(rootPath).use { paths ->
@@ -129,7 +135,7 @@ tasks.register("viewlint") {
             String::class.java,
             String::class.java,
             classLoader.loadClass("com.viewlint.api.AndroidVariantContext")
-        ).newInstance("1.2", "Viewlint", project.version.toString(), java.time.Instant.now().toString(), project.name, null)
+        ).newInstance("1.2", "Viewlint", projectVersion, java.time.Instant.now().toString(), projectName, null)
 
         // ViewlintReport has three additive M9 inputs (configuration evidence,
         // potential configurations, and optional baseline findings).
@@ -140,8 +146,7 @@ tasks.register("viewlint") {
             emptyList<Any>(), emptyList<String>(), null
         )
 
-        val outDir = project.file("build/reports/viewlint")
-        outDir.mkdirs()
+        buildReportsDir.mkdirs()
 
         val jsonWriterInstance = jsonWriterClass.getField("INSTANCE").get(null)
         val htmlWriterInstance = htmlWriterClass.getField("INSTANCE").get(null)
@@ -151,9 +156,9 @@ tasks.register("viewlint") {
         val htmlText = htmlWriterClass.getMethod("write", reportClass).invoke(htmlWriterInstance, report) as String
         val sarifText = sarifWriterClass.getMethod("write", reportClass).invoke(sarifWriterInstance, report) as String
 
-        java.io.File(outDir, "viewlint-report.json").writeText(jsonText)
-        java.io.File(outDir, "viewlint-report.html").writeText(htmlText)
-        val sarifFile = java.io.File(outDir, "viewlint-report.sarif")
+        java.io.File(buildReportsDir, "viewlint-report.json").writeText(jsonText)
+        java.io.File(buildReportsDir, "viewlint-report.html").writeText(htmlText)
+        val sarifFile = java.io.File(buildReportsDir, "viewlint-report.sarif")
         sarifFile.writeText(sarifText)
 
         println("Viewlint audit complete. Manifests scanned: ${manifests.size}, Findings: ${findings.size}")
