@@ -1,12 +1,15 @@
 package com.viewlint.gradle
 
 import org.gradle.api.Action
+import org.gradle.api.file.Directory
+import org.gradle.api.provider.Provider
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.io.File
 
 class AgpVariantAdapterTest {
 
@@ -55,6 +58,118 @@ class AgpVariantAdapterTest {
 
         assertTrue(components.registered)
         assertTrue(components.selectedAllVariants)
+    }
+
+
+    class FakeManifestSource(private val file: File) {
+        fun getAsFile(): File = file
+    }
+
+    class FakeManifestSources(private val provider: Provider<List<FakeManifestSource>>) {
+        fun getAll(): Provider<List<FakeManifestSource>> = provider
+    }
+
+    class FakeSourceDirectories(private val provider: Provider<Set<Directory>>) {
+        fun getAll(): Provider<Set<Directory>> = provider
+    }
+
+    class FakeSources(
+        private val manifests: FakeManifestSources,
+        private val directories: FakeSourceDirectories
+    ) {
+        fun getManifests(): FakeManifestSources = manifests
+        fun getJava(): FakeSourceDirectories = directories
+        fun getRes(): FakeSourceDirectories = directories
+    }
+
+    class FakeArtifacts(
+        private val manifest: Provider<*>,
+        private val apk: Provider<Directory>
+    ) {
+        fun get(artifact: Any): Provider<*> =
+            if (artifact.javaClass.name.endsWith("\\$APK")) apk else manifest
+    }
+
+    class FakeVariant(
+        private val artifacts: FakeArtifacts,
+        private val sources: FakeSources,
+        private val applicationId: Provider<String>
+    ) {
+        fun getName(): String = "freeDebug"
+        fun getBuildType(): String = "debug"
+        fun getProductFlavors(): List<Pair<String, String>> = listOf("tier" to "free")
+        fun getArtifacts(): FakeArtifacts = artifacts
+        fun getSources(): FakeSources = sources
+        fun getApplicationId(): Provider<String> = applicationId
+    }
+
+    class DeliveringComponents(private val variant: Any) {
+        fun selector(): FakeSelector = FakeSelector()
+        fun onVariants(selector: FakeSelector, action: Action<Any>) {
+            action.execute(variant)
+        }
+    }
+
+    @Test
+    fun adaptsRealAgpArtifactTokensAndPreservesVariantProviders() {
+        val project = ProjectBuilder.builder().build()
+        val root = createTempDir(prefix = "viewlint-agp-adapter")
+        val manifestFile = File(root, "src/main/AndroidManifest.xml").apply {
+            parentFile.mkdirs()
+            writeText("<manifest />")
+        }
+        val sourceDirectory = File(root, "src/main/java").apply { mkdirs() }
+        val manifestProvider = project.providers.provider {
+            project.layout.projectDirectory.file(manifestFile.absolutePath)
+        }
+        val apkProvider = project.providers.provider {
+            project.layout.projectDirectory.dir("build/outputs/apk")
+        }
+        val sourceDirectoryProvider = project.providers.provider {
+            setOf(project.layout.projectDirectory.dir(sourceDirectory.absolutePath))
+        }
+        val sourceFilesProvider = project.providers.provider {
+            listOf(FakeManifestSource(manifestFile))
+        }
+        val artifacts = FakeArtifacts(manifestProvider, apkProvider)
+        val sources = FakeSources(
+            FakeManifestSources(sourceFilesProvider),
+            FakeSourceDirectories(sourceDirectoryProvider)
+        )
+        val variant = FakeVariant(
+            artifacts,
+            sources,
+            project.providers.provider { "com.example.free" }
+        )
+        var descriptor: AgpVariantDescriptor? = null
+
+        try {
+            AgpVariantAdapter.registerVariants(
+                components = DeliveringComponents(variant),
+                projectDirectory = root,
+                includeApplicationArtifacts = true
+            ) {
+                descriptor = it
+            }
+
+            val result = descriptor ?: throw AssertionError("Expected an adapted variant descriptor")
+            assertEquals("freeDebug", result.name)
+            assertEquals("debug", result.buildType)
+            assertEquals(listOf("tier" to "free"), result.productFlavors)
+            assertEquals(manifestFile, result.sourceManifestFiles.get().single())
+            assertEquals(
+                listOf("src/main/AndroidManifest.xml"),
+                result.sourceManifestPaths.get()
+            )
+            assertEquals("com.example.free", result.applicationId?.get())
+            assertEquals(
+                "build/outputs/apk",
+                root.toPath().relativize(result.apkDirectory!!.get().asFile.toPath())
+                    .toString().replace('\\\\', '/')
+            )
+        } finally {
+            root.deleteRecursively()
+        }
     }
 
     @Test
