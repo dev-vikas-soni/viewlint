@@ -369,13 +369,9 @@ abstract class ViewlintTask : DefaultTask() {
         val score = AdaptiveUiScorer.calculateScore(findings)
 
         var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
-        if (baseFile != null) {
-            if (baseFile.exists()) {
-                val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
-                baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
-            } else {
-                ViewlintBaseline.saveBaseline(baseFile, findings)
-            }
+        if (baseFile != null && baseFile.exists()) {
+            val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
+            baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
         }
 
         val modules = ModuleAttribution.attribute(findings, projectName)
@@ -711,6 +707,35 @@ abstract class ViewlintTask : DefaultTask() {
 }
 
 
+@DisableCachingByDefault(because = "Explicitly updates a user-owned baseline file.")
+abstract class ViewlintBaselineTask : DefaultTask() {
+
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val qualityGateInputFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val baselineFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val inputFile = qualityGateInputFile.get().asFile
+        if (!inputFile.isFile) {
+            throw GradleException("Viewlint analysis input is missing: ${inputFile.absolutePath}")
+        }
+        val input = try {
+            QualityGateInputAdapter.fromJson(inputFile.readText())
+        } catch (exception: Exception) {
+            throw GradleException(
+                "Cannot generate baseline from malformed Viewlint analysis input: ${exception.message}",
+                exception
+            )
+        }
+        ViewlintBaseline.saveBaseline(baselineFile.get().asFile, input.findings)
+    }
+}
+
+
 @DisableCachingByDefault(because = "Evaluates quality-gate policy against analysis gate input.")
 abstract class ViewlintQualityGateTask : DefaultTask() {
 
@@ -993,10 +1018,24 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(taskProvider, runtimeAggregateTask)
         }
 
+        val projectBaselineTask = project.tasks.register(
+            "viewlintGenerateBaseline",
+            ViewlintBaselineTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Generates the configured ViewLint baseline from project analysis."
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            if (extension.baselineFile != null) {
+                task.baselineFile.set(project.file(extension.baselineFile!!))
+            } else {
+                task.enabled = false
+            }
+        }
+
         project.tasks.register("viewlintBaseline") { task ->
             task.group = "verification"
-            task.description = "Generates or updates ViewLint baseline file."
-            task.dependsOn(analysisTask)
+            task.description = "Generates or updates the configured ViewLint baseline file."
+            task.dependsOn(projectBaselineTask)
         }
 
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
@@ -1114,6 +1153,26 @@ class ViewlintPlugin : Plugin<Project> {
                                 "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
                             ))
                         }
+                    }
+
+                    val variantBaselineTask = project.tasks.register(
+                        "viewlintGenerateBaseline$suffix",
+                        ViewlintBaselineTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Generates the configured ViewLint baseline for variant '$variantName'."
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        if (extension.baselineFile != null) {
+                            val baseline = project.file(extension.baselineFile!!)
+                            task.baselineFile.set(baseline.resolveSibling(
+                                "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
+                            ))
+                        } else {
+                            task.enabled = false
+                        }
+                    }
+                    project.tasks.named("viewlintBaseline").configure {
+                        it.dependsOn(variantBaselineTask)
                     }
 
                     val variantGateTask = project.tasks.register("viewlintQualityGate$suffix", ViewlintQualityGateTask::class.java) { task ->
