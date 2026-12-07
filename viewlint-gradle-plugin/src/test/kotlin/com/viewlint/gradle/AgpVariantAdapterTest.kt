@@ -30,6 +30,10 @@ class AgpVariantAdapterTest {
 
         fun selector(): FakeSelector = FakeSelector()
 
+        fun onVariants(selector: String, action: Action<Any>) {
+            error("The adapter selected an incompatible overload")
+        }
+
         fun onVariants(selector: FakeSelector, action: Action<Any>) {
             registered = true
             selectedAllVariants = selector.value == "all"
