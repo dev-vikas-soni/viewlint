@@ -925,7 +925,7 @@ object ComposeSourceParser {
             val hasAdaptiveIntent = adaptiveIntentTokens.any(lowerName::contains)
             hasIntentPrefix &&
                 hasAdaptiveIntent &&
-                Regex("\\\b" + Regex.escape(name) + "\\\b").containsMatchIn(bodyText)
+                Regex("\\b" + Regex.escape(name) + "\\b").containsMatchIn(bodyText)
         }
     }
 
