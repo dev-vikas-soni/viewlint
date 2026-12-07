@@ -88,8 +88,8 @@
 
 - Targets names containing screen/dashboard/page, or composables whose body contains Scaffold/NavHost cues.
 - Requires at least two extracted modifier calls or a body longer than 250 characters before reporting.
-- Recognized cues include WindowSizeClass, BoxWithConstraints, configuration/window APIs, fold/display features, adaptive navigation/pane scaffolds, GridCells.Adaptive, FlowRow/FlowColumn, and delegated adaptive composables.
-- GridCells.Fixed is not considered an adaptive cue. Adaptive cues are heuristic string matches; aliases and externally passed adaptive state may be missed unless delegation is recognized.
+- Recognized cues include WindowSizeClass, BoxWithConstraints, `currentWindowAdaptiveInfo()` / WindowAdaptiveInfo, configuration/window APIs, fold/display features, adaptive navigation/pane scaffolds, GridCells.Adaptive, FlowRow/FlowColumn, used adaptive-intent Boolean parameters (for example, `showTwoPanes`), and delegated adaptive composables.
+- GridCells.Fixed is not considered an adaptive cue. Adaptive cues are heuristic source matches. Boolean parameters count only when their names carry adaptive intent and they are referenced in the composable body; the analyzer does not validate the caller's argument value or prove that it originated from a window-aware decision.
 - This rule cannot prove a screen is non-adaptive. Its INFO/LOW finding is a review prompt, not a failure.
 
 ### FF010 — Restrictive Compose modifier chain
