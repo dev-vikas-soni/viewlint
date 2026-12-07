@@ -54,13 +54,13 @@ internal object AgpVariantAdapter {
         } ?: throw GradleException(
             "AGP public method '$methodName(${argument.javaClass.name})' was not found on ${target.javaClass.name}"
         )
-        return invokeSafely(target, method, "method '$methodName'")
+        return invokeSafely(target, method, "method '$methodName'", argument)
             ?: throw GradleException("AGP public method '$methodName' returned null")
     }
 
-    private fun invokeSafely(target: Any, method: java.lang.reflect.Method, description: String): Any? {
+    private fun invokeSafely(target: Any, method: java.lang.reflect.Method, description: String, vararg arguments: Any): Any? {
         try {
-            return method.invoke(target)
+            return method.invoke(target, *arguments)
         } catch (exception: java.lang.reflect.InvocationTargetException) {
             val cause = exception.targetException ?: exception
             throw GradleException(
