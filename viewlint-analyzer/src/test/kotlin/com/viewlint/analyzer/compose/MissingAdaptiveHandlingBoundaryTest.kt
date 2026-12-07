@@ -149,4 +149,53 @@ class MissingAdaptiveHandlingBoundaryTest {
         )
         return file
     }
+
+    @Test
+    fun `FF009 accepts adaptive pane state delegated through a Boolean parameter`() {
+        val dir = Files.createTempDirectory("viewlint-ff009-delegated-pane-state").toFile()
+        try {
+            val source = File(dir, "DelegatedPaneDashboard.kt")
+            source.writeText(
+                """
+                package com.example
+                import androidx.compose.runtime.Composable
+                import androidx.compose.ui.Modifier
+
+                @Composable
+                fun AccountDashboardScreen(uiState: DashboardUiState) {
+                    Column(modifier = Modifier.fillMaxSize().padding(16.dp)) {
+                        TwoPaneDashboard(showTwoPanes = uiState.showTwoPanes)
+                    }
+                }
+
+                @Composable
+                fun TwoPaneDashboard(showTwoPanes: Boolean) {
+                    if (showTwoPanes) {
+                        Row { Text("Accounts"); Text("Account details") }
+                    } else {
+                        Column { Text("Accounts") }
+                    }
+                }
+                """.trimIndent()
+            )
+
+            val parsed = ComposeSourceParser.parseSources(listOf(source))
+            val parent = parsed.single().composables.single { it.name == "AccountDashboardScreen" }
+            val child = parsed.single().composables.single { it.name == "TwoPaneDashboard" }
+
+            assertTrue("The child should expose adaptive behavior through its Boolean parameter", child.hasAdaptiveCues)
+            assertTrue("The parent should inherit the child's adaptive evidence", parent.hasDelegatedAdaptiveCues)
+
+            val findings = MissingAdaptiveHandlingAnalyzer().analyze(
+                ViewlintContext(dir.toPath(), emptyList(), kotlinSources = listOf(source.toPath()))
+            )
+            assertTrue(
+                "FF009 should not report a parent that delegates its pane decision to an adaptive child",
+                findings.none { it.message.contains("AccountDashboardScreen") || it.message.contains("TwoPaneDashboard") }
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
 }
