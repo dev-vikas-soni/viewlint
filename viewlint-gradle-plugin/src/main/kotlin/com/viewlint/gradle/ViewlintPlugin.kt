@@ -1042,6 +1042,7 @@ class ViewlintPlugin : Plugin<Project> {
             project.pluginManager.withPlugin(pluginId) {
                 analysisTask.configure { it.enabled = false }
                 projectGateTask.configure { it.enabled = false }
+                projectBaselineTask.configure { it.enabled = false }
                 aggregateQualityGateTask.configure { it.resultFiles.setFrom(emptyList<File>()) }
 
                 // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
