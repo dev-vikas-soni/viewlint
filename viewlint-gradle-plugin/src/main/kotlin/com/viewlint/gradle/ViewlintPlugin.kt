@@ -191,6 +191,10 @@ abstract class ViewlintTask : DefaultTask() {
     @get:org.gradle.api.tasks.Internal
     abstract val targetProjectDir: DirectoryProperty
 
+    /** Stable Gradle project identity; never derive cache inputs from an absolute checkout path. */
+    @get:Input
+    abstract val projectName: Property<String>
+
     // Track only checked-in/project source content. This keeps generated AGP outputs
     // (including other variants' resValues directories) out of this task's inputs.
     @get:InputFiles
@@ -317,7 +321,7 @@ abstract class ViewlintTask : DefaultTask() {
         val outDir = outputDirectory.get().asFile
         val legacyGate = failOn.get().uppercase()
         val baseFile = baselineFiles.files.singleOrNull()
-        val projectName = targetProjectDir.get().asFile.name
+        val projectName = projectName.get()
 
         val isAndroidVariantTask = variantName.getOrElse("project") != "project"
         val declaredProjectFiles = projectSourceFiles.files
@@ -999,6 +1003,7 @@ class ViewlintPlugin : Plugin<Project> {
         val configureTask: (ViewlintTask) -> Unit = { task ->
             task.group = "verification"
             task.targetProjectDir.set(project.layout.projectDirectory)
+            task.projectName.set(project.name)
             task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
             task.enabled = extension.enabledProperty.get()
             task.reportFormats.set(extension.reportFormatsProperty)
