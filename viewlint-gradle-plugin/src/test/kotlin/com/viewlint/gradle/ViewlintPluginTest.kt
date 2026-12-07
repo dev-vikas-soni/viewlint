@@ -1,6 +1,7 @@
 package com.viewlint.gradle
 
 import org.gradle.testkit.runner.GradleRunner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -713,6 +714,69 @@ class ViewlintPluginTest {
             assertTrue("Default output directory should remain unused", !File(projectDir, "build/reports/viewlint/viewlint-report.json").exists())
         } finally {
             projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `analysis artifact is independent of checkout absolute path`() {
+        val firstProject = Files.createTempDirectory("viewlint-relocation-one").toFile()
+        val secondProject = Files.createTempDirectory("viewlint-relocation-two").toFile()
+
+        fun prepareFixture(projectDir: File) {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-relocation-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+        }
+
+        try {
+            prepareFixture(firstProject)
+            prepareFixture(secondProject)
+
+            listOf(firstProject, secondProject).forEach { projectDir ->
+                val result = GradleRunner.create()
+                    .withProjectDir(projectDir)
+                    .withPluginClasspath()
+                    .withArguments("viewlintAnalyze", "--stacktrace")
+                    .build()
+
+                assertTrue("Analysis should succeed in ${projectDir.absolutePath}:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            }
+
+            val firstArtifact = File(firstProject, "build/intermediates/viewlint/gate-input/project.json").readText()
+            val secondArtifact = File(secondProject, "build/intermediates/viewlint/gate-input/project.json").readText()
+
+            assertEquals(
+                "Relocating an identical checkout must not introduce machine-specific paths into the analysis artifact",
+                firstArtifact,
+                secondArtifact
+            )
+        } finally {
+            firstProject.deleteRecursively()
+            secondProject.deleteRecursively()
         }
     }
 }
