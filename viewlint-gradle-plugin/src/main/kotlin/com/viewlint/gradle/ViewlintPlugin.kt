@@ -259,18 +259,29 @@ abstract class ViewlintTask : DefaultTask() {
         val baseFile = baselineFiles.files.singleOrNull()
         val projectName = targetProjectDir.get().asFile.name
 
+        val isAndroidVariantTask = variantName.getOrElse("project") != "project"
+        val declaredProjectFiles = projectSourceFiles.files
         val manifests = if (mergedManifestFile.isPresent) {
             val merged = mergedManifestFile.get().asFile
             if (!merged.isFile) {
                 throw GradleException("Merged manifest for variant '${variantName.getOrElse("unknown")}' does not exist: ${merged.absolutePath}")
             }
             listOf(merged.toPath())
+        } else if (isAndroidVariantTask) {
+            discoverManifests(root, sourceManifestFiles.files)
         } else {
-            discoverManifests(root)
+            discoverManifests(root, declaredProjectFiles)
         }
-        val isAndroidVariantTask = variantName.getOrElse("project") != "project"
-        val layouts = discoverLayouts(root, if (isAndroidVariantTask) variantResourceDirectories.files else null)
-        val kotlinSources = discoverKotlinSources(root, if (isAndroidVariantTask) variantSourceDirectories.files else null)
+        val layouts = discoverLayouts(
+            root,
+            if (isAndroidVariantTask) variantResourceDirectories.files else null,
+            declaredProjectFiles
+        )
+        val kotlinSources = discoverKotlinSources(
+            root,
+            if (isAndroidVariantTask) variantSourceDirectories.files else null,
+            declaredProjectFiles
+        )
 
         val primaryManifest = manifests.firstOrNull()?.toFile()
         val manifestPlatform = primaryManifest?.let { ManifestPlatformResolver.resolve(it) } ?: PlatformContext()
@@ -521,28 +532,24 @@ abstract class ViewlintTask : DefaultTask() {
         )
     }
 
-    private fun discoverManifests(root: Path): List<Path> {
-        if (!Files.exists(root) || !Files.isDirectory(root)) {
-            return emptyList()
-        }
-
-        return try {
-            Files.walk(root).use { paths ->
-                paths
-                    .filter { path ->
-                        try {
-                            path.isRegularFile() && isAndroidManifest(root, path)
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }
-                    .sorted()
-                    .toList()
+    /**
+     * Manifest discovery is constrained to the task's declared file inputs.
+     * Never walk the project root: doing so can read files that Gradle did not
+     * fingerprint and can make cache results incorrect.
+     */
+    private fun discoverManifests(root: Path, declaredFiles: Set<File>): List<Path> =
+        declaredFiles.asSequence()
+            .map { it.toPath() }
+            .filter { path ->
+                try {
+                    path.isRegularFile() && isAndroidManifest(root, path)
+                } catch (_: Exception) {
+                    false
+                }
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
+            .distinct()
+            .sorted()
+            .toList()
 
     private fun isAndroidManifest(root: Path, path: Path): Boolean {
         if (path.fileName?.toString() != "AndroidManifest.xml") {
@@ -566,8 +573,12 @@ abstract class ViewlintTask : DefaultTask() {
         return relative.any { it.toString() == "src" }
     }
 
-    private fun discoverLayouts(root: Path, resourceDirectories: Set<File>?): List<LayoutResource> {
-        return candidateFiles(root, resourceDirectories)
+    private fun discoverLayouts(
+        root: Path,
+        resourceDirectories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<LayoutResource> {
+        return candidateFiles(root, resourceDirectories, declaredProjectFiles)
             .filter { path -> isLayoutResourceFile(root, path) }
             .map { path ->
                 val fileName = path.fileName.toString()
@@ -580,22 +591,33 @@ abstract class ViewlintTask : DefaultTask() {
     }
 
     /**
-     * A null directory set means legacy project-wide discovery. An empty set is meaningful
-     * for Android variants: it must not fall back to scanning another variant's sources.
+     * Android variants receive AGP-selected directory inputs. The non-Android path
+     * receives an explicit project file tree. An empty Android directory set is
+     * meaningful and must never fall back to another variant's sources.
      */
-    private fun candidateFiles(root: Path, directories: Set<File>?): List<Path> {
-        val roots = directories?.map { it.toPath() } ?: listOf(root)
-        return roots.filter { Files.isDirectory(it) }.flatMap { directory ->
-            try {
-                Files.walk(directory).use { paths ->
-                    paths.filter { path ->
-                        try { path.isRegularFile() } catch (_: Exception) { false }
-                    }.toList()
+    private fun candidateFiles(
+        root: Path,
+        directories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<Path> {
+        val candidates = if (directories != null) {
+            directories.asSequence()
+                .filter { it.isDirectory }
+                .flatMap { directory ->
+                    try {
+                        Files.walk(directory.toPath()).use { paths ->
+                            paths.filter { path ->
+                                try { path.isRegularFile() } catch (_: Exception) { false }
+                            }.toList().asSequence()
+                        }
+                    } catch (_: Exception) {
+                        emptySequence()
+                    }
                 }
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }.distinct()
+        } else {
+            declaredProjectFiles.asSequence().map { it.toPath() }
+        }
+        return candidates.distinct().toList()
     }
 
     private fun isLayoutResourceFile(root: Path, path: Path): Boolean {
@@ -621,14 +643,18 @@ abstract class ViewlintTask : DefaultTask() {
         return parentDir.startsWith("layout")
     }
 
-    private fun discoverKotlinSources(root: Path, sourceDirectories: Set<File>?): List<Path> {
+    private fun discoverKotlinSources(
+        root: Path,
+        sourceDirectories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<Path> {
         val incTests = includeTests.getOrElse(false)
         val incAndroidTests = includeAndroidTests.getOrElse(false)
         val incBenchmarks = includeBenchmarks.getOrElse(false)
         val incSamples = includeSamples.getOrElse(false)
         val incDemos = includeDemos.getOrElse(false)
 
-        return candidateFiles(root, sourceDirectories)
+        return candidateFiles(root, sourceDirectories, declaredProjectFiles)
             .filter { path ->
                 isKotlinSourceFile(root, path, incTests, incAndroidTests, incBenchmarks, incSamples, incDemos)
             }
