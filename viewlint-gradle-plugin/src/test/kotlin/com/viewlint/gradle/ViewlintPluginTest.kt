@@ -662,4 +662,56 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `legacy scalar DSL remains compatible with managed extension properties`() {
+        val projectDir = Files.createTempDirectory("viewlint-managed-dsl-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-managed-dsl-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    enabled = true
+                    runOnCheck = false
+                    reportFormats = listOf("json")
+                    outputDir = "custom/reports"
+                    failOn = "NEVER"
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Legacy DSL should configure managed properties:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("Configured outputDir should be honored", File(projectDir, "custom/reports/viewlint-report.json").isFile)
+            assertTrue("Default output directory should remain unused", !File(projectDir, "build/reports/viewlint/viewlint-report.json").exists())
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
 }
