@@ -1041,13 +1041,19 @@ class ViewlintPlugin : Plugin<Project> {
                         ?: throw GradleException("AGP variant '$variantName' does not expose manifest sources")
                     val allManifestsProvider = AgpVariantAdapter.readProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
                         ?: throw GradleException("AGP variant '$variantName' does not expose manifest source provider")
-                    val sourceManifestEntries = allManifestsProvider.get() as? Iterable<*> ?: emptyList<Any>()
-                    val sourceManifestFiles = sourceManifestEntries.mapNotNull { entry ->
-                        entry?.let { AgpVariantAdapter.readProperty(it, "asFile") as? File }
+                    // Keep the AGP manifest source provider lazy. Resolving it here
+                    // would force source discovery during configuration and can break
+                    // configuration-cache and large-build configuration-time goals.
+                    val sourceManifestFilesProvider = allManifestsProvider.map { entries ->
+                        (entries as? Iterable<*>)?.mapNotNull { entry ->
+                            entry?.let { AgpVariantAdapter.readProperty(it, "asFile") as? File }
+                        } ?: emptyList()
                     }
-                    val sourceManifestPaths = sourceManifestFiles.map { manifest ->
-                        projectDirectory.toPath().relativize(manifest.toPath())
-                            .toString().replace('\\', '/')
+                    val sourceManifestPathsProvider = sourceManifestFilesProvider.map { files ->
+                        files.map { manifest ->
+                            projectDirectory.toPath().relativize(manifest.toPath())
+                                .toString().replace('\\', '/')
+                        }
                     }
                     // Keep AGP source providers lazy: some source roots are populated later in
                     // variant configuration, so querying them here can raise MissingValueException.
@@ -1091,8 +1097,8 @@ class ViewlintPlugin : Plugin<Project> {
                         )
                         @Suppress("UNCHECKED_CAST")
                         task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
-                        task.sourceManifestFiles.from(sourceManifestFiles)
-                        task.sourceManifestPaths.set(sourceManifestPaths)
+                        task.sourceManifestFiles.from(sourceManifestFilesProvider)
+                        task.sourceManifestPaths.set(sourceManifestPathsProvider)
                         // Android variant tasks consume only their AGP-selected inputs below.
                         // Do not also fingerprint the entire src/** tree for every variant.
                         task.projectSourceFiles.setFrom(emptyList<File>())
