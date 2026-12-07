@@ -682,6 +682,7 @@ class ViewlintPluginTest {
                     runOnCheck = false
                     reportFormats = listOf("json")
                     outputDir = "custom/reports"
+                    outputDir = layout.buildDirectory.dir("custom/reports")
                     failOn = "NEVER"
                 }
                 """.trimIndent()
