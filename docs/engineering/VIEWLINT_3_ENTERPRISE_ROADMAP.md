@@ -218,7 +218,7 @@ Provide stable task outcomes, actionable logs, structured diagnostics, determini
 
 The first M11 implementation slice is intentionally conservative:
 
-- **AGP adapter boundary:** reflective public-API access helpers have been extracted into `AgpVariantAdapter` and covered by unit tests. The full variant registration callback is not yet extracted; it remains the next M11-A step.
+- **AGP adapter boundary:** public-API reflection and the complete `onVariants` registration/model extraction now live in `AgpVariantAdapter`. Plugin task registration consumes a provider-backed `AgpVariantDescriptor` rather than reflecting over AGP objects inline. Adapter contract tests cover getter/method access, provider preservation, and failure diagnostics; a real AGP TestKit matrix remains required.
 - **Declared input discovery:** project-wide manifest discovery now filters the declared project source file collection; non-Android layout/Kotlin discovery also starts from declared project files. Android layout/Kotlin discovery remains scoped to AGP-selected declared directories.
 - **Lazy manifest source wiring:** AGP source manifest entries are mapped through Providers instead of resolving `allManifestsProvider.get()` during plugin configuration.
 - **Regression coverage:** a TestKit case asserts that a nested, undeclared module manifest cannot leak into the root project's analysis.
