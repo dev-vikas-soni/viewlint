@@ -34,6 +34,9 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.Directory
+import org.gradle.api.file.ProjectLayout
+import org.gradle.api.file.RegularFile
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
@@ -97,13 +100,59 @@ open class ViewlintSourceSetsExtension @Inject constructor(objects: ObjectFactor
     }
 }
 
-open class ViewlintExtension @Inject constructor(objects: ObjectFactory) {
-    var enabled: Boolean = true
-    var runOnCheck: Boolean = true
-    var reportFormats: List<String> = listOf("console", "json", "html", "sarif")
-    var outputDir: Any = "build/reports/viewlint"
-    var failOn: String = "NEVER"
-    var baselineFile: Any? = null
+open class ViewlintExtension @Inject constructor(
+    objects: ObjectFactory,
+    layout: ProjectLayout
+) {
+    // Managed properties are the source of truth. The legacy scalar DSL accessors
+    // below remain as compatibility facades for existing Kotlin/Groovy build scripts.
+    val enabledProperty: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+    val runOnCheckProperty: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+    val reportFormatsProperty: ListProperty<String> = objects.listProperty(String::class.java)
+        .convention(listOf("console", "json", "html", "sarif"))
+    val outputDirectory: DirectoryProperty = objects.directoryProperty()
+        .convention(layout.buildDirectory.dir("reports/viewlint"))
+    val failOnProperty: Property<String> = objects.property(String::class.java).convention("NEVER")
+    val baselineFileProperty: RegularFileProperty = objects.fileProperty()
+
+    /** Backward-compatible scalar DSL: viewlint { enabled = false }. */
+    var enabled: Boolean
+        get() = enabledProperty.get()
+        set(value) = enabledProperty.set(value)
+
+    var runOnCheck: Boolean
+        get() = runOnCheckProperty.get()
+        set(value) = runOnCheckProperty.set(value)
+
+    var reportFormats: List<String>
+        get() = reportFormatsProperty.get()
+        set(value) = reportFormatsProperty.set(value)
+
+    var outputDir: Any
+        get() = outputDirectory.get().asFile
+        set(value) {
+            when (value) {
+                is Directory -> outputDirectory.set(value)
+                is File -> outputDirectory.set(value)
+                else -> outputDirectory.set(layout.projectDirectory.dir(value.toString()))
+            }
+        }
+
+    var failOn: String
+        get() = failOnProperty.get()
+        set(value) = failOnProperty.set(value)
+
+    /** Accepts the historical String/File DSL while storing a managed RegularFileProperty. */
+    var baselineFile: Any?
+        get() = baselineFileProperty.orNull?.asFile
+        set(value) {
+            when (value) {
+                null -> Unit
+                is RegularFile -> baselineFileProperty.set(value)
+                is File -> baselineFileProperty.set(value)
+                else -> baselineFileProperty.set(layout.projectDirectory.file(value.toString()))
+            }
+        }
 
     val customRules: CustomRulesExtension = objects.newInstance(CustomRulesExtension::class.java)
     val qualityGate: QualityGateExtension = objects.newInstance(QualityGateExtension::class.java)
@@ -906,7 +955,8 @@ class ViewlintPlugin : Plugin<Project> {
         val extension = project.extensions.create(
             "viewlint",
             ViewlintExtension::class.java,
-            project.objects
+            project.objects,
+            project.layout
         )
 
         val runtimeExtension = project.extensions.create(
@@ -939,18 +989,16 @@ class ViewlintPlugin : Plugin<Project> {
             task.group = "verification"
             task.targetProjectDir.set(project.layout.projectDirectory)
             task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
-            task.enabled = extension.enabled
-            task.reportFormats.set(extension.reportFormats)
-            task.outputDirectory.set(project.file(extension.outputDir))
-            task.failOn.set(extension.failOn)
+            task.enabled = extension.enabledProperty.get()
+            task.reportFormats.set(extension.reportFormatsProperty)
+            task.outputDirectory.set(extension.outputDirectory)
+            task.failOn.set(extension.failOnProperty)
             task.variantName.convention("project")
             task.deferQualityGateFailure.convention(false)
             task.variantBuildType.convention("")
             task.variantProductFlavors.convention(emptyList())
             task.sourceManifestPaths.convention(emptyList())
-            if (extension.baselineFile != null) {
-                task.baselineFiles.from(project.file(extension.baselineFile!!))
-            }
+            task.baselineFiles.from(extension.baselineFileProperty)
             task.ruleClasspath.from(viewlintRulesConfig)
             task.customRulesEnabled.set(extension.customRules.enabled)
             task.disabledRuleIds.set(extension.customRules.disabledRules)
@@ -1025,8 +1073,8 @@ class ViewlintPlugin : Plugin<Project> {
             task.group = "verification"
             task.description = "Generates the configured ViewLint baseline from project analysis."
             task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
-            if (extension.baselineFile != null) {
-                task.baselineFile.set(project.file(extension.baselineFile!!))
+            if (extension.baselineFileProperty.isPresent) {
+                task.baselineFile.set(extension.baselineFileProperty)
             } else {
                 task.enabled = false
             }
@@ -1148,11 +1196,12 @@ class ViewlintPlugin : Plugin<Project> {
                         task.outputDirectory.set(
                             project.layout.buildDirectory.dir("reports/viewlint/$variantName")
                         )
-                        if (extension.baselineFile != null) {
-                            val baseline = project.file(extension.baselineFile!!)
-                            task.baselineFiles.from(baseline.resolveSibling(
-                                "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
-                            ))
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFiles.from(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling(
+                                    "${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}"
+                                )
+                            })
                         }
                     }
 
@@ -1163,11 +1212,14 @@ class ViewlintPlugin : Plugin<Project> {
                         task.group = "verification"
                         task.description = "Generates the configured ViewLint baseline for variant '$variantName'."
                         task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
-                        if (extension.baselineFile != null) {
-                            val baseline = project.file(extension.baselineFile!!)
-                            task.baselineFile.set(baseline.resolveSibling(
-                                "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
-                            ))
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(extension.baselineFileProperty.map { baseline ->
+                                project.layout.file(project.providers.provider {
+                                    baseline.asFile.resolveSibling(
+                                        "${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}"
+                                    )
+                                }).get()
+                            })
                         } else {
                             task.enabled = false
                         }
@@ -1207,7 +1259,7 @@ class ViewlintPlugin : Plugin<Project> {
 
         // Applying BasePlugin provides the standard check lifecycle task without afterEvaluate.
         project.pluginManager.apply("base")
-        if (extension.enabled && extension.runOnCheck) {
+        if (extension.enabledProperty.get() && extension.runOnCheckProperty.get()) {
             project.tasks.named("check").configure { it.dependsOn(taskProvider) }
         }
     }
