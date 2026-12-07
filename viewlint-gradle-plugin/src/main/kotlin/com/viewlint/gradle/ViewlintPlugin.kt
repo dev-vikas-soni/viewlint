@@ -133,6 +133,10 @@ open class ViewlintExtension @Inject constructor(
         set(value) {
             when (value) {
                 is Directory -> outputDirectory.set(value)
+                is org.gradle.api.provider.Provider<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    outputDirectory.set(value as org.gradle.api.provider.Provider<Directory>)
+                }
                 is File -> {
                     if (value.isAbsolute) outputDirectory.set(value)
                     else outputDirectory.set(layout.projectDirectory.dir(value.path))
@@ -152,6 +156,7 @@ open class ViewlintExtension @Inject constructor(
             when (value) {
                 null -> Unit
                 is RegularFile -> baselineFileProperty.set(value)
+                is org.gradle.api.provider.Provider<*> -> baselineFileProperty.fileProvider(value)
                 is File -> {
                     if (value.isAbsolute) baselineFileProperty.set(value)
                     else baselineFileProperty.set(layout.projectDirectory.file(value.path))
