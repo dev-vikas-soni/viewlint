@@ -1106,75 +1106,21 @@ class ViewlintPlugin : Plugin<Project> {
                 val compileSdk = AgpVariantAdapter.readProperty(androidExtension, "compileSdk") as? Int
                 val components = project.extensions.getByName("androidComponents")
                 val projectDirectory = project.layout.projectDirectory.asFile
-                val selector = AgpVariantAdapter.invokeNoArg(AgpVariantAdapter.invokeNoArg(components, "selector"), "all")
-                val onVariants = components.javaClass.methods.firstOrNull { method ->
-                    method.name == "onVariants" &&
-                        method.parameterCount == 2 &&
-                        method.parameterTypes[1].name == "org.gradle.api.Action"
-                } ?: throw GradleException("AGP public AndroidComponentsExtension.onVariants(Action) API was not found")
-
-                onVariants.invoke(components, selector, Action<Any> { variant ->
-                    val variantName = AgpVariantAdapter.readProperty(variant, "name") as String
-                    val buildType = AgpVariantAdapter.readProperty(variant, "buildType") as? String
-                    @Suppress("UNCHECKED_CAST")
-                    val productFlavors = AgpVariantAdapter.readProperty(variant, "productFlavors") as List<Pair<String, String>>
-                    val artifacts = AgpVariantAdapter.readProperty(variant, "artifacts")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose artifacts")
-                    // AGP models Kotlin object artifacts as nested singleton classes
-                    // (SingleArtifact.MERGED_MANIFEST), not static fields on SingleArtifact.
-                    val mergedManifestArtifactClass = Class.forName(
-                        "com.android.build.api.artifact.SingleArtifact\$MERGED_MANIFEST",
-                        true,
-                        components.javaClass.classLoader
-                    )
-                    val mergedManifestArtifact = mergedManifestArtifactClass.getField("INSTANCE").get(null)
-                    val mergedManifestProvider = AgpVariantAdapter.invokeOneArg(artifacts, "get", mergedManifestArtifact)
-                    val sources = AgpVariantAdapter.readProperty(variant, "sources")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose sources")
-                    val manifests = AgpVariantAdapter.readProperty(sources, "manifests")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest sources")
-                    val allManifestsProvider = AgpVariantAdapter.readProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
-                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest source provider")
-                    // Keep the AGP manifest source provider lazy. Resolving it here
-                    // would force source discovery during configuration and can break
-                    // configuration-cache and large-build configuration-time goals.
-                    val sourceManifestFilesProvider = allManifestsProvider.map { entries ->
-                        (entries as? Iterable<*>)?.mapNotNull { entry ->
-                            entry?.let { AgpVariantAdapter.readProperty(it, "asFile") as? File }
-                        } ?: emptyList()
-                    }
-                    val sourceManifestPathsProvider = sourceManifestFilesProvider.map { files ->
-                        files.map { manifest ->
-                            projectDirectory.toPath().relativize(manifest.toPath())
-                                .toString().replace('\\', '/')
-                        }
-                    }
-                    // Keep AGP source providers lazy: some source roots are populated later in
-                    // variant configuration, so querying them here can raise MissingValueException.
-                    val javaSourceDirectories = AgpVariantAdapter.sourceDirectoriesProvider(sources, "java")
-                    val resourceDirectories = AgpVariantAdapter.sourceDirectoriesProvider(sources, "res")
-
+                AgpVariantAdapter.registerVariants(
+                    components = components,
+                    projectDirectory = projectDirectory,
+                    includeApplicationArtifacts = pluginId == "com.android.application"
+                ) { variant ->
+                    val variantName = variant.name
                     val suffix = variantName.replaceFirstChar { it.uppercase() }
-                    if (pluginId == "com.android.application") {
-                        val apkArtifactClass = Class.forName(
-                            "com.android.build.api.artifact.SingleArtifact\$APK",
-                            true,
-                            components.javaClass.classLoader
-                        )
-                        val apkArtifact = apkArtifactClass.getField("INSTANCE").get(null)
-                        val apkProvider = AgpVariantAdapter.invokeOneArg(artifacts, "get", apkArtifact)
-                            as? org.gradle.api.provider.Provider<org.gradle.api.file.Directory>
-                            ?: throw GradleException("AGP variant '$variantName' did not expose an APK directory provider")
-                        val applicationIdProvider = AgpVariantAdapter.readProperty(variant, "applicationId")
-                            as? org.gradle.api.provider.Provider<*>
-                            ?: throw GradleException("AGP variant '$variantName' did not expose applicationId")
+                    if (variant.apkDirectory != null && variant.applicationId != null) {
                         val runtimeVariantTask = project.tasks.register(
                             "viewlintRuntime${suffix}",
                             ViewlintRuntimeTask::class.java
                         ) { runtimeTask ->
                             configureRuntimeTask(project, runtimeTask, runtimeExtension, runtimeDriversConfig, variantName, includeManualApk = false)
-                            runtimeTask.apkDirectory.set(apkProvider)
-                            runtimeTask.applicationId.set(applicationIdProvider.map { it.toString() })
+                            runtimeTask.apkDirectory.set(variant.apkDirectory)
+                            runtimeTask.applicationId.set(variant.applicationId)
                         }
                         runtimeAggregateTask.configure { it.dependsOn(runtimeVariantTask) }
                     }
@@ -1185,19 +1131,19 @@ class ViewlintPlugin : Plugin<Project> {
                         task.qualityGateInputFile.set(
                             project.layout.buildDirectory.file("intermediates/viewlint/gate-input/$variantName.json")
                         )
-                        task.variantBuildType.set(buildType.orEmpty())
+                        task.variantBuildType.set(variant.buildType.orEmpty())
                         task.variantProductFlavors.set(
-                            productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
+                            variant.productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
                         )
                         @Suppress("UNCHECKED_CAST")
-                        task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
-                        task.sourceManifestFiles.from(sourceManifestFilesProvider)
-                        task.sourceManifestPaths.set(sourceManifestPathsProvider)
+                        task.mergedManifestFile.set(variant.mergedManifest as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
+                        task.sourceManifestFiles.from(variant.sourceManifestFiles)
+                        task.sourceManifestPaths.set(variant.sourceManifestPaths)
                         // Android variant tasks consume only their AGP-selected inputs below.
                         // Do not also fingerprint the entire src/** tree for every variant.
                         task.projectSourceFiles.setFrom(emptyList<File>())
-                        task.variantSourceDirectories.from(javaSourceDirectories)
-                        task.variantResourceDirectories.from(resourceDirectories)
+                        task.variantSourceDirectories.from(variant.javaSourceDirectories)
+                        task.variantResourceDirectories.from(variant.resourceDirectories)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
                         task.outputDirectory.set(
                             project.layout.buildDirectory.dir("reports/viewlint/$variantName")
@@ -1255,7 +1201,7 @@ class ViewlintPlugin : Plugin<Project> {
                     }
                     reportTask.configure { it.dependsOn(variantTask) }
                     qualityGateTask.configure { it.dependsOn(aggregateQualityGateTask) }
-                })
+                }
             }
         }
 
