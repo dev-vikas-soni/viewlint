@@ -685,38 +685,6 @@ abstract class ViewlintTask : DefaultTask() {
 }
 
 
-private fun readAgpSourceDirectoriesProvider(sources: Any, sourceKind: String): org.gradle.api.provider.Provider<*> {
-    val sourceDirectories = readAgpProperty(sources, sourceKind)
-        ?: throw GradleException("AGP source '$sourceKind' is not available")
-    return readAgpProperty(sourceDirectories, "all") as? org.gradle.api.provider.Provider<*>
-        ?: throw GradleException("AGP source '$sourceKind' does not expose its public all-directories provider")
-}
-
-private fun readAgpProperty(target: Any, property: String): Any? {
-    val suffix = property.replaceFirstChar { it.uppercase() }
-    val getter = target.javaClass.methods.firstOrNull {
-        it.name == "get$suffix" && it.parameterCount == 0
-    } ?: target.javaClass.methods.firstOrNull {
-        it.name == "is$suffix" && it.parameterCount == 0
-    } ?: throw GradleException("AGP public property '$property' was not found on ${target.javaClass.name}")
-    return getter.invoke(target)
-}
-
-private fun invokeAgpNoArg(target: Any, methodName: String): Any {
-    val method = target.javaClass.methods.firstOrNull {
-        it.name == methodName && it.parameterCount == 0
-    } ?: throw GradleException("AGP public method '$methodName()' was not found on ${target.javaClass.name}")
-    return method.invoke(target)
-}
-
-private fun invokeAgpOneArg(target: Any, methodName: String, argument: Any): Any {
-    val method = target.javaClass.methods.firstOrNull {
-        it.name == methodName && it.parameterCount == 1 &&
-            it.parameterTypes[0].isAssignableFrom(argument.javaClass)
-    } ?: throw GradleException("AGP public method '$methodName' was not found on ${target.javaClass.name}")
-    return method.invoke(target, argument)
-}
-
 @DisableCachingByDefault(because = "Evaluates quality-gate policy against analysis gate input.")
 abstract class ViewlintQualityGateTask : DefaultTask() {
 
@@ -1015,10 +983,10 @@ class ViewlintPlugin : Plugin<Project> {
                 // Resolve the public AGP API from AGP's own classloader instead of packaging
                 // a second copy of gradle-api in ViewLint's plugin classpath.
                 val androidExtension = project.extensions.getByName("android")
-                val compileSdk = readAgpProperty(androidExtension, "compileSdk") as? Int
+                val compileSdk = AgpVariantAdapter.readProperty(androidExtension, "compileSdk") as? Int
                 val components = project.extensions.getByName("androidComponents")
                 val projectDirectory = project.layout.projectDirectory.asFile
-                val selector = invokeAgpNoArg(invokeAgpNoArg(components, "selector"), "all")
+                val selector = AgpVariantAdapter.invokeNoArg(AgpVariantAdapter.invokeNoArg(components, "selector"), "all")
                 val onVariants = components.javaClass.methods.firstOrNull { method ->
                     method.name == "onVariants" &&
                         method.parameterCount == 2 &&
@@ -1026,11 +994,11 @@ class ViewlintPlugin : Plugin<Project> {
                 } ?: throw GradleException("AGP public AndroidComponentsExtension.onVariants(Action) API was not found")
 
                 onVariants.invoke(components, selector, Action<Any> { variant ->
-                    val variantName = readAgpProperty(variant, "name") as String
-                    val buildType = readAgpProperty(variant, "buildType") as? String
+                    val variantName = AgpVariantAdapter.readProperty(variant, "name") as String
+                    val buildType = AgpVariantAdapter.readProperty(variant, "buildType") as? String
                     @Suppress("UNCHECKED_CAST")
-                    val productFlavors = readAgpProperty(variant, "productFlavors") as List<Pair<String, String>>
-                    val artifacts = readAgpProperty(variant, "artifacts")
+                    val productFlavors = AgpVariantAdapter.readProperty(variant, "productFlavors") as List<Pair<String, String>>
+                    val artifacts = AgpVariantAdapter.readProperty(variant, "artifacts")
                         ?: throw GradleException("AGP variant '$variantName' does not expose artifacts")
                     // AGP models Kotlin object artifacts as nested singleton classes
                     // (SingleArtifact.MERGED_MANIFEST), not static fields on SingleArtifact.
@@ -1040,16 +1008,16 @@ class ViewlintPlugin : Plugin<Project> {
                         components.javaClass.classLoader
                     )
                     val mergedManifestArtifact = mergedManifestArtifactClass.getField("INSTANCE").get(null)
-                    val mergedManifestProvider = invokeAgpOneArg(artifacts, "get", mergedManifestArtifact)
-                    val sources = readAgpProperty(variant, "sources")
+                    val mergedManifestProvider = AgpVariantAdapter.invokeOneArg(artifacts, "get", mergedManifestArtifact)
+                    val sources = AgpVariantAdapter.readProperty(variant, "sources")
                         ?: throw GradleException("AGP variant '$variantName' does not expose sources")
-                    val manifests = readAgpProperty(sources, "manifests")
+                    val manifests = AgpVariantAdapter.readProperty(sources, "manifests")
                         ?: throw GradleException("AGP variant '$variantName' does not expose manifest sources")
-                    val allManifestsProvider = readAgpProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
+                    val allManifestsProvider = AgpVariantAdapter.readProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
                         ?: throw GradleException("AGP variant '$variantName' does not expose manifest source provider")
                     val sourceManifestEntries = allManifestsProvider.get() as? Iterable<*> ?: emptyList<Any>()
                     val sourceManifestFiles = sourceManifestEntries.mapNotNull { entry ->
-                        entry?.let { readAgpProperty(it, "asFile") as? File }
+                        entry?.let { AgpVariantAdapter.readProperty(it, "asFile") as? File }
                     }
                     val sourceManifestPaths = sourceManifestFiles.map { manifest ->
                         projectDirectory.toPath().relativize(manifest.toPath())
@@ -1057,8 +1025,8 @@ class ViewlintPlugin : Plugin<Project> {
                     }
                     // Keep AGP source providers lazy: some source roots are populated later in
                     // variant configuration, so querying them here can raise MissingValueException.
-                    val javaSourceDirectories = readAgpSourceDirectoriesProvider(sources, "java")
-                    val resourceDirectories = readAgpSourceDirectoriesProvider(sources, "res")
+                    val javaSourceDirectories = AgpVariantAdapter.sourceDirectoriesProvider(sources, "java")
+                    val resourceDirectories = AgpVariantAdapter.sourceDirectoriesProvider(sources, "res")
 
                     val suffix = variantName.replaceFirstChar { it.uppercase() }
                     if (pluginId == "com.android.application") {
@@ -1068,10 +1036,10 @@ class ViewlintPlugin : Plugin<Project> {
                             components.javaClass.classLoader
                         )
                         val apkArtifact = apkArtifactClass.getField("INSTANCE").get(null)
-                        val apkProvider = invokeAgpOneArg(artifacts, "get", apkArtifact)
+                        val apkProvider = AgpVariantAdapter.invokeOneArg(artifacts, "get", apkArtifact)
                             as? org.gradle.api.provider.Provider<org.gradle.api.file.Directory>
                             ?: throw GradleException("AGP variant '$variantName' did not expose an APK directory provider")
-                        val applicationIdProvider = readAgpProperty(variant, "applicationId")
+                        val applicationIdProvider = AgpVariantAdapter.readProperty(variant, "applicationId")
                             as? org.gradle.api.provider.Provider<*>
                             ?: throw GradleException("AGP variant '$variantName' did not expose applicationId")
                         val runtimeVariantTask = project.tasks.register(
