@@ -122,9 +122,9 @@ internal object AgpVariantAdapter {
             )
             apkDirectory = invokeOneArg(artifacts, "get", apkArtifact) as? Provider<Directory>
                 ?: throw GradleException("AGP variant '$name' did not expose an APK directory provider")
-            applicationId = readProperty(variant, "applicationId") as? Provider<*>
-                ?.map { it.toString() }
+            val applicationIdValue = readProperty(variant, "applicationId") as? Provider<*>
                 ?: throw GradleException("AGP variant '$name' did not expose applicationId")
+            applicationId = applicationIdValue.map { it.toString() }
         } else {
             apkDirectory = null
             applicationId = null
