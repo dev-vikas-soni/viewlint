@@ -242,4 +242,87 @@ class ComposeSourceParserTest {
         }
     }
 
+
+    @Test
+    fun `recognizes Material 3 current window adaptive info as an adaptive cue`() {
+        val directory = Files.createTempDirectory("viewlint-compose-window-adaptive-info").toFile()
+        val sourceFile = File(directory, "AdaptiveInfoScreen.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+            import androidx.compose.material3.adaptive.currentWindowAdaptiveInfo
+
+            @Composable
+            fun AdaptiveInfoScreen() {
+                val adaptiveInfo = currentWindowAdaptiveInfo()
+                Text(adaptiveInfo.toString())
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+
+            assertEquals(listOf("AdaptiveInfoScreen"), parsed.composables.map { it.name })
+            assertTrue(
+                "currentWindowAdaptiveInfo() should be recognized without requiring a derived variable name",
+                parsed.composables.single().hasAdaptiveCues
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `recognizes used adaptive Boolean parameters but not unrelated flags`() {
+        val directory = Files.createTempDirectory("viewlint-compose-adaptive-boolean").toFile()
+        val sourceFile = File(directory, "DelegatedPaneState.kt")
+        sourceFile.writeText(
+            """
+            package com.example
+            import androidx.compose.runtime.Composable
+
+            @Composable
+            fun TwoPaneDashboard(showTwoPanes: Boolean) {
+                if (showTwoPanes) {
+                    Row { Text("List"); Text("Detail") }
+                } else {
+                    Column { Text("List") }
+                }
+            }
+
+            @Composable
+            fun LoadingDashboard(showLoading: Boolean) {
+                if (showLoading) CircularProgressIndicator()
+            }
+
+            @Composable
+            fun UnusedPaneFlagDashboard(showTwoPanes: Boolean) {
+                Text("Content")
+            }
+            """.trimIndent()
+        )
+
+        try {
+            val parsed = ComposeSourceParser.parse(sourceFile)
+            val composables = parsed.composables.associateBy { it.name }
+
+            assertTrue(
+                "A used showTwoPanes Boolean should represent delegated adaptive state",
+                composables.getValue("TwoPaneDashboard").hasAdaptiveCues
+            )
+            assertTrue(
+                "An unrelated loading flag must not suppress adaptive analysis",
+                !composables.getValue("LoadingDashboard").hasAdaptiveCues
+            )
+            assertTrue(
+                "An adaptive-looking parameter that is not used must not suppress analysis",
+                !composables.getValue("UnusedPaneFlagDashboard").hasAdaptiveCues
+            )
+        } finally {
+            directory.deleteRecursively()
+        }
+    }
+
 }
