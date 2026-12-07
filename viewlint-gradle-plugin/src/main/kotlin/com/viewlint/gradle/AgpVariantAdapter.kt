@@ -46,6 +46,7 @@ internal object AgpVariantAdapter {
         val onVariants = components.javaClass.methods.firstOrNull { method ->
             method.name == "onVariants" &&
                 method.parameterCount == 2 &&
+                method.parameterTypes[0].isAssignableFrom(selector.javaClass) &&
                 method.parameterTypes[1].name == "org.gradle.api.Action"
         } ?: throw GradleException(
             "AGP public AndroidComponentsExtension.onVariants(VariantSelector, Action) API was not found"
