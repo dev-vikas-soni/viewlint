@@ -850,6 +850,8 @@ object ComposeSourceParser {
         val textCues = lowerText.contains("windowsizeclass") ||
             lowerText.contains("boxwithconstraints") ||
             lowerText.contains("calculatewindowsizeclass") ||
+            lowerText.contains("currentwindowadaptiveinfo") ||
+            lowerText.contains("windowadaptiveinfo") ||
             lowerText.contains("config.screenwidthdp") ||
             lowerText.contains("localconfiguration.current") ||
             lowerText.contains("displayfeature") ||
@@ -870,7 +872,61 @@ object ComposeSourceParser {
 
         val nameCues = lowerName.contains("adaptive") || lowerName.contains("responsive")
 
-        return textCues || nameCues
+        return textCues || nameCues || hasAdaptiveBooleanParameter(funcText)
+    }
+
+    /**
+     * Recognizes responsive state deliberately passed into a composable by its caller.
+     *
+     * This is intentionally narrower than treating every Boolean parameter as adaptive:
+     * the parameter must have an adaptive-layout intent in its name and be referenced in
+     * the composable body. That keeps ordinary flags such as isLoading/isEnabled from
+     * suppressing FF009.
+     */
+    private fun hasAdaptiveBooleanParameter(funcText: String): Boolean {
+        val functionKeyword = Regex("\\bfun\\b").find(funcText) ?: return false
+        val parameterOpen = funcText.indexOf('(', functionKeyword.range.last + 1)
+        if (parameterOpen < 0) return false
+
+        var depth = 0
+        var parameterClose = -1
+        for (index in parameterOpen until funcText.length) {
+            when (funcText[index]) {
+                '(' -> depth++
+                ')' -> {
+                    depth--
+                    if (depth == 0) {
+                        parameterClose = index
+                        break
+                    }
+                }
+            }
+        }
+        if (parameterClose < 0) return false
+
+        val parameterText = funcText.substring(parameterOpen + 1, parameterClose)
+        val bodyText = composableBody(funcText).orEmpty()
+        if (bodyText.isBlank()) return false
+
+        val booleanParameter = Regex(
+            """([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*(?:kotlin\\.)?Boolean\\b"""
+        )
+        val adaptiveIntentTokens = listOf(
+            "pane", "expanded", "compact", "wide", "fold", "tablet",
+            "rail", "multipane", "dual", "largescreen", "largewindow"
+        )
+
+        return booleanParameter.findAll(parameterText).any { match ->
+            val name = match.groupValues[1]
+            val lowerName = name.lowercase()
+            val hasIntentPrefix = lowerName.startsWith("is") ||
+                lowerName.startsWith("show") ||
+                lowerName.startsWith("use")
+            val hasAdaptiveIntent = adaptiveIntentTokens.any(lowerName::contains)
+            hasIntentPrefix &&
+                hasAdaptiveIntent &&
+                Regex("\\\\b" + Regex.escape(name) + "\\\\b").containsMatchIn(bodyText)
+        }
     }
 
     private fun isInputSurfaceComponent(funcName: String, funcText: String): Boolean {
