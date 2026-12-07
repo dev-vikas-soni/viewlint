@@ -85,7 +85,7 @@ Work packages:
 - M11-A: extract plugin registration and AGP reflection into `AgpVariantAdapter`; no behavior change.
 - M11-B: migrate top-level extension values to `Property`, `ListProperty`, `SetProperty`, `DirectoryProperty`, and `RegularFileProperty`; preserve DSL compatibility.
 - M11-C: replace root scans with declared source, resource, and manifest file collections. Exclude build/generated/unrelated source roots at provider wiring, not by walking the project tree in task actions.
-- M11-D: add task input/output validation and relocation tests; remove absolute paths from task fingerprints.
+- M11-D: add task input/output validation and relocation tests; remove absolute paths from task fingerprints. Separate baseline generation from analysis (or declare it as an explicit output) so analysis has no hidden file-writing side effect.
 - M11-E: prove deterministic analysis artifacts; only then enable `@CacheableTask` for static analysis and quality-gate tasks where all outputs are deterministic.
 - M11-F: prototype Worker API execution behind an internal feature switch; compare throughput, memory, cache behavior, and custom-rule classloader behavior before making it default.
 
@@ -192,7 +192,7 @@ Record baseline before optimization. Report configuration time, task execution t
 
 ### Cache correctness
 
-A cacheable task must read only declared inputs, write only declared outputs, avoid undeclared environment/clock/network inputs, and produce relocatable outputs. A 100% cache hit rate is not a valid product promise: changed inputs, non-cacheable tasks, cache eviction, and remote-cache policy can legitimately miss.
+A cacheable task must read only declared inputs, write only declared outputs, avoid undeclared environment/clock/network inputs, and produce relocatable outputs. Baseline creation/update must be an explicit output-owning operation; analysis must not opportunistically create or mutate a baseline. A 100% cache hit rate is not a valid product promise: changed inputs, non-cacheable tasks, cache eviction, and remote-cache policy can legitimately miss.
 
 ### Parallelism
 
@@ -214,7 +214,18 @@ Provide stable task outcomes, actionable logs, structured diagnostics, determini
 - Do not merge solely because code compiles. Require CI and the milestone's acceptance gate; explicitly record any environment-dependent validation that remains.
 - Preserve the 2.0.0 release line. ViewLint 3.0.0 is a release target, not a version bump for unfinished infrastructure.
 
-## 7. First execution order
+## 7. Initial implementation status (PR #86)
+
+The first M11 implementation slice is intentionally conservative:
+
+- **AGP adapter boundary:** reflective public-API access helpers have been extracted into `AgpVariantAdapter` and covered by unit tests. The full variant registration callback is not yet extracted; it remains the next M11-A step.
+- **Declared input discovery:** project-wide manifest discovery now filters the declared project source file collection; non-Android layout/Kotlin discovery also starts from declared project files. Android layout/Kotlin discovery remains scoped to AGP-selected declared directories.
+- **Lazy manifest source wiring:** AGP source manifest entries are mapped through Providers instead of resolving `allManifestsProvider.get()` during plugin configuration.
+- **Regression coverage:** a TestKit case asserts that a nested, undeclared module manifest cannot leak into the root project's analysis.
+
+Not yet complete: extension DSL migration, complete provider-only variant registration, baseline side-effect separation, deterministic report output, relocation tests, static task caching, Worker API evaluation, and the full Gradle/AGP/KGP/JDK matrix. The CI run created when PR #86 was opened targets an earlier branch head; the latest commits must be validated by a fresh CI run before merge.
+
+## 8. First execution order
 
 1. Close the current FF009 PR independently after its CI and regression tests are reviewed.
 2. M11-A: extract the AGP adapter without changing runtime behavior.
