@@ -597,4 +597,69 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `baseline is generated only by the explicit baseline task`() {
+        val projectDir = Files.createTempDirectory("viewlint-baseline-task-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-baseline-task-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    baselineFile = "config/viewlint-baseline.txt"
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val baseline = File(projectDir, "config/viewlint-baseline.txt")
+            GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "A report-only run must not create or mutate the baseline",
+                !baseline.exists()
+            )
+
+            val baselineResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaseline", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "Expected explicit baseline task to execute:\\n${baselineResult.output}",
+                baseline.exists()
+            )
+            assertTrue(
+                "Expected baseline to contain the FF001 finding",
+                baseline.readText().contains("FF001")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
 }
