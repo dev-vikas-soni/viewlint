@@ -314,7 +314,7 @@ object ComposeSourceParser {
             return true
         }
         return aliases.any { alias ->
-            Regex("@" + Regex.escape(alias) + "\\b").containsMatchIn(line)
+            Regex("@" + Regex.escape(alias) + "\b").containsMatchIn(line)
         }
     }
 
@@ -341,7 +341,7 @@ object ComposeSourceParser {
                     funcTextBuilder.append(l).append("\n")
 
                     if (funcName == null && l.contains("fun ")) {
-                        val match = Regex("fun\\s+(?:<[^>]+>\\s*)?([a-zA-Z0-9_]+)").find(l)
+                        val match = Regex("fun\s+(?:<[^>]+>\s*)?([a-zA-Z0-9_]+)").find(l)
                         if (match != null) {
                             funcName = match.groupValues[1]
                         }
@@ -433,7 +433,7 @@ object ComposeSourceParser {
                 if (parentCandidate.line == comp.line) continue
 
                 val parentBody = composableBody(parentCandidate.text) ?: continue
-                val callRegex = Regex("\\b${Regex.escape(comp.name)}\\s*\\(")
+                val callRegex = Regex("\b${Regex.escape(comp.name)}\s*\\(")
                 if (callRegex.containsMatchIn(parentBody)) {
                     parentName = parentCandidate.name
 
@@ -462,7 +462,7 @@ object ComposeSourceParser {
             val parentBody = composableBody(comp.text).orEmpty()
             val delegatedAdaptive = composables.any { child ->
                 child.line != comp.line &&
-                Regex("\\b${Regex.escape(child.name)}\\s*\\(").containsMatchIn(parentBody) &&
+                Regex("\b${Regex.escape(child.name)}\s*\\(").containsMatchIn(parentBody) &&
                 (child.hasAdaptiveCues || child.hasInternalScroll || child.layoutPrimitive == LayoutPrimitive.LAZY_VERTICAL_GRID || child.layoutPrimitive == LayoutPrimitive.LAZY_COLUMN || child.layoutPrimitive == LayoutPrimitive.LAZY_ROW || child.isScreenOrContainer)
             }
 
@@ -483,7 +483,7 @@ object ComposeSourceParser {
     }
 
     private fun composableBody(text: String): String? {
-        val functionKeyword = Regex("\\bfun\\b").find(text) ?: return null
+        val functionKeyword = Regex("\bfun\b").find(text) ?: return null
         val parameterOpen = text.indexOf('(', functionKeyword.range.last + 1)
         if (parameterOpen < 0) return null
 
@@ -526,10 +526,10 @@ object ComposeSourceParser {
     }
 
     private fun findEnclosingPrimitive(parentText: String, childName: String): Pair<LayoutPrimitive, Boolean> {
-        val childMatch = Regex("\\b${childName}\\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
+        val childMatch = Regex("\b${childName}\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
         val childIdx = childMatch.range.first
 
-        val blockRegex = Regex("\\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|LazyHorizontalStaggeredGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\\b[^{]*\\{")
+        val blockRegex = Regex("\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|LazyHorizontalStaggeredGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\b[^{]*\\{")
         val matches = blockRegex.findAll(parentText)
 
         var innermostPrimitive = LayoutPrimitive.UNKNOWN
@@ -638,7 +638,7 @@ object ComposeSourceParser {
     private fun extractModifierChains(funcText: String): List<ParsedModifierChain> {
         val chains = mutableListOf<ParsedModifierChain>()
 
-        val chainRegex = Regex("(?:[a-zA-Z0-9_]*\\.)?Modifier((?:\\.[a-zA-Z0-9_]+\\([^)]*\\))+)")
+        val chainRegex = Regex("(?:[a-zA-Z0-9_]*\.)?Modifier((?:\.[a-zA-Z0-9_]+\\([^)]*\\))+)")
         val matches = chainRegex.findAll(funcText)
 
         var pos = 0
@@ -793,13 +793,13 @@ object ComposeSourceParser {
     }
 
     private fun extractParamDp(text: String, paramName: String): Double? {
-        val regex = Regex("$paramName\\s*=\\s*([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp")
+        val regex = Regex("$paramName\s*=\s*([0-9]+(?:\.[0-9]+)?)\s*\.\s*dp")
         val match = regex.find(text) ?: return null
         return match.groupValues[1].toDoubleOrNull()
     }
 
     private fun extractFirstDp(text: String): Double? {
-        val regex = Regex("([0-9]+(?:\\.[0-9]+)?)\\s*\\.\\s*dp")
+        val regex = Regex("([0-9]+(?:\.[0-9]+)?)\s*\.\s*dp")
         val match = regex.find(text) ?: return null
         return match.groupValues[1].toDoubleOrNull()
     }
@@ -808,7 +808,7 @@ object ComposeSourceParser {
         val textBefore = funcText.substring(0, chainIndex).trimEnd()
         val primitives = listOf("LazyColumn", "LazyRow", "LazyVerticalGrid", "LazyHorizontalGrid", "LazyVerticalStaggeredGrid", "LazyHorizontalStaggeredGrid", "Column", "Row", "Box", "Card", "Scaffold")
         for (prim in primitives) {
-            if (Regex("$prim\\s*\\(\\s*(?:modifier\\s*=\\s*)?$").containsMatchIn(textBefore)) {
+            if (Regex("$prim\s*\\(\s*(?:modifier\s*=\s*)?$").containsMatchIn(textBefore)) {
                 return prim
             }
         }
@@ -833,7 +833,7 @@ object ComposeSourceParser {
                         else if (text[k] == ')') parenCount--
                         k++
                     }
-                    val fullCall = text.substring(i + 1, k).replace(Regex("\\s+"), " ")
+                    val fullCall = text.substring(i + 1, k).replace(Regex("\s+"), " ")
                     calls.add(fullCall)
                     i = k - 1
                 }
@@ -884,7 +884,7 @@ object ComposeSourceParser {
      * suppressing FF009.
      */
     private fun hasAdaptiveBooleanParameter(funcText: String): Boolean {
-        val functionKeyword = Regex("\\bfun\\b").find(funcText) ?: return false
+        val functionKeyword = Regex("\bfun\b").find(funcText) ?: return false
         val parameterOpen = funcText.indexOf('(', functionKeyword.range.last + 1)
         if (parameterOpen < 0) return false
 
@@ -909,7 +909,7 @@ object ComposeSourceParser {
         if (bodyText.isBlank()) return false
 
         val booleanParameter = Regex(
-            """([A-Za-z_][A-Za-z0-9_]*)\\s*:\\s*(?:kotlin\\.)?Boolean\\b"""
+            """([A-Za-z_][A-Za-z0-9_]*)\s*:\s*(?:kotlin\.)?Boolean\b"""
         )
         val adaptiveIntentTokens = listOf(
             "pane", "expanded", "compact", "wide", "fold", "tablet",
@@ -925,7 +925,7 @@ object ComposeSourceParser {
             val hasAdaptiveIntent = adaptiveIntentTokens.any(lowerName::contains)
             hasIntentPrefix &&
                 hasAdaptiveIntent &&
-                Regex("\\\\b" + Regex.escape(name) + "\\\\b").containsMatchIn(bodyText)
+                Regex("\\\b" + Regex.escape(name) + "\\\b").containsMatchIn(bodyText)
         }
     }
 
