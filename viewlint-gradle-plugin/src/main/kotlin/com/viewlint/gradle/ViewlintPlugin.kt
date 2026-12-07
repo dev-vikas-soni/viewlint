@@ -321,7 +321,7 @@ abstract class ViewlintTask : DefaultTask() {
         val outDir = outputDirectory.get().asFile
         val legacyGate = failOn.get().uppercase()
         val baseFile = baselineFiles.files.singleOrNull()
-        val projectName = projectName.get()
+        val stableProjectName = projectName.get()
 
         val isAndroidVariantTask = variantName.getOrElse("project") != "project"
         val declaredProjectFiles = projectSourceFiles.files
@@ -438,7 +438,7 @@ abstract class ViewlintTask : DefaultTask() {
             baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
         }
 
-        val modules = ModuleAttribution.attribute(findings, projectName)
+        val modules = ModuleAttribution.attribute(findings, stableProjectName)
 
         val isQgEnabled = qgEnabled.getOrElse(false) || legacyGate != "NEVER"
         val effectiveFailOnSev = if (qgEnabled.getOrElse(false)) {
@@ -470,7 +470,7 @@ abstract class ViewlintTask : DefaultTask() {
         val report = ViewlintReport(
             metadata = ViewlintReportMetadata(
                 generatedAt = Instant.now().toString(),
-                projectName = projectName,
+                projectName = stableProjectName,
                 variantContext = createVariantContext(root, platformContext)
             ),
             summary = summary,
