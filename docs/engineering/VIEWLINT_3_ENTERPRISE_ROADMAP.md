@@ -218,20 +218,22 @@ Provide stable task outcomes, actionable logs, structured diagnostics, determini
 
 The first M11 implementation slice is intentionally conservative:
 
-- **AGP adapter boundary:** public-API reflection and the complete `onVariants` registration/model extraction now live in `AgpVariantAdapter`. Plugin task registration consumes a provider-backed `AgpVariantDescriptor` rather than reflecting over AGP objects inline. Adapter contract tests cover getter/method access, provider preservation, and failure diagnostics; a real AGP TestKit matrix remains required.
-- **Declared input discovery:** project-wide manifest discovery now filters the declared project source file collection; non-Android layout/Kotlin discovery also starts from declared project files. Android layout/Kotlin discovery remains scoped to AGP-selected declared directories.
+- **AGP adapter boundary:** public-API reflection and complete `onVariants` registration/model extraction live in `AgpVariantAdapter`. Task registration consumes a provider-backed `AgpVariantDescriptor`; task wiring no longer reflects over AGP objects. Unit tests exercise real AGP artifact singleton tokens, selector registration, manifest/source/APK/application-ID providers, and error handling. A full Android application/library TestKit matrix is still required.
+- **Managed extension DSL:** legacy scalar assignments are backed by `Property`, `ListProperty`, `DirectoryProperty`, and `RegularFileProperty`. Compatibility setters preserve String/File/Directory/RegularFile and provider-valued configuration paths. TestKit coverage verifies the legacy DSL and custom output directory.
+- **Declared input discovery:** project-wide manifest discovery filters the declared project source file collection; non-Android layout/Kotlin discovery starts from declared project files. Android layout/Kotlin discovery is scoped to AGP-selected declared directories.
 - **Lazy manifest source wiring:** AGP source manifest entries are mapped through Providers instead of resolving `allManifestsProvider.get()` during plugin configuration.
-- **Regression coverage:** a TestKit case asserts that a nested, undeclared module manifest cannot leak into the root project's analysis.
+- **Baseline side effects:** analysis no longer creates a missing baseline as a hidden side effect. An explicit baseline task owns the baseline output and consumes the versioned analysis artifact; Android variants receive variant-qualified baseline files.
+- **Regression coverage:** TestKit cases cover undeclared nested manifests, explicit baseline generation, legacy DSL configuration, and identical analysis artifacts across different checkout roots.
 
-Not yet complete: extension DSL migration, complete provider-only variant registration, deterministic report output, relocation tests, static task caching, Worker API evaluation, and the full Gradle/AGP/KGP/JDK matrix. The CI run created when PR #86 was opened targets an earlier branch head; the latest commits must be validated by a fresh CI run before merge.
+Not yet complete: real AGP application/library TestKit integration, complete input/output relocation validation, deterministic report presentation, static task caching, Worker API evaluation, and the full Gradle/AGP/KGP/JDK compatibility matrix. The available successful CI run predates this implementation slice; the latest branch head must pass a fresh CI run before merge.
 
 ## 8. First execution order
 
 1. Close the current FF009 PR independently after its CI and regression tests are reviewed.
-2. M11-A: extract the AGP adapter without changing runtime behavior.
-3. M11-B: provider-backed extension migration with Kotlin/Groovy DSL compatibility tests.
-4. M11-C/D: declared-input-only analysis and relocation tests.
-5. M11-E: cacheability only after deterministic output and input completeness are proven.
-6. M11-F: benchmark Worker API and adopt only if it wins or is needed for isolation.
+2. M11-A: validate the extracted AGP adapter against real application and library variants.
+3. M11-B: finish declared-input modelling and run relocation/configuration-cache tests.
+4. M11-C: separate deterministic semantic analysis artifacts from timestamped presentation reports.
+5. M11-D: enable cacheability only after deterministic output and input completeness are proven.
+6. M11-E: benchmark Worker API and adopt only if it wins or is needed for isolation.
 
 This order intentionally places correctness before caching and profiling before parallelism changes.
