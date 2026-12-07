@@ -1,5 +1,6 @@
 package com.viewlint.gradle
 
+import org.gradle.api.Action
 import org.gradle.api.GradleException
 import org.gradle.testfixtures.ProjectBuilder
 import org.junit.Assert.assertEquals
@@ -16,7 +17,21 @@ class AgpVariantAdapterTest {
         fun accept(selector: FakeSelector): String = selector.value
     }
 
-    class FakeSelector(val value: String = "all")
+    class FakeSelector(val value: String = "all") {
+        fun all(): FakeSelector = this
+    }
+
+    class FakeComponents {
+        var registered = false
+        var selectedAllVariants = false
+
+        fun selector(): FakeSelector = FakeSelector()
+
+        fun onVariants(selector: FakeSelector, action: Action<Any>) {
+            registered = true
+            selectedAllVariants = selector.value == "all"
+        }
+    }
 
     class FakeSources(private val provider: org.gradle.api.provider.Provider<String>) {
         fun getJava(): FakeSourceDirectories = FakeSourceDirectories(provider)
@@ -24,6 +39,22 @@ class AgpVariantAdapterTest {
 
     class FakeSourceDirectories(private val provider: org.gradle.api.provider.Provider<String>) {
         fun getAll(): org.gradle.api.provider.Provider<String> = provider
+    }
+
+    @Test
+    fun `registers variants through the public selector callback`() {
+        val components = FakeComponents()
+
+        AgpVariantAdapter.registerVariants(
+            components = components,
+            projectDirectory = java.io.File("."),
+            includeApplicationArtifacts = false
+        ) {
+            error("No variants were expected from this registration fixture")
+        }
+
+        assertTrue(components.registered)
+        assertTrue(components.selectedAllVariants)
     }
 
     @Test
