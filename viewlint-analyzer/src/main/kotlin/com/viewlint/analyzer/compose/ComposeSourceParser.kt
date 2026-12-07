@@ -314,7 +314,7 @@ object ComposeSourceParser {
             return true
         }
         return aliases.any { alias ->
-            Regex("@" + Regex.escape(alias) + "\b").containsMatchIn(line)
+            Regex("@" + Regex.escape(alias) + "\\b").containsMatchIn(line)
         }
     }
 
@@ -433,7 +433,7 @@ object ComposeSourceParser {
                 if (parentCandidate.line == comp.line) continue
 
                 val parentBody = composableBody(parentCandidate.text) ?: continue
-                val callRegex = Regex("\b${Regex.escape(comp.name)}\\s*\\(")
+                val callRegex = Regex("\\b${Regex.escape(comp.name)}\\s*\\(")
                 if (callRegex.containsMatchIn(parentBody)) {
                     parentName = parentCandidate.name
 
@@ -462,7 +462,7 @@ object ComposeSourceParser {
             val parentBody = composableBody(comp.text).orEmpty()
             val delegatedAdaptive = composables.any { child ->
                 child.line != comp.line &&
-                Regex("\b${Regex.escape(child.name)}\\s*\\(").containsMatchIn(parentBody) &&
+                Regex("\\b${Regex.escape(child.name)}\\s*\\(").containsMatchIn(parentBody) &&
                 (child.hasAdaptiveCues || child.hasInternalScroll || child.layoutPrimitive == LayoutPrimitive.LAZY_VERTICAL_GRID || child.layoutPrimitive == LayoutPrimitive.LAZY_COLUMN || child.layoutPrimitive == LayoutPrimitive.LAZY_ROW || child.isScreenOrContainer)
             }
 
@@ -526,10 +526,10 @@ object ComposeSourceParser {
     }
 
     private fun findEnclosingPrimitive(parentText: String, childName: String): Pair<LayoutPrimitive, Boolean> {
-        val childMatch = Regex("\b${childName}\\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
+        val childMatch = Regex("\\b${childName}\\s*\\(").find(parentText) ?: return Pair(LayoutPrimitive.UNKNOWN, false)
         val childIdx = childMatch.range.first
 
-        val blockRegex = Regex("\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|LazyHorizontalStaggeredGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\b[^{]*\\{")
+        val blockRegex = Regex("\\b(LazyColumn|LazyRow|LazyVerticalGrid|LazyHorizontalGrid|LazyVerticalStaggeredGrid|LazyHorizontalStaggeredGrid|Column|Row|Box|Card|Scaffold|FlowRow|FlowColumn|items|itemsIndexed)\\b[^{]*\\{")
         val matches = blockRegex.findAll(parentText)
 
         var innermostPrimitive = LayoutPrimitive.UNKNOWN
@@ -884,7 +884,7 @@ object ComposeSourceParser {
      * suppressing FF009.
      */
     private fun hasAdaptiveBooleanParameter(funcText: String): Boolean {
-        val functionKeyword = Regex("\bfun\b").find(funcText) ?: return false
+        val functionKeyword = Regex("\\bfun\\b").find(funcText) ?: return false
         val parameterOpen = funcText.indexOf('(', functionKeyword.range.last + 1)
         if (parameterOpen < 0) return false
 
