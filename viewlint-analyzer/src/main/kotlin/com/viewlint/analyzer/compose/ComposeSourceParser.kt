@@ -483,7 +483,7 @@ object ComposeSourceParser {
     }
 
     private fun composableBody(text: String): String? {
-        val functionKeyword = Regex("\bfun\b").find(text) ?: return null
+        val functionKeyword = Regex("\\bfun\\b").find(text) ?: return null
         val parameterOpen = text.indexOf('(', functionKeyword.range.last + 1)
         if (parameterOpen < 0) return null
 
