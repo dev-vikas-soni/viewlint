@@ -87,7 +87,7 @@ class AgpVariantAdapterTest {
         private val apk: Provider<Directory>
     ) {
         fun get(artifact: Any): Provider<*> =
-            if (artifact.javaClass.name.endsWith("\\$APK")) apk else manifest
+            if (artifact.javaClass.name.endsWith("\$APK")) apk else manifest
     }
 
     class FakeVariant(
@@ -119,15 +119,13 @@ class AgpVariantAdapterTest {
             writeText("<manifest />")
         }
         val sourceDirectory = File(root, "src/main/java").apply { mkdirs() }
-        val manifestProvider = project.providers.provider {
-            project.layout.projectDirectory.file(manifestFile.absolutePath)
-        }
-        val apkProvider = project.providers.provider {
-            project.layout.projectDirectory.dir("build/outputs/apk")
-        }
-        val sourceDirectoryProvider = project.providers.provider {
-            setOf(project.layout.projectDirectory.dir(sourceDirectory.absolutePath))
-        }
+        val manifestProvider = project.layout.file(project.providers.provider { manifestFile })
+        val apkProvider = project.layout.dir(
+            project.providers.provider { File(root, "build/outputs/apk") }
+        )
+        val sourceDirectoryProvider = project.layout.dir(
+            project.providers.provider { sourceDirectory }
+        ).map { directory -> setOf(directory) }
         val sourceFilesProvider = project.providers.provider {
             listOf(FakeManifestSource(manifestFile))
         }
@@ -165,7 +163,7 @@ class AgpVariantAdapterTest {
             assertEquals(
                 "build/outputs/apk",
                 root.toPath().relativize(result.apkDirectory!!.get().asFile.toPath())
-                    .toString().replace('\\\\', '/')
+                    .toString().replace('\\', '/')
             )
         } finally {
             root.deleteRecursively()
