@@ -133,7 +133,10 @@ open class ViewlintExtension @Inject constructor(
         set(value) {
             when (value) {
                 is Directory -> outputDirectory.set(value)
-                is File -> outputDirectory.set(value)
+                is File -> {
+                    if (value.isAbsolute) outputDirectory.set(value)
+                    else outputDirectory.set(layout.projectDirectory.dir(value.path))
+                }
                 else -> outputDirectory.set(layout.projectDirectory.dir(value.toString()))
             }
         }
@@ -149,7 +152,10 @@ open class ViewlintExtension @Inject constructor(
             when (value) {
                 null -> Unit
                 is RegularFile -> baselineFileProperty.set(value)
-                is File -> baselineFileProperty.set(value)
+                is File -> {
+                    if (value.isAbsolute) baselineFileProperty.set(value)
+                    else baselineFileProperty.set(layout.projectDirectory.file(value.path))
+                }
                 else -> baselineFileProperty.set(layout.projectDirectory.file(value.toString()))
             }
         }
@@ -1213,13 +1219,13 @@ class ViewlintPlugin : Plugin<Project> {
                         task.description = "Generates the configured ViewLint baseline for variant '$variantName'."
                         task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
                         if (extension.baselineFileProperty.isPresent) {
-                            task.baselineFile.set(extension.baselineFileProperty.map { baseline ->
-                                project.layout.file(project.providers.provider {
+                            task.baselineFile.set(project.layout.file(
+                                extension.baselineFileProperty.map { baseline ->
                                     baseline.asFile.resolveSibling(
                                         "${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}"
                                     )
-                                }).get()
-                            })
+                                }
+                            ))
                         } else {
                             task.enabled = false
                         }
