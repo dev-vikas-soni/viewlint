@@ -154,7 +154,7 @@ open class ViewlintExtension @Inject constructor(
         get() = baselineFileProperty.orNull?.asFile
         set(value) {
             when (value) {
-                null -> Unit
+                null -> baselineFileProperty.unset()
                 is RegularFile -> baselineFileProperty.set(value)
                 is org.gradle.api.provider.Provider<*> -> baselineFileProperty.fileProvider(value)
                 is File -> {
