@@ -547,4 +547,54 @@ class ViewlintPluginTest {
             projectDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `does not discover manifests outside declared source inputs`() {
+        val projectDir = Files.createTempDirectory("viewlint-declared-inputs-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-declared-inputs-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                """.trimIndent()
+            )
+
+            // This resembles a nested project or an unrelated source tree. It is
+            // deliberately outside the root project's declared src/** file tree.
+            val undeclaredManifest = File(
+                projectDir,
+                "nested-module/src/main/AndroidManifest.xml"
+            )
+            undeclaredManifest.parentFile.mkdirs()
+            undeclaredManifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".NestedActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "Undeclared nested manifest must not affect root project analysis:\\n${result.output}",
+                !result.output.contains("FF001")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
 }
