@@ -223,7 +223,7 @@ The first M11 implementation slice is intentionally conservative:
 - **Lazy manifest source wiring:** AGP source manifest entries are mapped through Providers instead of resolving `allManifestsProvider.get()` during plugin configuration.
 - **Regression coverage:** a TestKit case asserts that a nested, undeclared module manifest cannot leak into the root project's analysis.
 
-Not yet complete: extension DSL migration, complete provider-only variant registration, baseline side-effect separation, deterministic report output, relocation tests, static task caching, Worker API evaluation, and the full Gradle/AGP/KGP/JDK matrix. The CI run created when PR #86 was opened targets an earlier branch head; the latest commits must be validated by a fresh CI run before merge.
+Not yet complete: extension DSL migration, complete provider-only variant registration, deterministic report output, relocation tests, static task caching, Worker API evaluation, and the full Gradle/AGP/KGP/JDK matrix. The CI run created when PR #86 was opened targets an earlier branch head; the latest commits must be validated by a fresh CI run before merge.
 
 ## 8. First execution order
 
