@@ -74,9 +74,9 @@ class AgpVariantAdapterTest {
             AgpVariantAdapter.invokeNoArg(FailingAgpModel(), "broken")
         }.exceptionOrNull()
 
-        assertTrue(failure is GradleException)
-        assertTrue(failure!!.message!!.contains("AGP public method"))
-        assertFalse(failure.cause == null)
+        val gradleException = failure as GradleException
+        assertTrue(gradleException.message!!.contains("AGP public method"))
+        assertFalse(gradleException.cause == null)
     }
 
     class FailingAgpModel {
