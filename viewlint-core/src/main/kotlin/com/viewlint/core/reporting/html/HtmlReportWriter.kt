@@ -407,7 +407,11 @@ object HtmlReportWriter {
         sb.append("  <div id=\"findingsContainer\">\n")
 
         if (report.findings.isEmpty()) {
-            sb.append("    <div class=\"empty-state\">✨ No adaptive UI risks detected! Your layout configurations adapt fluidly across devices.</div>\n")
+            if (report.suppressedFindings.isNotEmpty()) {
+                sb.append("    <div class=\"empty-state\">No unsuppressed findings detected. Review the suppression audit above for findings intentionally excluded from this report's active risk set.</div>\n")
+            } else {
+                sb.append("    <div class=\"empty-state\">✨ No adaptive UI risks detected! Your layout configurations adapt fluidly across devices.</div>\n")
+            }
         } else {
             val sorted = report.findings.sortedWith(compareBy({ it.ruleId }, { it.file }))
             for ((index, finding) in sorted.withIndex()) {
