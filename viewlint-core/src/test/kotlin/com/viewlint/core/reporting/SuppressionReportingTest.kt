@@ -6,6 +6,7 @@ import com.viewlint.core.ViewlintFinding
 import com.viewlint.core.reporting.html.HtmlReportWriter
 import com.viewlint.core.reporting.json.JsonReportWriter
 import com.viewlint.core.reporting.sarif.SarifReportWriter
+import org.json.JSONObject
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -51,5 +52,9 @@ class SuppressionReportingTest {
         assertTrue(sarif.contains("\"status\": \"accepted\""))
         assertTrue(sarif.contains("\"startLine\": 24"))
         assertTrue(sarif.contains("\"startColumn\": 5"))
+        val sarifRoot = JSONObject(sarif)
+        val results = sarifRoot.getJSONArray("runs").getJSONObject(0).getJSONArray("results")
+        assertTrue(results.length() == 1)
+        assertTrue(results.getJSONObject(0).getJSONArray("suppressions").getJSONObject(0).getString("kind") == "inSource")
     }
 }
