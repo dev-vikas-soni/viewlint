@@ -39,7 +39,7 @@ internal class ViewlintProblemsReporter(problems: Problems) {
                     .details(finding.message)
                     .solution(finding.remediation)
                     .documentedAt("https://github.com/dev-vikas-soni/viewlint/tree/main/docs/rules")
-                    .lineInFileLocation(sourcePath, finding.line.coerceAtLeast(1))
+                    .lineInFileLocation(sourcePath, finding.line.coerceAtLeast(1), finding.column.coerceAtLeast(1))
             })
         }
     }
