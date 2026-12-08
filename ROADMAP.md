@@ -48,7 +48,11 @@ Milestone completion refers to the documented scope. Environment-dependent emula
 
 ## M14 — Runtime workflow and evidence diagnostics
 
-**In progress — consolidated implementation PR.** M14 adds a Kotlin scenario-driver factory and context helpers for checkpoints, assertions, and logs; machine-readable evidence diagnostics for visual captures and source/runtime correlation; and actionable per-scenario diagnostics for non-passing outcomes. The existing ScenarioDriver SPI, M4 plan ordering, runtime state semantics, and opt-in task boundary remain unchanged. Emulator-backed acceptance remains separate. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
+**Complete — PR #90 merged.** M14 added a Kotlin scenario-driver factory and context helpers for checkpoints, assertions, and logs; machine-readable evidence diagnostics for visual captures and source/runtime correlation; and actionable per-scenario diagnostics for non-passing outcomes. The existing ScenarioDriver SPI, M4 plan ordering, runtime state semantics, and opt-in task boundary remain unchanged. Emulator-backed acceptance remains separate. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
+
+## M15 — Distribution, benchmarks, and Maven Central readiness
+
+**In progress — one consolidated implementation PR.** M15 adds Maven publication metadata and local staging for the reusable API/core/runtime/analyzer libraries, optional in-memory PGP signing, plugin validation, and reproducible analyzer/Gradle-scale benchmark evidence on JDK 17 and 21. It does not perform a remote Maven Central upload or publish a new plugin version. See [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
 
 ## What shipped in 2.0.0
 
@@ -74,7 +78,7 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 ## Post-release priorities
 
-The 3.0 engineering programme is now proceeding through M11–M14. M11, M12, and M13 are merged; M14 is in progress in the consolidated runtime workflow PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
+The 3.0 engineering programme is now proceeding through M11–M15. M11–M14 are merged; M15 is in progress in one consolidated distribution and release-readiness PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
 ### P1 — External consumer validation
 
@@ -115,7 +119,8 @@ These directions require separate design proposals and acceptance criteria; none
 - **M11 — Consumer confidence:** published-artifact smoke tests, compatibility automation, reproducible integration fixtures, and release regression checks.
 - **M12 — Report experience:** clearer finding navigation, actionable evidence presentation, and better large-project report ergonomics.
 - **M13 — Rule ecosystem:** stable custom-rule authoring guidance, rule metadata contracts, and broader XML/Compose coverage where evidence supports it.
-- **M14 — Runtime workflow:** improve scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
+- **M14 — Runtime workflow:** complete — scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
+- **M15 — Distribution and release readiness:** in progress — Maven library staging, signing preflight, and benchmark provenance. See [M15 release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
 - **Future — Ecosystem interoperability:** evaluate explicit adapters for screenshot testing ecosystems only after a separately scoped proposal and robust fixture strategy.
 
 ## Compatibility and evidence boundaries
