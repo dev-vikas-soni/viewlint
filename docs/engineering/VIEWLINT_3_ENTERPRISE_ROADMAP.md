@@ -1,7 +1,7 @@
 # ViewLint 3.0 — Enterprise Engineering Programme
 
-> Status: active engineering programme; M11 and M12 are merged, M13 is in implementation.
-> Current milestone branch: `m13/developer-workflow-diagnostics` (PR #89)
+> Status: active engineering programme; M11–M14 are merged. M15 distribution and release-readiness work is in progress.
+> Current milestone branch: `feat/m15-distribution-benchmarks-maven-central`
 > Release policy: no 3.0.0 release until the acceptance gates in this document are met.
 
 ## 1. Product and engineering objective
@@ -275,3 +275,12 @@ The benchmark deliberately measures Gradle's existing project/task parallelism b
 **Cacheability remains deliberately disabled for the combined analysis/report task.** The current JSON/HTML/SARIF outputs include wall-clock `generatedAt` metadata. The quality-gate semantic artifact is tested for determinism and relocation, but the presentation outputs are not yet deterministic. Do not enable build-cache restoration for the combined analysis/report task until semantic analysis and timestamped report generation have separate, correctly declared task boundaries. The separate deterministic quality-gate evaluation task is cacheable and has a cross-checkout restore test.
 
 PR #87 was merged after its latest head passed the JDK 17/21 CI matrix and produced the 100-module benchmark artifacts. The closeout evidence is recorded in the merged PR and M11 execution-foundation document.
+
+
+## 10. M15 — Distribution, benchmarks, and Maven Central readiness
+
+M15 establishes a reproducible publication rehearsal for the reusable API, core, runtime, and analyzer libraries. It adds complete Maven POM metadata, binary/source/Javadoc artifacts, optional in-memory signing, and a local staging verification task. The Gradle plugin remains published through the Gradle Plugin Portal and is independently checked with `validatePlugins`.
+
+The M15 CI profile runs analyzer and 100-module Gradle-scale benchmarks on JDK 17 and 21 and uploads the benchmark reports with commit and environment provenance. These measurements are tied to the exact benchmark harness and runner; they are not universal throughput or production-accuracy guarantees.
+
+Remote Maven Central publication remains intentionally gated until namespace ownership, publisher verification, credentials, signing-key custody, and a separately reviewed release workflow are confirmed. M15 staging and CI do not upload artifacts to a remote repository. See [M15 distribution and release readiness](../roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
