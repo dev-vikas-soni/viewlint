@@ -34,6 +34,9 @@ import org.gradle.api.GradleException
 import org.gradle.api.Plugin
 import org.gradle.api.Project
 import org.gradle.api.file.ConfigurableFileCollection
+import org.gradle.api.file.Directory
+import org.gradle.api.file.ProjectLayout
+import org.gradle.api.file.RegularFile
 import org.gradle.api.file.DirectoryProperty
 import org.gradle.api.file.RegularFileProperty
 import org.gradle.api.model.ObjectFactory
@@ -97,13 +100,80 @@ open class ViewlintSourceSetsExtension @Inject constructor(objects: ObjectFactor
     }
 }
 
-open class ViewlintExtension @Inject constructor(objects: ObjectFactory) {
-    var enabled: Boolean = true
-    var runOnCheck: Boolean = true
-    var reportFormats: List<String> = listOf("console", "json", "html", "sarif")
-    var outputDir: Any = "build/reports/viewlint"
-    var failOn: String = "NEVER"
-    var baselineFile: Any? = null
+open class ViewlintExtension @Inject constructor(
+    objects: ObjectFactory,
+    private val layout: ProjectLayout
+) {
+    // Managed properties are the source of truth. The legacy scalar DSL accessors
+    // below remain as compatibility facades for existing Kotlin/Groovy build scripts.
+    val enabledProperty: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+    val runOnCheckProperty: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
+    val reportFormatsProperty: ListProperty<String> = objects.listProperty(String::class.java)
+        .convention(listOf("console", "json", "html", "sarif"))
+    val outputDirectory: DirectoryProperty = objects.directoryProperty()
+        .convention(layout.buildDirectory.dir("reports/viewlint"))
+    val failOnProperty: Property<String> = objects.property(String::class.java).convention("NEVER")
+    val baselineFileProperty: RegularFileProperty = objects.fileProperty()
+
+    /** Backward-compatible scalar DSL: viewlint { enabled = false }. */
+    var enabled: Boolean
+        get() = enabledProperty.get()
+        set(value) = enabledProperty.set(value)
+
+    var runOnCheck: Boolean
+        get() = runOnCheckProperty.get()
+        set(value) = runOnCheckProperty.set(value)
+
+    var reportFormats: List<String>
+        get() = reportFormatsProperty.get()
+        set(value) = reportFormatsProperty.set(value)
+
+    var outputDir: Any
+        get() = outputDirectory.get().asFile
+        set(value) {
+            when (value) {
+                is Directory -> outputDirectory.set(value)
+                is org.gradle.api.provider.Provider<*> -> {
+                    @Suppress("UNCHECKED_CAST")
+                    outputDirectory.set(value as org.gradle.api.provider.Provider<Directory>)
+                }
+                is File -> {
+                    if (value.isAbsolute) outputDirectory.set(value)
+                    else outputDirectory.set(layout.projectDirectory.dir(value.path))
+                }
+                else -> outputDirectory.set(layout.projectDirectory.dir(value.toString()))
+            }
+        }
+
+    var failOn: String
+        get() = failOnProperty.get()
+        set(value) = failOnProperty.set(value)
+
+    /** Accepts the historical String/File DSL while storing a managed RegularFileProperty. */
+    var baselineFile: Any?
+        get() = baselineFileProperty.orNull?.asFile
+        set(value) {
+            when (value) {
+                null -> baselineFileProperty.unset()
+                is RegularFile -> baselineFileProperty.set(value)
+                is org.gradle.api.provider.Provider<*> -> baselineFileProperty.fileProvider(
+                    value.map { candidate ->
+                        when (candidate) {
+                            is RegularFile -> candidate.asFile
+                            is File -> candidate
+                            else -> throw GradleException(
+                                "baselineFile provider must provide a File or RegularFile, but provided: ${candidate?.javaClass?.name ?: "null"}"
+                            )
+                        }
+                    }
+                )
+                is File -> {
+                    if (value.isAbsolute) baselineFileProperty.set(value)
+                    else baselineFileProperty.set(layout.projectDirectory.file(value.path))
+                }
+                else -> baselineFileProperty.set(layout.projectDirectory.file(value.toString()))
+            }
+        }
 
     val customRules: CustomRulesExtension = objects.newInstance(CustomRulesExtension::class.java)
     val qualityGate: QualityGateExtension = objects.newInstance(QualityGateExtension::class.java)
@@ -130,6 +200,10 @@ abstract class ViewlintTask : DefaultTask() {
     // variant tasks consume other variants' generated build outputs.
     @get:org.gradle.api.tasks.Internal
     abstract val targetProjectDir: DirectoryProperty
+
+    /** Stable Gradle project identity; never derive cache inputs from an absolute checkout path. */
+    @get:Input
+    abstract val projectName: Property<String>
 
     // Track only checked-in/project source content. This keeps generated AGP outputs
     // (including other variants' resValues directories) out of this task's inputs.
@@ -257,20 +331,31 @@ abstract class ViewlintTask : DefaultTask() {
         val outDir = outputDirectory.get().asFile
         val legacyGate = failOn.get().uppercase()
         val baseFile = baselineFiles.files.singleOrNull()
-        val projectName = targetProjectDir.get().asFile.name
+        val stableProjectName = projectName.get()
 
+        val isAndroidVariantTask = variantName.getOrElse("project") != "project"
+        val declaredProjectFiles = projectSourceFiles.files
         val manifests = if (mergedManifestFile.isPresent) {
             val merged = mergedManifestFile.get().asFile
             if (!merged.isFile) {
                 throw GradleException("Merged manifest for variant '${variantName.getOrElse("unknown")}' does not exist: ${merged.absolutePath}")
             }
             listOf(merged.toPath())
+        } else if (isAndroidVariantTask) {
+            discoverManifests(root, sourceManifestFiles.files)
         } else {
-            discoverManifests(root)
+            discoverManifests(root, declaredProjectFiles)
         }
-        val isAndroidVariantTask = variantName.getOrElse("project") != "project"
-        val layouts = discoverLayouts(root, if (isAndroidVariantTask) variantResourceDirectories.files else null)
-        val kotlinSources = discoverKotlinSources(root, if (isAndroidVariantTask) variantSourceDirectories.files else null)
+        val layouts = discoverLayouts(
+            root,
+            if (isAndroidVariantTask) variantResourceDirectories.files else null,
+            declaredProjectFiles
+        )
+        val kotlinSources = discoverKotlinSources(
+            root,
+            if (isAndroidVariantTask) variantSourceDirectories.files else null,
+            declaredProjectFiles
+        )
 
         val primaryManifest = manifests.firstOrNull()?.toFile()
         val manifestPlatform = primaryManifest?.let { ManifestPlatformResolver.resolve(it) } ?: PlatformContext()
@@ -358,16 +443,12 @@ abstract class ViewlintTask : DefaultTask() {
         val score = AdaptiveUiScorer.calculateScore(findings)
 
         var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
-        if (baseFile != null) {
-            if (baseFile.exists()) {
-                val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
-                baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
-            } else {
-                ViewlintBaseline.saveBaseline(baseFile, findings)
-            }
+        if (baseFile != null && baseFile.exists()) {
+            val baselineSignatures = ViewlintBaseline.loadBaseline(baseFile)
+            baselineComparison = RegressionAnalyzer.compare(findings, baselineSignatures)
         }
 
-        val modules = ModuleAttribution.attribute(findings, projectName)
+        val modules = ModuleAttribution.attribute(findings, stableProjectName)
 
         val isQgEnabled = qgEnabled.getOrElse(false) || legacyGate != "NEVER"
         val effectiveFailOnSev = if (qgEnabled.getOrElse(false)) {
@@ -399,7 +480,7 @@ abstract class ViewlintTask : DefaultTask() {
         val report = ViewlintReport(
             metadata = ViewlintReportMetadata(
                 generatedAt = Instant.now().toString(),
-                projectName = projectName,
+                projectName = stableProjectName,
                 variantContext = createVariantContext(root, platformContext)
             ),
             summary = summary,
@@ -521,28 +602,24 @@ abstract class ViewlintTask : DefaultTask() {
         )
     }
 
-    private fun discoverManifests(root: Path): List<Path> {
-        if (!Files.exists(root) || !Files.isDirectory(root)) {
-            return emptyList()
-        }
-
-        return try {
-            Files.walk(root).use { paths ->
-                paths
-                    .filter { path ->
-                        try {
-                            path.isRegularFile() && isAndroidManifest(root, path)
-                        } catch (_: Exception) {
-                            false
-                        }
-                    }
-                    .sorted()
-                    .toList()
+    /**
+     * Manifest discovery is constrained to the task's declared file inputs.
+     * Never walk the project root: doing so can read files that Gradle did not
+     * fingerprint and can make cache results incorrect.
+     */
+    private fun discoverManifests(root: Path, declaredFiles: Set<File>): List<Path> =
+        declaredFiles.asSequence()
+            .map { it.toPath() }
+            .filter { path ->
+                try {
+                    path.isRegularFile() && isAndroidManifest(root, path)
+                } catch (_: Exception) {
+                    false
+                }
             }
-        } catch (_: Exception) {
-            emptyList()
-        }
-    }
+            .distinct()
+            .sorted()
+            .toList()
 
     private fun isAndroidManifest(root: Path, path: Path): Boolean {
         if (path.fileName?.toString() != "AndroidManifest.xml") {
@@ -566,8 +643,12 @@ abstract class ViewlintTask : DefaultTask() {
         return relative.any { it.toString() == "src" }
     }
 
-    private fun discoverLayouts(root: Path, resourceDirectories: Set<File>?): List<LayoutResource> {
-        return candidateFiles(root, resourceDirectories)
+    private fun discoverLayouts(
+        root: Path,
+        resourceDirectories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<LayoutResource> {
+        return candidateFiles(root, resourceDirectories, declaredProjectFiles)
             .filter { path -> isLayoutResourceFile(root, path) }
             .map { path ->
                 val fileName = path.fileName.toString()
@@ -580,22 +661,33 @@ abstract class ViewlintTask : DefaultTask() {
     }
 
     /**
-     * A null directory set means legacy project-wide discovery. An empty set is meaningful
-     * for Android variants: it must not fall back to scanning another variant's sources.
+     * Android variants receive AGP-selected directory inputs. The non-Android path
+     * receives an explicit project file tree. An empty Android directory set is
+     * meaningful and must never fall back to another variant's sources.
      */
-    private fun candidateFiles(root: Path, directories: Set<File>?): List<Path> {
-        val roots = directories?.map { it.toPath() } ?: listOf(root)
-        return roots.filter { Files.isDirectory(it) }.flatMap { directory ->
-            try {
-                Files.walk(directory).use { paths ->
-                    paths.filter { path ->
-                        try { path.isRegularFile() } catch (_: Exception) { false }
-                    }.toList()
+    private fun candidateFiles(
+        root: Path,
+        directories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<Path> {
+        val candidates = if (directories != null) {
+            directories.asSequence()
+                .filter { it.isDirectory }
+                .flatMap { directory ->
+                    try {
+                        Files.walk(directory.toPath()).use { paths ->
+                            paths.filter { path ->
+                                try { path.isRegularFile() } catch (_: Exception) { false }
+                            }.toList().asSequence()
+                        }
+                    } catch (_: Exception) {
+                        emptySequence()
+                    }
                 }
-            } catch (_: Exception) {
-                emptyList()
-            }
-        }.distinct()
+        } else {
+            declaredProjectFiles.asSequence().map { it.toPath() }
+        }
+        return candidates.distinct().toList()
     }
 
     private fun isLayoutResourceFile(root: Path, path: Path): Boolean {
@@ -621,14 +713,18 @@ abstract class ViewlintTask : DefaultTask() {
         return parentDir.startsWith("layout")
     }
 
-    private fun discoverKotlinSources(root: Path, sourceDirectories: Set<File>?): List<Path> {
+    private fun discoverKotlinSources(
+        root: Path,
+        sourceDirectories: Set<File>?,
+        declaredProjectFiles: Set<File>
+    ): List<Path> {
         val incTests = includeTests.getOrElse(false)
         val incAndroidTests = includeAndroidTests.getOrElse(false)
         val incBenchmarks = includeBenchmarks.getOrElse(false)
         val incSamples = includeSamples.getOrElse(false)
         val incDemos = includeDemos.getOrElse(false)
 
-        return candidateFiles(root, sourceDirectories)
+        return candidateFiles(root, sourceDirectories, declaredProjectFiles)
             .filter { path ->
                 isKotlinSourceFile(root, path, incTests, incAndroidTests, incBenchmarks, incSamples, incDemos)
             }
@@ -685,37 +781,34 @@ abstract class ViewlintTask : DefaultTask() {
 }
 
 
-private fun readAgpSourceDirectoriesProvider(sources: Any, sourceKind: String): org.gradle.api.provider.Provider<*> {
-    val sourceDirectories = readAgpProperty(sources, sourceKind)
-        ?: throw GradleException("AGP source '$sourceKind' is not available")
-    return readAgpProperty(sourceDirectories, "all") as? org.gradle.api.provider.Provider<*>
-        ?: throw GradleException("AGP source '$sourceKind' does not expose its public all-directories provider")
+@DisableCachingByDefault(because = "Explicitly updates a user-owned baseline file.")
+abstract class ViewlintBaselineTask : DefaultTask() {
+
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val qualityGateInputFile: RegularFileProperty
+
+    @get:OutputFile
+    abstract val baselineFile: RegularFileProperty
+
+    @TaskAction
+    fun generate() {
+        val inputFile = qualityGateInputFile.get().asFile
+        if (!inputFile.isFile) {
+            throw GradleException("Viewlint analysis input is missing: ${inputFile.absolutePath}")
+        }
+        val input = try {
+            QualityGateInputAdapter.fromJson(inputFile.readText())
+        } catch (exception: Exception) {
+            throw GradleException(
+                "Cannot generate baseline from malformed Viewlint analysis input: ${exception.message}",
+                exception
+            )
+        }
+        ViewlintBaseline.saveBaseline(baselineFile.get().asFile, input.findings)
+    }
 }
 
-private fun readAgpProperty(target: Any, property: String): Any? {
-    val suffix = property.replaceFirstChar { it.uppercase() }
-    val getter = target.javaClass.methods.firstOrNull {
-        it.name == "get$suffix" && it.parameterCount == 0
-    } ?: target.javaClass.methods.firstOrNull {
-        it.name == "is$suffix" && it.parameterCount == 0
-    } ?: throw GradleException("AGP public property '$property' was not found on ${target.javaClass.name}")
-    return getter.invoke(target)
-}
-
-private fun invokeAgpNoArg(target: Any, methodName: String): Any {
-    val method = target.javaClass.methods.firstOrNull {
-        it.name == methodName && it.parameterCount == 0
-    } ?: throw GradleException("AGP public method '$methodName()' was not found on ${target.javaClass.name}")
-    return method.invoke(target)
-}
-
-private fun invokeAgpOneArg(target: Any, methodName: String, argument: Any): Any {
-    val method = target.javaClass.methods.firstOrNull {
-        it.name == methodName && it.parameterCount == 1 &&
-            it.parameterTypes[0].isAssignableFrom(argument.javaClass)
-    } ?: throw GradleException("AGP public method '$methodName' was not found on ${target.javaClass.name}")
-    return method.invoke(target, argument)
-}
 
 @DisableCachingByDefault(because = "Evaluates quality-gate policy against analysis gate input.")
 abstract class ViewlintQualityGateTask : DefaultTask() {
@@ -887,7 +980,8 @@ class ViewlintPlugin : Plugin<Project> {
         val extension = project.extensions.create(
             "viewlint",
             ViewlintExtension::class.java,
-            project.objects
+            project.objects,
+            project.layout
         )
 
         val runtimeExtension = project.extensions.create(
@@ -919,19 +1013,22 @@ class ViewlintPlugin : Plugin<Project> {
         val configureTask: (ViewlintTask) -> Unit = { task ->
             task.group = "verification"
             task.targetProjectDir.set(project.layout.projectDirectory)
+            task.projectName.set(project.name)
             task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
-            task.enabled = extension.enabled
-            task.reportFormats.set(extension.reportFormats)
-            task.outputDirectory.set(project.file(extension.outputDir))
-            task.failOn.set(extension.failOn)
+            task.enabled = extension.enabledProperty.get()
+            task.reportFormats.set(extension.reportFormatsProperty)
+            task.outputDirectory.set(extension.outputDirectory)
+            task.failOn.set(extension.failOnProperty)
             task.variantName.convention("project")
             task.deferQualityGateFailure.convention(false)
             task.variantBuildType.convention("")
             task.variantProductFlavors.convention(emptyList())
             task.sourceManifestPaths.convention(emptyList())
-            if (extension.baselineFile != null) {
-                task.baselineFiles.from(project.file(extension.baselineFile!!))
-            }
+            task.baselineFiles.from(
+                extension.baselineFileProperty
+                    .map { baseline -> listOf(baseline.asFile) }
+                    .orElse(emptyList())
+            )
             task.ruleClasspath.from(viewlintRulesConfig)
             task.customRulesEnabled.set(extension.customRules.enabled)
             task.disabledRuleIds.set(extension.customRules.disabledRules)
@@ -999,88 +1096,55 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(taskProvider, runtimeAggregateTask)
         }
 
+        val projectBaselineTask = project.tasks.register(
+            "viewlintGenerateBaseline",
+            ViewlintBaselineTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Generates the configured ViewLint baseline from project analysis."
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            if (extension.baselineFileProperty.isPresent) {
+                task.baselineFile.set(extension.baselineFileProperty)
+            } else {
+                task.enabled = false
+            }
+        }
+
         project.tasks.register("viewlintBaseline") { task ->
             task.group = "verification"
-            task.description = "Generates or updates ViewLint baseline file."
-            task.dependsOn(analysisTask)
+            task.description = "Generates or updates the configured ViewLint baseline file."
+            task.dependsOn(projectBaselineTask)
         }
 
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
             project.pluginManager.withPlugin(pluginId) {
                 analysisTask.configure { it.enabled = false }
                 projectGateTask.configure { it.enabled = false }
+                projectBaselineTask.configure { it.enabled = false }
                 aggregateQualityGateTask.configure { it.resultFiles.setFrom(emptyList<File>()) }
 
                 // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
                 // Resolve the public AGP API from AGP's own classloader instead of packaging
                 // a second copy of gradle-api in ViewLint's plugin classpath.
                 val androidExtension = project.extensions.getByName("android")
-                val compileSdk = readAgpProperty(androidExtension, "compileSdk") as? Int
+                val compileSdk = AgpVariantAdapter.readProperty(androidExtension, "compileSdk") as? Int
                 val components = project.extensions.getByName("androidComponents")
                 val projectDirectory = project.layout.projectDirectory.asFile
-                val selector = invokeAgpNoArg(invokeAgpNoArg(components, "selector"), "all")
-                val onVariants = components.javaClass.methods.firstOrNull { method ->
-                    method.name == "onVariants" &&
-                        method.parameterCount == 2 &&
-                        method.parameterTypes[1].name == "org.gradle.api.Action"
-                } ?: throw GradleException("AGP public AndroidComponentsExtension.onVariants(Action) API was not found")
-
-                onVariants.invoke(components, selector, Action<Any> { variant ->
-                    val variantName = readAgpProperty(variant, "name") as String
-                    val buildType = readAgpProperty(variant, "buildType") as? String
-                    @Suppress("UNCHECKED_CAST")
-                    val productFlavors = readAgpProperty(variant, "productFlavors") as List<Pair<String, String>>
-                    val artifacts = readAgpProperty(variant, "artifacts")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose artifacts")
-                    // AGP models Kotlin object artifacts as nested singleton classes
-                    // (SingleArtifact.MERGED_MANIFEST), not static fields on SingleArtifact.
-                    val mergedManifestArtifactClass = Class.forName(
-                        "com.android.build.api.artifact.SingleArtifact\$MERGED_MANIFEST",
-                        true,
-                        components.javaClass.classLoader
-                    )
-                    val mergedManifestArtifact = mergedManifestArtifactClass.getField("INSTANCE").get(null)
-                    val mergedManifestProvider = invokeAgpOneArg(artifacts, "get", mergedManifestArtifact)
-                    val sources = readAgpProperty(variant, "sources")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose sources")
-                    val manifests = readAgpProperty(sources, "manifests")
-                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest sources")
-                    val allManifestsProvider = readAgpProperty(manifests, "all") as? org.gradle.api.provider.Provider<*>
-                        ?: throw GradleException("AGP variant '$variantName' does not expose manifest source provider")
-                    val sourceManifestEntries = allManifestsProvider.get() as? Iterable<*> ?: emptyList<Any>()
-                    val sourceManifestFiles = sourceManifestEntries.mapNotNull { entry ->
-                        entry?.let { readAgpProperty(it, "asFile") as? File }
-                    }
-                    val sourceManifestPaths = sourceManifestFiles.map { manifest ->
-                        projectDirectory.toPath().relativize(manifest.toPath())
-                            .toString().replace('\\', '/')
-                    }
-                    // Keep AGP source providers lazy: some source roots are populated later in
-                    // variant configuration, so querying them here can raise MissingValueException.
-                    val javaSourceDirectories = readAgpSourceDirectoriesProvider(sources, "java")
-                    val resourceDirectories = readAgpSourceDirectoriesProvider(sources, "res")
-
+                AgpVariantAdapter.registerVariants(
+                    components = components,
+                    projectDirectory = projectDirectory,
+                    includeApplicationArtifacts = pluginId == "com.android.application"
+                ) { variant ->
+                    val variantName = variant.name
                     val suffix = variantName.replaceFirstChar { it.uppercase() }
-                    if (pluginId == "com.android.application") {
-                        val apkArtifactClass = Class.forName(
-                            "com.android.build.api.artifact.SingleArtifact\$APK",
-                            true,
-                            components.javaClass.classLoader
-                        )
-                        val apkArtifact = apkArtifactClass.getField("INSTANCE").get(null)
-                        val apkProvider = invokeAgpOneArg(artifacts, "get", apkArtifact)
-                            as? org.gradle.api.provider.Provider<org.gradle.api.file.Directory>
-                            ?: throw GradleException("AGP variant '$variantName' did not expose an APK directory provider")
-                        val applicationIdProvider = readAgpProperty(variant, "applicationId")
-                            as? org.gradle.api.provider.Provider<*>
-                            ?: throw GradleException("AGP variant '$variantName' did not expose applicationId")
+                    if (variant.apkDirectory != null && variant.applicationId != null) {
                         val runtimeVariantTask = project.tasks.register(
                             "viewlintRuntime${suffix}",
                             ViewlintRuntimeTask::class.java
                         ) { runtimeTask ->
                             configureRuntimeTask(project, runtimeTask, runtimeExtension, runtimeDriversConfig, variantName, includeManualApk = false)
-                            runtimeTask.apkDirectory.set(apkProvider)
-                            runtimeTask.applicationId.set(applicationIdProvider.map { it.toString() })
+                            runtimeTask.apkDirectory.set(variant.apkDirectory)
+                            runtimeTask.applicationId.set(variant.applicationId)
                         }
                         runtimeAggregateTask.configure { it.dependsOn(runtimeVariantTask) }
                     }
@@ -1091,29 +1155,53 @@ class ViewlintPlugin : Plugin<Project> {
                         task.qualityGateInputFile.set(
                             project.layout.buildDirectory.file("intermediates/viewlint/gate-input/$variantName.json")
                         )
-                        task.variantBuildType.set(buildType.orEmpty())
+                        task.variantBuildType.set(variant.buildType.orEmpty())
                         task.variantProductFlavors.set(
-                            productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
+                            variant.productFlavors.map { (dimension, flavor) -> "$dimension=$flavor" }
                         )
                         @Suppress("UNCHECKED_CAST")
-                        task.mergedManifestFile.set(mergedManifestProvider as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
-                        task.sourceManifestFiles.from(sourceManifestFiles)
-                        task.sourceManifestPaths.set(sourceManifestPaths)
+                        task.mergedManifestFile.set(variant.mergedManifest as org.gradle.api.provider.Provider<org.gradle.api.file.RegularFile>)
+                        task.sourceManifestFiles.from(variant.sourceManifestFiles)
+                        task.sourceManifestPaths.set(variant.sourceManifestPaths)
                         // Android variant tasks consume only their AGP-selected inputs below.
                         // Do not also fingerprint the entire src/** tree for every variant.
                         task.projectSourceFiles.setFrom(emptyList<File>())
-                        task.variantSourceDirectories.from(javaSourceDirectories)
-                        task.variantResourceDirectories.from(resourceDirectories)
+                        task.variantSourceDirectories.from(variant.javaSourceDirectories)
+                        task.variantResourceDirectories.from(variant.resourceDirectories)
                         if (compileSdk != null) task.agpCompileSdk.set(compileSdk)
                         task.outputDirectory.set(
                             project.layout.buildDirectory.dir("reports/viewlint/$variantName")
                         )
-                        if (extension.baselineFile != null) {
-                            val baseline = project.file(extension.baselineFile!!)
-                            task.baselineFiles.from(baseline.resolveSibling(
-                                "${baseline.nameWithoutExtension}-$variantName.${baseline.extension}"
-                            ))
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFiles.from(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling(
+                                    "${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}"
+                                )
+                            })
                         }
+                    }
+
+                    val variantBaselineTask = project.tasks.register(
+                        "viewlintGenerateBaseline$suffix",
+                        ViewlintBaselineTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Generates the configured ViewLint baseline for variant '$variantName'."
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(project.layout.file(
+                                extension.baselineFileProperty.map { baseline ->
+                                    baseline.asFile.resolveSibling(
+                                        "${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}"
+                                    )
+                                }
+                            ))
+                        } else {
+                            task.enabled = false
+                        }
+                    }
+                    project.tasks.named("viewlintBaseline").configure {
+                        it.dependsOn(variantBaselineTask)
                     }
 
                     val variantGateTask = project.tasks.register("viewlintQualityGate$suffix", ViewlintQualityGateTask::class.java) { task ->
@@ -1137,7 +1225,7 @@ class ViewlintPlugin : Plugin<Project> {
                     }
                     reportTask.configure { it.dependsOn(variantTask) }
                     qualityGateTask.configure { it.dependsOn(aggregateQualityGateTask) }
-                })
+                }
             }
         }
 
@@ -1147,7 +1235,7 @@ class ViewlintPlugin : Plugin<Project> {
 
         // Applying BasePlugin provides the standard check lifecycle task without afterEvaluate.
         project.pluginManager.apply("base")
-        if (extension.enabled && extension.runOnCheck) {
+        if (extension.enabledProperty.get() && extension.runOnCheckProperty.get()) {
             project.tasks.named("check").configure { it.dependsOn(taskProvider) }
         }
     }

@@ -1,6 +1,7 @@
 package com.viewlint.gradle
 
 import org.gradle.testkit.runner.GradleRunner
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.File
@@ -545,6 +546,276 @@ class ViewlintPluginTest {
             )
         } finally {
             projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `does not discover manifests outside declared source inputs`() {
+        val projectDir = Files.createTempDirectory("viewlint-declared-inputs-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-declared-inputs-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                """.trimIndent()
+            )
+
+            // This resembles a nested project or an unrelated source tree. It is
+            // deliberately outside the root project's declared src/** file tree.
+            val undeclaredManifest = File(
+                projectDir,
+                "nested-module/src/main/AndroidManifest.xml"
+            )
+            undeclaredManifest.parentFile.mkdirs()
+            undeclaredManifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".NestedActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "Undeclared nested manifest must not affect root project analysis:\\n${result.output}",
+                !result.output.contains("FF001")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `baseline is generated only by the explicit baseline task`() {
+        val projectDir = Files.createTempDirectory("viewlint-baseline-task-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-baseline-task-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    baselineFile = "config/viewlint-baseline.txt"
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val baseline = File(projectDir, "config/viewlint-baseline.txt")
+            GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "A report-only run must not create or mutate the baseline",
+                !baseline.exists()
+            )
+
+            val baselineResult = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaseline", "--stacktrace")
+                .build()
+
+            assertTrue(
+                "Expected explicit baseline task to execute:\\n${baselineResult.output}",
+                baseline.exists()
+            )
+            assertTrue(
+                "Expected baseline to contain the FF001 finding",
+                baseline.readText().contains("FF001")
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `legacy scalar DSL remains compatible with managed extension properties`() {
+        val projectDir = Files.createTempDirectory("viewlint-managed-dsl-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-managed-dsl-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    enabled = true
+                    runOnCheck = false
+                    reportFormats = listOf("json")
+                    outputDir = "custom/reports"
+                    failOn = "NEVER"
+                }
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Legacy DSL should configure managed properties:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue("Configured outputDir should be honored", File(projectDir, "custom/reports/viewlint-report.json").isFile)
+            assertTrue("Default output directory should remain unused", !File(projectDir, "build/reports/viewlint/viewlint-report.json").exists())
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun outputDirAcceptsProviderBackedBuildDirectory() {
+        val projectDir = Files.createTempDirectory("viewlint-provider-output-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                "rootProject.name = \"viewlint-provider-output-fixture\""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                    outputDir = layout.buildDirectory.dir("custom/reports")
+                }
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Provider-valued outputDir should configure successfully:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(
+                "Provider-valued outputDir should be honored",
+                File(projectDir, "build/custom/reports/viewlint-report.json").isFile
+            )
+            assertTrue(
+                "Default output directory should remain unused",
+                !File(projectDir, "build/reports/viewlint/viewlint-report.json").exists()
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+    @Test
+    fun `analysis artifact is independent of checkout absolute path`() {
+        val firstProject = Files.createTempDirectory("viewlint-relocation-one").toFile()
+        val secondProject = Files.createTempDirectory("viewlint-relocation-two").toFile()
+
+        fun prepareFixture(projectDir: File) {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-relocation-fixture""""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+        }
+
+        try {
+            prepareFixture(firstProject)
+            prepareFixture(secondProject)
+
+            listOf(firstProject, secondProject).forEach { projectDir ->
+                val result = GradleRunner.create()
+                    .withProjectDir(projectDir)
+                    .withPluginClasspath()
+                    .withArguments("viewlintAnalyze", "--stacktrace")
+                    .build()
+
+                assertTrue("Analysis should succeed in ${projectDir.absolutePath}:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            }
+
+            val firstArtifact = File(firstProject, "build/intermediates/viewlint/gate-input/project.json").readText()
+            val secondArtifact = File(secondProject, "build/intermediates/viewlint/gate-input/project.json").readText()
+
+            assertEquals(
+                "Relocating an identical checkout must not introduce machine-specific paths into the analysis artifact",
+                firstArtifact,
+                secondArtifact
+            )
+        } finally {
+            firstProject.deleteRecursively()
+            secondProject.deleteRecursively()
         }
     }
 }
