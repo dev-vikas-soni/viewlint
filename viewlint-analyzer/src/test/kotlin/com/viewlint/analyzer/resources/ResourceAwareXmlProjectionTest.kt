@@ -33,6 +33,7 @@ class ResourceAwareXmlProjectionTest {
             assertEquals("RESOLVED", node.rawFacts["viewlint:layout_width_resource_status"])
             assertEquals(2, node.source.span.startLine)
             assertEquals(5, node.source.span.startColumn)
+            assertEquals(layout.readText().indexOf("<FrameLayout"), node.source.span.startOffset)
             assertEquals(ConstraintType.FLEXIBLE_WRAP, node.heightConstraint.type)
         } finally { root.deleteRecursively() }
     }
