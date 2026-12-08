@@ -150,4 +150,33 @@ class ViewlintSuppressionProcessorTest {
         }
     }
 
+
+    @Test
+    fun `Kotlin declaration suppression ignores braces inside strings and comments`() {
+        val root = Files.createTempDirectory("viewlint-suppression")
+        try {
+            Files.writeString(root.resolve("Screen.kt"), """
+                @Suppress("FF001")
+                fun Screen() {
+                    val closingBrace = "}"
+                    val raw = """ + "\"\"\"" + """
+                        } still inside a raw string
+                    """ + "\"\"\"" + """
+                    /* } nested /* { */ comment */
+                    println(closingBrace)
+                }
+            """.trimIndent())
+            val result = ViewlintSuppressionProcessor.apply(
+                listOf(finding("Screen.kt", 6)),
+                root,
+                setOf("FF001"),
+                LocalDate.of(2026, 12, 8)
+            )
+            assertTrue(result.activeFindings.isEmpty())
+            assertEquals(1, result.suppressedFindings.size)
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
 }
