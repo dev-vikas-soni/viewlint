@@ -61,6 +61,8 @@ class StableBaselineTest {
         val current = finding("src/main/AndroidManifest.xml", "screenOrientation=portrait", 10)
         val legacy = "FF001:/old/agent/workspace/project/src/main/AndroidManifest.xml:screenOrientation=portrait"
         assertTrue(ViewlintBaseline.matches(current, setOf(legacy)))
+        val windowsLegacy = """FF001:C:\old\agent\workspace\project\src\main\AndroidManifest.xml:screenOrientation=portrait"""
+        assertTrue(ViewlintBaseline.matches(current, setOf(windowsLegacy)))
     }
 
 }
