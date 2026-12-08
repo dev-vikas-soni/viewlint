@@ -102,7 +102,7 @@ open class ViewlintSourceSetsExtension @Inject constructor(objects: ObjectFactor
 
 open class ViewlintExtension @Inject constructor(
     objects: ObjectFactory,
-    layout: ProjectLayout
+    private val layout: ProjectLayout
 ) {
     // Managed properties are the source of truth. The legacy scalar DSL accessors
     // below remain as compatibility facades for existing Kotlin/Groovy build scripts.
@@ -156,7 +156,17 @@ open class ViewlintExtension @Inject constructor(
             when (value) {
                 null -> baselineFileProperty.unset()
                 is RegularFile -> baselineFileProperty.set(value)
-                is org.gradle.api.provider.Provider<*> -> baselineFileProperty.fileProvider(value)
+                is org.gradle.api.provider.Provider<*> -> baselineFileProperty.fileProvider(
+                    value.map { candidate ->
+                        when (candidate) {
+                            is RegularFile -> candidate.asFile
+                            is File -> candidate
+                            else -> throw GradleException(
+                                "baselineFile provider must provide a File or RegularFile, but provided: ${candidate?.javaClass?.name ?: "null"}"
+                            )
+                        }
+                    }
+                )
                 is File -> {
                     if (value.isAbsolute) baselineFileProperty.set(value)
                     else baselineFileProperty.set(layout.projectDirectory.file(value.path))
