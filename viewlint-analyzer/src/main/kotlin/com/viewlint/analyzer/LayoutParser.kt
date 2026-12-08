@@ -130,7 +130,7 @@ object LayoutParser {
                 !sourceText[boundary].isWhitespace() &&
                 sourceText[boundary] != '>' &&
                 sourceText[boundary] != '/'
-            ) return currentLocator.lineNumber.coerceAtLeast(1) to currentLocator.columnNumber.coerceAtLeast(1)
+            ) return Triple(currentLocator.lineNumber.coerceAtLeast(1), currentLocator.columnNumber.coerceAtLeast(1), cursorOffset)
 
             val insertionPoint = lineStartOffsets.binarySearch(startOffset)
             val startLineIndex = if (insertionPoint >= 0) insertionPoint else -insertionPoint - 2
