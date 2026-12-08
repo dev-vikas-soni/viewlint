@@ -10,7 +10,10 @@ data class ViewlintFinding(
     val evidence: String,
     val remediation: String,
     val priority: Priority = calculatePriority(severity, confidence),
-    val line: Int = 1
+    val line: Int = 1,
+    val column: Int = 1,
+    val endLine: Int? = null,
+    val endColumn: Int? = null
 ) {
     companion object {
         fun calculatePriority(severity: Severity, confidence: Confidence): Priority {
