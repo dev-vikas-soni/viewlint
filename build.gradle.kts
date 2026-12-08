@@ -166,3 +166,152 @@ tasks.register("viewlint") {
         println("Viewlint SARIF report written to: ${sarifFile.absolutePath}")
     }
 }
+
+
+// M15: publish the reusable Kotlin libraries to a deterministic local Maven
+// staging repository. The Gradle plugin itself continues to use the Gradle
+// Plugin Portal publication configured in :viewlint-gradle-plugin.
+val m15PublishedModules = listOf(
+    "viewlint-api",
+    "viewlint-core",
+    "viewlint-runtime",
+    "viewlint-analyzer"
+)
+
+subprojects {
+    if (name in m15PublishedModules) {
+        plugins.withId("org.jetbrains.kotlin.jvm") {
+            pluginManager.apply("maven-publish")
+            pluginManager.apply("signing")
+
+            extensions.configure<org.gradle.api.plugins.JavaPluginExtension> {
+                withSourcesJar()
+                withJavadocJar()
+            }
+
+            afterEvaluate {
+                extensions.configure<org.gradle.api.publish.PublishingExtension> {
+                    publications {
+                        create("mavenJava", org.gradle.api.publish.maven.MavenPublication::class.java) {
+                            from(components["java"])
+                            groupId = project.group.toString()
+                            artifactId = project.name
+                            version = project.version.toString()
+
+                            pom {
+                                name.set("ViewLint ${project.name}")
+                                description.set("Reusable ViewLint library component for Android adaptive UI analysis.")
+                                url.set("https://github.com/dev-vikas-soni/viewlint")
+                                licenses {
+                                    license {
+                                        name.set("The Apache License, Version 2.0")
+                                        url.set("https://www.apache.org/licenses/LICENSE-2.0.txt")
+                                        distribution.set("repo")
+                                    }
+                                }
+                                developers {
+                                    developer {
+                                        id.set("dev-vikas-soni")
+                                        name.set("Vikas Soni")
+                                        url.set("https://github.com/dev-vikas-soni")
+                                    }
+                                }
+                                scm {
+                                    connection.set("scm:git:git://github.com/dev-vikas-soni/viewlint.git")
+                                    developerConnection.set("scm:git:ssh://github.com/dev-vikas-soni/viewlint.git")
+                                    url.set("https://github.com/dev-vikas-soni/viewlint")
+                                }
+                            }
+                        }
+                    }
+                    repositories {
+                        maven {
+                            name = "mavenCentralStaging"
+                            url = rootProject.layout.buildDirectory.dir("maven-central-staging/${project.name}").get().asFile.toURI()
+                        }
+                    }
+                }
+
+                val signingKey = project.providers.gradleProperty("signingInMemoryKey")
+                    .orElse(project.providers.environmentVariable("SIGNING_KEY"))
+                val signingPassword = project.providers.gradleProperty("signingInMemoryKeyPassword")
+                    .orElse(project.providers.environmentVariable("SIGNING_PASSWORD"))
+
+                val mavenPublications = extensions
+                    .getByType(org.gradle.api.publish.PublishingExtension::class.java)
+                    .publications
+                extensions.configure<org.gradle.plugins.signing.SigningExtension> {
+                    if (signingKey.isPresent) {
+                        useInMemoryPgpKeys(signingKey.get(), signingPassword.orNull)
+                        sign(mavenPublications)
+                    }
+                }
+            }
+        }
+    }
+}
+
+tasks.register("verifyMavenCentralPublication") {
+    group = "publishing"
+    description = "Publishes ViewLint library modules to local staging and verifies Maven Central metadata and artifacts."
+
+    dependsOn(m15PublishedModules.map { ":$it:publishAllPublicationsToMavenCentralStagingRepository" })
+
+    doLast {
+        val requireSigning = rootProject.providers.gradleProperty("viewlint.requireSigning")
+            .orElse("false").get().toBoolean()
+        val signingConfigured = rootProject.providers.gradleProperty("signingInMemoryKey").isPresent ||
+            rootProject.providers.environmentVariable("SIGNING_KEY").isPresent
+
+        if (requireSigning && !signingConfigured) {
+            throw GradleException("Maven Central release verification requires SIGNING_KEY (or -PsigningInMemoryKey).")
+        }
+
+        val missing = mutableListOf<String>()
+        m15PublishedModules.forEach { moduleName ->
+            val moduleDir = rootProject.layout.buildDirectory.dir("maven-central-staging/$moduleName").get().asFile
+            val artifactDir = moduleDir.resolve("io/github/dev-vikas-soni/$moduleName/${rootProject.version}")
+            val baseName = "$moduleName-${rootProject.version}"
+            val requiredFiles = listOf(
+                "$baseName.pom",
+                "$baseName.jar",
+                "$baseName-sources.jar",
+                "$baseName-javadoc.jar"
+            )
+            requiredFiles.forEach { fileName ->
+                if (!artifactDir.resolve(fileName).isFile) {
+                    missing += "$moduleName/$fileName"
+                }
+            }
+
+            val pom = artifactDir.resolve("$baseName.pom")
+            if (pom.isFile) {
+                val xml = pom.readText()
+                listOf("<name>", "<description>", "<url>", "<licenses>", "<developers>", "<scm>").forEach { marker ->
+                    if (!xml.contains(marker)) missing += "$moduleName POM missing $marker"
+                }
+            }
+
+            if (requireSigning) {
+                requiredFiles.forEach { fileName ->
+                    if (!artifactDir.resolve("$fileName.asc").isFile) {
+                        missing += "$moduleName/$fileName.asc"
+                    }
+                }
+                if (!pom.resolveSibling("$baseName.pom.asc").isFile) {
+                    missing += "$moduleName/$baseName.pom.asc"
+                }
+            }
+        }
+
+        if (missing.isNotEmpty()) {
+            throw GradleException("Maven Central staging verification failed:\n - " + missing.joinToString("\n - "))
+        }
+
+        logger.lifecycle("Maven Central staging verification passed for ${m15PublishedModules.size} ViewLint library modules.")
+        logger.lifecycle("Staged artifacts: ${rootProject.layout.buildDirectory.dir("maven-central-staging").get().asFile}")
+        if (!signingConfigured) {
+            logger.lifecycle("Signing was not configured; this is a local publication rehearsal, not a release-ready signed bundle.")
+        }
+    }
+}
