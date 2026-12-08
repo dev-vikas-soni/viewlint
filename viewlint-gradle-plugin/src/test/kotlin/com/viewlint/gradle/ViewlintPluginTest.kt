@@ -1059,7 +1059,7 @@ class ViewlintPluginTest {
             assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
             assertTrue(sarif, sarif.contains("FF004"))
             assertTrue(sarif, sarif.contains("FF001"))
-            assertTrue(sarif, sarif.contains("\\"startLine\\": 10"))
+            assertTrue(sarif, sarif.contains("\"startLine\": 10"))
         } finally {
             projectDir.deleteRecursively()
         }
