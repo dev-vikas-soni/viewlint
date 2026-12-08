@@ -9,7 +9,10 @@ import java.util.Locale
  */
 object ComposeSemanticModelAdapter {
 
-    fun project(parsedFile: ParsedKotlinFile): SemanticUiModel? {
+    fun project(
+        parsedFile: ParsedKotlinFile,
+        customAdaptiveContainerNames: Set<String> = emptySet()
+    ): SemanticUiModel? {
         if (parsedFile.error != null) return null
         val file = parsedFile.file.toPath().toAbsolutePath().normalize()
         val composables = parsedFile.composables
@@ -89,7 +92,7 @@ object ComposeSemanticModelAdapter {
                     ScrollRelationship.NONE -> ScrollContext.NONE
                     ScrollRelationship.UNKNOWN -> ScrollContext.UNKNOWN
                 },
-                adaptiveEvidence = adaptiveEvidence(composable, span),
+                adaptiveEvidence = adaptiveEvidence(composable, span, customAdaptiveContainerNames),
                 rawFacts = modifierFacts,
                 confidence = if (parsedFile.status == ComposeParseStatus.NO_KNOWN_GAPS) {
                     SemanticConfidence.MEDIUM
@@ -151,7 +154,11 @@ object ComposeSemanticModelAdapter {
         }
     }
 
-    private fun adaptiveEvidence(composable: ParsedComposable, span: SourceSpan): List<AdaptiveEvidence> {
+    private fun adaptiveEvidence(
+        composable: ParsedComposable,
+        span: SourceSpan,
+        customAdaptiveContainerNames: Set<String>
+    ): List<AdaptiveEvidence> {
         val text = composable.text.lowercase(Locale.ROOT)
         val evidence = mutableListOf<AdaptiveEvidence>()
         fun addIf(condition: Boolean, kind: AdaptiveEvidenceKind, description: String, inferred: Boolean = true) {
@@ -169,6 +176,23 @@ object ComposeSemanticModelAdapter {
             "Compose declaration uses BoxWithConstraints")
         addIf(text.contains("gridcells.adaptive"), AdaptiveEvidenceKind.ADAPTIVE_GRID,
             "Compose declaration uses adaptive grid cells")
+        addIf(
+            listOf("listdetailpanescaffold", "supportingpanescaffold", "threepanescaffold", "adaptivescaffold")
+                .any(text::contains),
+            AdaptiveEvidenceKind.ADAPTIVE_SCAFFOLD,
+            "Compose declaration uses a Material adaptive pane scaffold"
+        )
+        addIf(
+            listOf("paneadaptedvalue", "panescaffoldDirective", "threepaneScaffoldnavigator")
+                .any { text.contains(it.lowercase(Locale.ROOT)) },
+            AdaptiveEvidenceKind.ADAPTIVE_PANE,
+            "Compose declaration references adaptive pane values or directives"
+        )
+        addIf(
+            customAdaptiveContainerNames.any { it.isNotBlank() && text.contains(it.lowercase(Locale.ROOT)) },
+            AdaptiveEvidenceKind.CUSTOM_ADAPTIVE_CONTAINER,
+            "Compose declaration references a configured custom adaptive container"
+        )
         addIf(text.contains("flowrow") || text.contains("flowcolumn"), AdaptiveEvidenceKind.FLOW_LAYOUT,
             "Compose declaration uses a flow layout")
         addIf(text.contains("displayfeature") || text.contains("foldingfeature"), AdaptiveEvidenceKind.FOLD_FEATURE,
