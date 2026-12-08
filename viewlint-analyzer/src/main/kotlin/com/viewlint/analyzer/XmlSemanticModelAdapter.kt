@@ -36,7 +36,7 @@ object XmlSemanticModelAdapter {
                 name = node.tagName,
                 source = SemanticSource(
                     SemanticSourceKind.XML_LAYOUT,
-                    SourceSpan(file, node.line, node.column),
+                    SourceSpan(file, node.line, node.column, startOffset = node.offset.takeIf { it >= 0 }),
                     buildMap {
                         if (!resourceDirectory.isNullOrBlank()) put("resourceDirectory", resourceDirectory)
                         put("element", node.tagName)
