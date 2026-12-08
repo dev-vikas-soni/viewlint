@@ -50,10 +50,12 @@ class RequiredSizeAnalyzer : ViewlintRule {
                                     file = sourcePath.toString(),
                                     evidence = call,
                                     remediation = "Use standard width, height, or size modifiers instead of required variants unless overriding parent constraints is strictly necessary.",
-                                    line = comp.line,
+                                    line = comp.line
+                                ).withSourceLocation(
                                     column = comp.startColumn,
                                     endLine = comp.line + comp.text.count { it == '\n' },
                                     endColumn = comp.endColumn
+                                )
                                 )
                             )
                         }
