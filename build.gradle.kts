@@ -232,10 +232,10 @@ subprojects {
                     }
                 }
 
-                val signingKey = providers.gradleProperty("signingInMemoryKey")
-                    .orElse(providers.environmentVariable("SIGNING_KEY"))
+                val signingKey = project.providers.gradleProperty("signingInMemoryKey")
+                    .orElse(project.providers.environmentVariable("SIGNING_KEY"))
                 val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword")
-                    .orElse(providers.environmentVariable("SIGNING_PASSWORD"))
+                    .orElse(project.providers.environmentVariable("SIGNING_PASSWORD"))
 
                 val mavenPublications = extensions
                     .getByType(org.gradle.api.publish.PublishingExtension::class.java)
@@ -258,10 +258,10 @@ tasks.register("verifyMavenCentralPublication") {
     dependsOn(m15PublishedModules.map { ":$it:publishAllPublicationsToMavenCentralStagingRepository" })
 
     doLast {
-        val requireSigning = providers.gradleProperty("viewlint.requireSigning")
+        val requireSigning = rootProject.providers.gradleProperty("viewlint.requireSigning")
             .orElse("false").get().toBoolean()
-        val signingConfigured = providers.gradleProperty("signingInMemoryKey").isPresent ||
-            providers.environmentVariable("SIGNING_KEY").isPresent
+        val signingConfigured = rootProject.providers.gradleProperty("signingInMemoryKey").isPresent ||
+            rootProject.providers.environmentVariable("SIGNING_KEY").isPresent
 
         if (requireSigning && !signingConfigured) {
             throw GradleException("Maven Central release verification requires SIGNING_KEY (or -PsigningInMemoryKey).")
@@ -269,9 +269,9 @@ tasks.register("verifyMavenCentralPublication") {
 
         val missing = mutableListOf<String>()
         m15PublishedModules.forEach { moduleName ->
-            val moduleDir = layout.buildDirectory.dir("maven-central-staging/$moduleName").get().asFile
+            val moduleDir = rootProject.layout.buildDirectory.dir("maven-central-staging/$moduleName").get().asFile
             val artifactDir = moduleDir.resolve("io/github/dev-vikas-soni/$moduleName/$version")
-            val baseName = "$moduleName-$version"
+            val baseName = "$moduleName-${rootProject.version}"
             val requiredFiles = listOf(
                 "$baseName.pom",
                 "$baseName.jar",
@@ -309,7 +309,7 @@ tasks.register("verifyMavenCentralPublication") {
         }
 
         logger.lifecycle("Maven Central staging verification passed for ${m15PublishedModules.size} ViewLint library modules.")
-        logger.lifecycle("Staged artifacts: ${layout.buildDirectory.dir("maven-central-staging").get().asFile}")
+        logger.lifecycle("Staged artifacts: ${rootProject.layout.buildDirectory.dir("maven-central-staging").get().asFile}")
         if (!signingConfigured) {
             logger.lifecycle("Signing was not configured; this is a local publication rehearsal, not a release-ready signed bundle.")
         }
