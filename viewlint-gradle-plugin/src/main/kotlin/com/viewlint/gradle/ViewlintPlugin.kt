@@ -1195,11 +1195,51 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(projectBaselineTask)
         }
 
+        val projectBaselineDiffTask = project.tasks.register(
+            "viewlintBaselineDiffProject",
+            ViewlintBaselineDiffTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Shows new, unchanged and resolved ViewLint baseline findings."
+            task.variantName.set("project")
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            task.failOnNewFindings.set(false)
+            if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
+            else task.enabled = false
+        }
+
+        val projectBaselineVerifyTask = project.tasks.register(
+            "viewlintVerifyBaselineProject",
+            ViewlintBaselineDiffTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Fails when ViewLint reports findings not present in the configured baseline."
+            task.variantName.set("project")
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            task.failOnNewFindings.set(true)
+            if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
+            else task.enabled = false
+        }
+
+        val baselineDiffLifecycle = project.tasks.register("viewlintBaselineDiff") { task ->
+            task.group = "verification"
+            task.description = "Reports the difference between current findings and the configured baseline."
+            task.dependsOn(projectBaselineDiffTask)
+        }
+
+        val baselineVerifyLifecycle = project.tasks.register("viewlintVerifyBaseline") { task ->
+            task.group = "verification"
+            task.description = "Verifies that no new ViewLint findings have been introduced."
+            task.dependsOn(projectBaselineVerifyTask)
+        }
+
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
             project.pluginManager.withPlugin(pluginId) {
                 analysisTask.configure { it.enabled = false }
                 projectGateTask.configure { it.enabled = false }
                 projectBaselineTask.configure { it.enabled = false }
+                projectBaselineDiffTask.configure { it.enabled = false }
+                projectBaselineVerifyTask.configure { it.enabled = false }
                 aggregateQualityGateTask.configure { it.resultFiles.setFrom(emptyList<File>()) }
 
                 // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
@@ -1282,6 +1322,39 @@ class ViewlintPlugin : Plugin<Project> {
                     project.tasks.named("viewlintBaseline").configure {
                         it.dependsOn(variantBaselineTask)
                     }
+
+                    val variantBaselineDiffTask = project.tasks.register(
+                        "viewlintBaselineDiff${suffix}",
+                        ViewlintBaselineDiffTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Shows baseline differences for variant '$variantName'."
+                        task.variantName.set(variantName)
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        task.failOnNewFindings.set(false)
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
+                            }))
+                        } else task.enabled = false
+                    }
+                    val variantBaselineVerifyTask = project.tasks.register(
+                        "viewlintVerifyBaseline${suffix}",
+                        ViewlintBaselineDiffTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Verifies that variant '$variantName' has no new baseline findings."
+                        task.variantName.set(variantName)
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        task.failOnNewFindings.set(true)
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
+                            }))
+                        } else task.enabled = false
+                    }
+                    baselineDiffLifecycle.configure { it.dependsOn(variantBaselineDiffTask) }
+                    baselineVerifyLifecycle.configure { it.dependsOn(variantBaselineVerifyTask) }
 
                     val variantGateTask = project.tasks.register("viewlintQualityGate$suffix", ViewlintQualityGateTask::class.java) { task ->
                         task.group = "verification"
