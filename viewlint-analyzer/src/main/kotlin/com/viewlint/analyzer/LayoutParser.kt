@@ -18,7 +18,8 @@ data class LayoutNode(
     val attributes: Map<String, String>,
     val children: List<LayoutNode>,
     val line: Int = 1,
-    val column: Int = 1
+    val column: Int = 1,
+    val offset: Int = -1
 )
 
 data class ParsedLayout(
@@ -59,6 +60,7 @@ object LayoutParser {
         val attributes: Map<String, String>,
         val line: Int,
         val column: Int,
+        val offset: Int,
         val children: MutableList<LayoutNode> = mutableListOf()
     ) {
         fun freeze(): LayoutNode {
@@ -79,7 +81,8 @@ object LayoutParser {
                 attributes = attributes,
                 children = children.toList(),
                 line = line,
-                column = column
+                column = column,
+                offset = offset
             )
         }
     }
@@ -110,18 +113,18 @@ object LayoutParser {
                 }
             }
             val position = elementStartPosition(tagName)
-            stack.addLast(MutableLayoutNode(tagName, values, position.first, position.second))
+            stack.addLast(MutableLayoutNode(tagName, values, position.first, position.second, position.third))
         }
 
-        private fun elementStartPosition(tagName: String): Pair<Int, Int> {
-            val currentLocator = locator ?: return 1 to 1
+        private fun elementStartPosition(tagName: String): Triple<Int, Int, Int> {
+            val currentLocator = locator ?: return Triple(1, 1, 0)
             val lineIndex = (currentLocator.lineNumber - 1).coerceIn(0, lineStartOffsets.lastIndex)
             val cursorOffset = (
                 lineStartOffsets[lineIndex] + (currentLocator.columnNumber - 1).coerceAtLeast(0)
             ).coerceIn(0, sourceText.length)
             val token = "<$tagName"
             val startOffset = sourceText.lastIndexOf(token, cursorOffset.coerceAtMost(sourceText.length - 1))
-            if (startOffset < 0) return currentLocator.lineNumber.coerceAtLeast(1) to currentLocator.columnNumber.coerceAtLeast(1)
+            if (startOffset < 0) return Triple(currentLocator.lineNumber.coerceAtLeast(1), currentLocator.columnNumber.coerceAtLeast(1), cursorOffset)
             val boundary = startOffset + token.length
             if (boundary < sourceText.length &&
                 !sourceText[boundary].isWhitespace() &&
@@ -132,7 +135,7 @@ object LayoutParser {
             val insertionPoint = lineStartOffsets.binarySearch(startOffset)
             val startLineIndex = if (insertionPoint >= 0) insertionPoint else -insertionPoint - 2
             val lineStart = lineStartOffsets[startLineIndex]
-            return (startLineIndex + 1).coerceAtLeast(1) to (startOffset - lineStart + 1).coerceAtLeast(1)
+            return Triple((startLineIndex + 1).coerceAtLeast(1), (startOffset - lineStart + 1).coerceAtLeast(1), startOffset)
         }
 
         override fun endElement(uri: String, localName: String, qName: String) {
