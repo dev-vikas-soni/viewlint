@@ -42,9 +42,13 @@ Install instructions and the authoritative release history are in the [README](R
 | **M10** | **Gradle production readiness** | **Complete; 2.0.0 published** | Task ownership and gate isolation, deterministic gate-input/result artifacts, report-only behavior, Gradle reliability, compatibility and rule-review evidence, release documentation |
 | **M11** | **Gradle execution foundation** | **Merged — PR #87** | Provider-backed configuration, declared source inputs, explicit baseline ownership, deterministic gate artifacts, multi-project task execution and scale benchmark |
 | **M12** | **Syntax-aware and resource-aware analysis** | **Merged — PR #88** | Compose source coordinates, XML source locations, secure dimension-resource indexing, semantic projection and adaptive API evidence |
-| **M13** | **Developer workflow and diagnostics** | **In progress — PR #89 draft** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
+| **M13** | **Developer workflow and diagnostics** | **Complete — PR #89 merged** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
+
+## M14 — Runtime workflow and evidence diagnostics
+
+**In progress — consolidated implementation PR.** M14 adds a Kotlin scenario-driver factory and context helpers for checkpoints, assertions, and logs; machine-readable evidence diagnostics for visual captures and source/runtime correlation; and actionable per-scenario diagnostics for non-passing outcomes. The existing ScenarioDriver SPI, M4 plan ordering, runtime state semantics, and opt-in task boundary remain unchanged. Emulator-backed acceptance remains separate. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
 
 ## What shipped in 2.0.0
 
@@ -70,7 +74,7 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 ## Post-release priorities
 
-The 3.0 engineering programme is now proceeding through M11–M13. M11 and M12 are merged; M13 is in progress in [PR #89](https://github.com/dev-vikas-soni/viewlint/pull/89). These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
+The 3.0 engineering programme is now proceeding through M11–M14. M11, M12, and M13 are merged; M14 is in progress in the consolidated runtime workflow PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
 ### P1 — External consumer validation
 
@@ -111,7 +115,7 @@ These directions require separate design proposals and acceptance criteria; none
 - **M11 — Consumer confidence:** published-artifact smoke tests, compatibility automation, reproducible integration fixtures, and release regression checks.
 - **M12 — Report experience:** clearer finding navigation, actionable evidence presentation, and better large-project report ergonomics.
 - **M13 — Rule ecosystem:** stable custom-rule authoring guidance, rule metadata contracts, and broader XML/Compose coverage where evidence supports it.
-- **M14 — Runtime workflow:** improve scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory.
+- **M14 — Runtime workflow:** improve scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
 - **Future — Ecosystem interoperability:** evaluate explicit adapters for screenshot testing ecosystems only after a separately scoped proposal and robust fixture strategy.
 
 ## Compatibility and evidence boundaries

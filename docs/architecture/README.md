@@ -58,3 +58,8 @@ See [semantic UI model](SEMANTIC_UI_MODEL.md) and [M3 variant context](M3_VARIAN
 - Emulator acceptance is a separate validation gate from merged implementation.
 
 See [analysis pipeline](ANALYSIS_PIPELINE.md), [Compose analysis](COMPOSE_ANALYSIS.md), [platform context](PLATFORM_CONTEXT.md), [finding model](FINDING_MODEL.md), [reporting](REPORTING.md), and [custom rules](CUSTOM_RULE_SPI.md).
+
+
+## Runtime workflow
+
+- [M14 runtime workflow and evidence diagnostics](M14_RUNTIME_WORKFLOW.md)

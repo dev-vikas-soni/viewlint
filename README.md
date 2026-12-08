@@ -80,7 +80,7 @@ See the [2.0.0 migration guide](docs/release/M10_MIGRATION.md) for task behavior
 
 Runtime execution is explicitly requested and requires a configured local Android emulator, an APK, a selected scenario plan, and a developer-authored `ScenarioDriver` provider. It is not automatically attached to `check` or `assemble`.
 
-Runtime and visual verification are separate from the static analysis path. Emulator-backed smoke validation remains environment-dependent; do not interpret a skipped emulator job as a passing runtime test. See [runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), and [runtime smoke instructions](samples/runtime-smoke/README.md).
+Runtime and visual verification are separate from the static analysis path. Emulator-backed smoke validation remains environment-dependent; do not interpret a skipped emulator job as a passing runtime test. See [runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), [M14 runtime workflow and evidence diagnostics](docs/architecture/M14_RUNTIME_WORKFLOW.md), and [runtime smoke instructions](samples/runtime-smoke/README.md).
 
 ## Configure static analysis
 
