@@ -535,19 +535,23 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
             println("Viewlint — Adaptive UI Quality Gates & CI Intelligence")
             println("======================================================")
 
-            findings.forEach { finding ->
-                println()
-                println("[${finding.severity}] ${finding.ruleId}: ${finding.title}")
-                println("File: ${finding.file}")
-                println("Evidence: ${finding.evidence}")
-                println("Message: ${finding.message}")
-                println("Confidence: ${finding.confidence}")
-                val insight = FindingInsightEngine.enrich(finding)
-                println("Root cause: ${insight.rootCause}")
-                println("User impact: ${insight.userImpact}")
-                println("Recommended action: ${insight.recommendedAction}")
-                println("How to verify:")
-                insight.verificationSteps.forEach { step -> println("  - $step") }
+            if (problemsReporter?.isAvailable == true) {
+                println("Findings are published through Gradle's Problems API; use --warning-mode=all to render them in the console.")
+            } else {
+                findings.forEach { finding ->
+                    println()
+                    println("[${finding.severity}] ${finding.ruleId}: ${finding.title}")
+                    println("File: ${finding.file}:${finding.line}:${finding.column}")
+                    println("Evidence: ${finding.evidence}")
+                    println("Message: ${finding.message}")
+                    println("Confidence: ${finding.confidence}")
+                    val insight = FindingInsightEngine.enrich(finding)
+                    println("Root cause: ${insight.rootCause}")
+                    println("User impact: ${insight.userImpact}")
+                    println("Recommended action: ${insight.recommendedAction}")
+                    println("How to verify:")
+                    insight.verificationSteps.forEach { step -> println("  - $step") }
+                }
             }
 
             println()
