@@ -13,6 +13,7 @@ import com.viewlint.runtime.visual.AdbVisualEvidenceCollector
 import com.viewlint.runtime.visual.DeterministicScreenshotComparator
 import com.viewlint.runtime.visual.EvidenceSource
 import com.viewlint.runtime.visual.RuntimeHierarchyParser
+import com.viewlint.runtime.visual.RuntimeEvidenceDiagnostics
 import com.viewlint.runtime.visual.SourceRuntimeCorrelator
 import com.viewlint.runtime.visual.StaticSourceAnchor
 import com.viewlint.runtime.visual.VisualDiffConfig
@@ -153,7 +154,19 @@ abstract class ViewlintRuntimeTask : DefaultTask() {
                                 "totalPixels" to comparison?.totalPixels,
                                 "changedPixelRatio" to comparison?.changedPixelRatio,
                                 "comparisonMessage" to comparison?.message,
-                                "sourceCorrelations" to correlations
+                                "sourceCorrelations" to correlations,
+                                "diagnostics" to RuntimeEvidenceDiagnostics.evaluate(
+                                    hierarchyNodeCount = hierarchy.nodes.size,
+                                    comparisonStatus = comparison?.status,
+                                    correlationConfidences = correlations.mapNotNull { it["confidence"] as? String }
+                                ).map { diagnostic ->
+                                    mapOf(
+                                        "code" to diagnostic.code,
+                                        "severity" to diagnostic.severity.name,
+                                        "message" to diagnostic.message,
+                                        "remediation" to diagnostic.remediation
+                                    )
+                                }
                             )
                             if (comparison != null && !comparison.passed) {
                                 throw GradleException("Visual comparison for scenario '${scenarioResult.scenarioId}' did not pass: ${comparison.status} (${comparison.changedPixelRatio})")
