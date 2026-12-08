@@ -51,7 +51,8 @@ class FixedDimensionAnalyzer : ViewlintRule {
                         file = filePath,
                         evidence = "layout_width=\"$width\", layout_height=\"$height\"",
                         remediation = "Use flexible constraints, percentage widths, or wrap_content/match_parent to adapt to variable window sizes.",
-                        line = node.line
+                        line = node.line,
+                        column = node.column
                     )
                 )
             }
