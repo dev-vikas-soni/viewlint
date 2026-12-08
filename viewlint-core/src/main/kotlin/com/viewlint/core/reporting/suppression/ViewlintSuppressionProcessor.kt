@@ -50,8 +50,8 @@ object ViewlintSuppressionProcessor {
         findings: List<ViewlintFinding>,
         projectRoot: Path,
         knownRuleIds: Set<String>,
-        sourceFiles: Collection<Path> = emptyList(),
-        today: LocalDate = LocalDate.now()
+        today: LocalDate = LocalDate.now(),
+        sourceFiles: Collection<Path> = emptyList()
     ): Result {
         val root = projectRoot.normalize()
         val normalizedKnownRuleIds = knownRuleIds.map { it.uppercase() }.toSet()
