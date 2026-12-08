@@ -119,14 +119,13 @@ object ViewlintSuppressionProcessor {
             val path = projectRoot.resolve(file).normalize()
             val directives = sourceCache[path.toString()].orEmpty()
             directives.forEach { directive ->
-                val hasMatchingFinding = fileFindings.any { finding ->
-                    finding.line in directive.line..directive.endLine &&
-                        (directive.ruleIds.contains("ALL") || directive.ruleIds.contains(finding.ruleId))
-                }
-                if (!hasMatchingFinding) {
-                    directive.ruleIds.filter { it == "ALL" || it in knownRuleIds }.forEach { ruleId ->
-                        audit += AuditEntry(file, directive.line, ruleId, Status.STALE, directive.reason, directive.expiresOn)
+                directive.ruleIds.filter { ruleId ->
+                    (ruleId == "ALL" || ruleId in knownRuleIds) && fileFindings.none { finding ->
+                        finding.line in directive.line..directive.endLine &&
+                            (ruleId == "ALL" || ruleId == finding.ruleId)
                     }
+                }.forEach { ruleId ->
+                    audit += AuditEntry(file, directive.line, ruleId, Status.STALE, directive.reason, directive.expiresOn)
                 }
             }
         }
@@ -140,7 +139,10 @@ object ViewlintSuppressionProcessor {
         val fileAnnotations = Regex("@file:Suppress\s*\\(([^)]*)\\)")
         fileAnnotations.findAll(source).forEach { match ->
             val ids = parseIds(match.groupValues[1])
-            if (ids.isNotEmpty()) result += Directive(1, lines.size.coerceAtLeast(1), ids, null, null)
+            val annotationLine = source.substring(0, match.range.first).count { it == '\n' } + 1
+            val metadataLine = lines.getOrNull(annotationLine - 2).orEmpty()
+            val metadata = parseKotlinMetadata(metadataLine)
+            if (ids.isNotEmpty()) result += Directive(1, lines.size.coerceAtLeast(1), ids, metadata.first, metadata.second)
         }
 
         val annotation = Regex("^\s*@Suppress\s*\\(([^)]*)\\)")
