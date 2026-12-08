@@ -39,6 +39,9 @@ object QualityGateInputAdapter {
             findingObj.put("evidence", finding.evidence)
             findingObj.put("remediation", finding.remediation)
             findingObj.put("line", finding.line)
+            findingObj.put("column", finding.column)
+            finding.endLine?.let { findingObj.put("endLine", it) }
+            finding.endColumn?.let { findingObj.put("endColumn", it) }
             findingsArray.put(findingObj)
         }
         root.put("findings", findingsArray)
@@ -105,6 +108,9 @@ object QualityGateInputAdapter {
         findingObj.put("evidence", finding.evidence)
         findingObj.put("remediation", finding.remediation)
         findingObj.put("line", finding.line)
+        findingObj.put("column", finding.column)
+        finding.endLine?.let { findingObj.put("endLine", it) }
+        finding.endColumn?.let { findingObj.put("endColumn", it) }
         return findingObj
     }
 
@@ -123,7 +129,10 @@ object QualityGateInputAdapter {
             evidence = fObj.optString("evidence", ""),
             remediation = fObj.optString("remediation", ""),
             priority = prio,
-            line = fObj.optInt("line", 1)
+            line = fObj.optInt("line", 1),
+            column = fObj.optInt("column", 1),
+            endLine = fObj.optInt("endLine", -1).takeIf { it > 0 },
+            endColumn = fObj.optInt("endColumn", -1).takeIf { it > 0 }
         )
     }
 
