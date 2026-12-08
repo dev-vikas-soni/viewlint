@@ -344,6 +344,9 @@ object ComposeSourceParser {
                 var foundFunctionBody = false
                 var bodyComplete = false
                 val startLine = i + 1
+                val annotationLineIndex = i
+                var endLineIndex = i
+                var closingColumn: Int? = null
 
                 for (j in i until lines.size) {
                     val l = lines[j]
@@ -371,6 +374,8 @@ object ComposeSourceParser {
                     }
 
                     if (foundFunctionBody && braceCount == 0) {
+                        endLineIndex = j
+                        closingColumn = l.lastIndexOf('}').takeIf { it >= 0 }?.plus(2)
                         i = j
                         bodyComplete = true
                         break
@@ -410,10 +415,10 @@ object ComposeSourceParser {
                             isStateHolder = isHolder,
                             layoutPrimitive = primaryPrimitive,
                             line = startLine,
-                            startColumn = lines[i].indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 1 else it + 1 },
-                            startOffset = lineStartOffsets.getOrElse(i) { 0 } + lines[i].indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0),
-                            endOffset = lineStartOffsets.getOrElse(j) { sanitizedText.length } + l.lastIndexOf('}').coerceAtLeast(0) + 1,
-                            endColumn = l.lastIndexOf('}').takeIf { it >= 0 }?.plus(2)
+                            startColumn = lines[annotationLineIndex].indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 1 else it + 1 },
+                            startOffset = lineStartOffsets.getOrElse(annotationLineIndex) { 0 } + lines[annotationLineIndex].indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0),
+                            endOffset = lineStartOffsets.getOrElse(endLineIndex) { sanitizedText.length } + (closingColumn?.minus(1) ?: 0),
+                            endColumn = closingColumn
                         )
                     )
                 } else {
