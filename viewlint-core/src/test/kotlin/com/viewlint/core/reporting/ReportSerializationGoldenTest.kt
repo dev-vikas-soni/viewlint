@@ -73,8 +73,7 @@ class ReportSerializationGoldenTest {
         val run = sarifRoot.getJSONArray("runs").getJSONObject(0)
         val results = run.getJSONArray("results")
         assertEquals(1, results.length())
-        assertEquals(4, results.getJSONObject(0).getJSONObject("locations")
-            .getJSONArray("locations").getJSONObject(0).getJSONObject("physicalLocation")
+        assertEquals(4, results.getJSONObject(0).getJSONArray("locations").getJSONObject(0).getJSONObject("physicalLocation")
             .getJSONObject("region").getInt("startColumn"))
 
         assertTrue(actualHtml.contains("Report Intelligence"))
