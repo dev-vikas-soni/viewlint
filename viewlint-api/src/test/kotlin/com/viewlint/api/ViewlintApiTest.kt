@@ -108,7 +108,7 @@ class ViewlintApiTest {
             String::class.java,
             String::class.java,
             Priority::class.java,
-            Int::class.javaPrimitiveType
+            Int::class.javaPrimitiveType!!
         )
         assertNotNull(constructor)
 
