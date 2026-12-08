@@ -35,7 +35,7 @@ This is deliberately distinct from presentation reports, which include a generat
 
 ViewlintTask remains explicitly @DisableCachingByDefault.
 
-The JSON/HTML/SARIF presentation reports currently include generatedAt, populated from the wall clock. Making the combined analysis/report task cacheable would either restore a stale timestamp or require an unstable timestamp input that defeats cache reuse. The semantic quality-gate artifact is deterministic, but that alone does not make every output of the task deterministic.
+The JSON/HTML/SARIF presentation reports currently include generatedAt, populated from the wall clock. Making the combined analysis/report task cacheable would either restore a stale timestamp or require an unstable timestamp input that defeats cache reuse. The semantic quality-gate artifact is deterministic, but that alone does not make every output of the analysis task deterministic. The separate quality-gate evaluation task consumes only this versioned artifact and writes a deterministic result file; it is marked @CacheableTask and is tested for a FROM-CACHE hit when restoring from checkout A into checkout B using a shared local build cache.
 
 Do not remove the timestamp or silently change its meaning to claim cacheability. A future split should make deterministic semantic analysis outputs and time-stamped presentation outputs separate task ownership boundaries. Only then should the semantic task be considered for @CacheableTask.
 
@@ -49,7 +49,7 @@ Use the benchmark results as the decision input. If a single large module remain
 
 ## Explicit limitations
 
-- Build-cache restoration is not enabled for the combined analysis/report task because all outputs are not yet deterministic.
+- Build-cache restoration is enabled and relocation-tested for the deterministic quality-gate evaluation task. It is not enabled for the combined analysis/report task because all outputs are not yet deterministic.
 - The 100-module benchmark measures task-level wall time and task count; it is not a full CPU/heap profiler or a Worker API comparison.
 - The complete Gradle / AGP / Kotlin Gradle Plugin / JDK matrix remains a separately maintained compatibility contract; current real AGP coverage is the specific matrix listed above.
 
