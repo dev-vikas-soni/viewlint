@@ -10,11 +10,39 @@ data class ViewlintFinding(
     val evidence: String,
     val remediation: String,
     val priority: Priority = calculatePriority(severity, confidence),
-    val line: Int = 1,
-    val column: Int = 1,
-    val endLine: Int? = null,
-    val endColumn: Int? = null
+    val line: Int = 1
 ) {
+    /**
+     * Optional source coordinates added without changing the public constructor
+     * or the custom-rule SPI's binary call shape.
+     *
+     * These coordinates are presentation metadata, not finding identity. Use
+     * [withSourceLocation] when producing a finding from a parser with ranges.
+     */
+    var column: Int = 1
+        private set
+    var endLine: Int? = null
+        private set
+    var endColumn: Int? = null
+        private set
+
+    fun withSourceLocation(
+        column: Int = 1,
+        endLine: Int? = null,
+        endColumn: Int? = null
+    ): ViewlintFinding = copy().also {
+        it.column = column.coerceAtLeast(1)
+        it.endLine = endLine?.coerceAtLeast(line)
+        it.endColumn = endColumn?.coerceAtLeast(1)
+    }
+
+    fun withFileAndSourceLocation(
+        file: String,
+        column: Int = this.column,
+        endLine: Int? = this.endLine,
+        endColumn: Int? = this.endColumn
+    ): ViewlintFinding = copy(file = file).withSourceLocation(column, endLine, endColumn)
+
     companion object {
         fun calculatePriority(severity: Severity, confidence: Confidence): Priority {
             return when {
