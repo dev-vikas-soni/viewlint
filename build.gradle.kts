@@ -135,7 +135,7 @@ tasks.register("viewlint") {
             String::class.java,
             String::class.java,
             classLoader.loadClass("com.viewlint.api.AndroidVariantContext")
-        ).newInstance("1.2", "Viewlint", projectVersion, java.time.Instant.now().toString(), projectName, null)
+        ).newInstance("1.3", "Viewlint", projectVersion, java.time.Instant.now().toString(), projectName, null)
 
         // ViewlintReport has three additive M9 inputs (configuration evidence,
         // potential configurations, and optional baseline findings).
