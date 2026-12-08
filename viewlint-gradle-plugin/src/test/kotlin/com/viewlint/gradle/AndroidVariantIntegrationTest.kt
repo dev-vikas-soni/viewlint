@@ -101,6 +101,7 @@ class AndroidVariantIntegrationTest {
             }
 
             val freeManifest = File(projectDir, "src/free/AndroidManifest.xml")
+            freeManifest.parentFile.mkdirs()
             freeManifest.writeText(
                 """<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".FreeActivity" android:screenOrientation="portrait" /></application></manifest>"""
             )
