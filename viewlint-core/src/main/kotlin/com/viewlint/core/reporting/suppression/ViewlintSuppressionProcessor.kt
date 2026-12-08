@@ -53,6 +53,7 @@ object ViewlintSuppressionProcessor {
         today: LocalDate = LocalDate.now()
     ): Result {
         val sourceCache = mutableMapOf<String, List<Directive>>()
+        val normalizedKnownRuleIds = knownRuleIds.map { it.uppercase() }.toSet()
         val active = mutableListOf<ViewlintFinding>()
         val suppressed = mutableListOf<ViewlintFinding>()
         val audit = mutableListOf<AuditEntry>()
@@ -77,13 +78,13 @@ object ViewlintSuppressionProcessor {
                 }
             }
 
-            directives.flatMap { it.ruleIds }.filter { it != "ALL" && it !in knownRuleIds }.distinct().forEach { unknownId ->
+            directives.flatMap { it.ruleIds }.filter { it != "ALL" && it !in normalizedKnownRuleIds }.distinct().forEach { unknownId ->
                 audit += AuditEntry(finding.file, directives.firstOrNull { unknownId in it.ruleIds }?.line ?: finding.line, unknownId, Status.UNKNOWN_RULE)
             }
 
             val directive = directives.firstOrNull { candidate ->
                 finding.line in candidate.line..candidate.endLine &&
-                    (candidate.ruleIds.contains("ALL") || candidate.ruleIds.contains(finding.ruleId))
+                    (candidate.ruleIds.contains("ALL") || candidate.ruleIds.contains(finding.ruleId.uppercase()))
             }
 
             if (directive == null) {
@@ -92,7 +93,7 @@ object ViewlintSuppressionProcessor {
             }
 
             when {
-                directive.ruleIds.none { it == "ALL" || it in knownRuleIds } -> {
+                directive.ruleIds.none { it == "ALL" || it in normalizedKnownRuleIds } -> {
                     audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.UNKNOWN_RULE, directive.reason, directive.expiresOn)
                     active += finding
                 }
@@ -120,9 +121,9 @@ object ViewlintSuppressionProcessor {
             val directives = sourceCache[path.toString()].orEmpty()
             directives.forEach { directive ->
                 directive.ruleIds.filter { ruleId ->
-                    (ruleId == "ALL" || ruleId in knownRuleIds) && fileFindings.none { finding ->
+                    (ruleId == "ALL" || ruleId in normalizedKnownRuleIds) && fileFindings.none { finding ->
                         finding.line in directive.line..directive.endLine &&
-                            (ruleId == "ALL" || ruleId == finding.ruleId)
+                            (ruleId == "ALL" || ruleId == finding.ruleId.uppercase())
                     }
                 }.forEach { ruleId ->
                     audit += AuditEntry(file, directive.line, ruleId, Status.STALE, directive.reason, directive.expiresOn)
