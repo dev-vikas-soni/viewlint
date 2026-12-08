@@ -77,7 +77,7 @@ object ViewlintSuppressionProcessor {
 
             val directive = directives.firstOrNull { candidate ->
                 finding.line in candidate.line..candidate.endLine &&
-                    (candidate.ruleIds.contains("all") || candidate.ruleIds.contains(finding.ruleId))
+                    (candidate.ruleIds.contains("ALL") || candidate.ruleIds.contains(finding.ruleId))
             }
 
             if (directive == null) {
@@ -86,7 +86,7 @@ object ViewlintSuppressionProcessor {
             }
 
             when {
-                directive.ruleIds.none { it == "all" || it in knownRuleIds } -> {
+                directive.ruleIds.none { it == "ALL" || it in knownRuleIds } -> {
                     audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.UNKNOWN_RULE, directive.reason, directive.expiresOn)
                     active += finding
                 }
@@ -115,13 +115,13 @@ object ViewlintSuppressionProcessor {
     private fun parseKotlin(source: String): List<Directive> {
         val lines = source.lines()
         val result = mutableListOf<Directive>()
-        val fileAnnotations = Regex("@file:Suppress\\s*\\(([^)]*)\\)")
+        val fileAnnotations = Regex("@file:Suppress\s*\\(([^)]*)\\)")
         fileAnnotations.findAll(source).forEach { match ->
             val ids = parseIds(match.groupValues[1])
             if (ids.isNotEmpty()) result += Directive(1, lines.size.coerceAtLeast(1), ids, null, null)
         }
 
-        val annotation = Regex("^\\s*@Suppress\\s*\\(([^)]*)\\)")
+        val annotation = Regex("^\s*@Suppress\s*\\(([^)]*)\\)")
         lines.forEachIndexed { index, line ->
             val match = annotation.find(line) ?: return@forEachIndexed
             val ids = parseIds(match.groupValues[1])
@@ -138,7 +138,7 @@ object ViewlintSuppressionProcessor {
     }
 
     private val declarationPattern = Regex(
-        "^\\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\\s+)*(?:fun|class|object|interface|val|var)\\b"
+        "^\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\s+)*(?:fun|class|object|interface|val|var)\\b"
     )
 
     private fun declarationEnd(lines: List<String>, start: Int): Int {
@@ -162,9 +162,9 @@ object ViewlintSuppressionProcessor {
 
     private fun parseKotlinMetadata(line: String): Pair<String?, String?> {
         if (!line.trimStart().startsWith("//")) return null to null
-        val reason = Regex("""reason\\s*=\\s*["']?(.+?)(?:\\s+expires\\s*=|$)""")
+        val reason = Regex("""reason\s*=\s*["']?(.+?)(?:\s+expires\s*=|$)""")
             .find(line)?.groupValues?.get(1)?.trim()?.trimEnd('"', '\'')
-        val expires = Regex("""expires\\s*=\\s*["']?(\\d{4}-\\d{2}-\\d{2})""")
+        val expires = Regex("""expires\s*=\s*["']?(\d{4}-\d{2}-\d{2})""")
             .find(line)?.groupValues?.get(1)
         return reason to expires
     }
@@ -192,11 +192,11 @@ object ViewlintSuppressionProcessor {
                     while (stack.size > openIndex) stack.removeAt(stack.lastIndex)
                 }
             } else {
-                val ids = Regex("""tools:ignore\\s*=\\s*["']([^"']+)["']""")
+                val ids = Regex("""tools:ignore\s*=\s*["']([^"']+)["']""")
                     .find(attributes)?.groupValues?.get(1)?.let(::parseIds).orEmpty()
-                val reason = Regex("""viewlint:reason\\s*=\\s*["']([^"']*)["']""")
+                val reason = Regex("""viewlint:reason\s*=\s*["']([^"']*)["']""")
                     .find(attributes)?.groupValues?.get(1)
-                val expires = Regex("""viewlint:expires\\s*=\\s*["']([^"']*)["']""")
+                val expires = Regex("""viewlint:expires\s*=\s*["']([^"']*)["']""")
                     .find(attributes)?.groupValues?.get(1)
                 val open = OpenTag(name, line, ids, reason, expires)
                 if (attributes.trimEnd().endsWith("/")) {
@@ -212,7 +212,9 @@ object ViewlintSuppressionProcessor {
         return result
     }
 
-    private fun parseIds(value: String): Set<String> =
-        Regex("""["']([^"']+)["']""").findAll(value).map { it.groupValues[1].trim().uppercase() }
-            .filter { it.isNotEmpty() }.toSet()
+    private fun parseIds(value: String): Set<String> {
+        val quoted = Regex("""["']([^"']+)["']""").findAll(value).map { it.groupValues[1] }.toList()
+        val candidates = if (quoted.isNotEmpty()) quoted else value.split(',')
+        return candidates.map { it.trim().uppercase() }.filter { it.isNotEmpty() }.toSet()
+    }
 }
