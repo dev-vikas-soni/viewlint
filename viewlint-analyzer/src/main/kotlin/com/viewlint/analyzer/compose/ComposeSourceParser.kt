@@ -330,7 +330,7 @@ object ComposeSourceParser {
         val lines = sanitizedText.lines()
         val lineStartOffsets = buildList {
             add(0)
-            sanitizedText.forEachIndexed { index, character -> if (character == '\\n') add(index + 1) }
+            sanitizedText.forEachIndexed { index, character -> if (character == '\n') add(index + 1) }
         }
 
         var i = 0
