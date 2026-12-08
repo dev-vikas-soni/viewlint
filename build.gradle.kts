@@ -237,10 +237,13 @@ subprojects {
                 val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword")
                     .orElse(providers.environmentVariable("SIGNING_PASSWORD"))
 
+                val mavenPublications = extensions
+                    .getByType(org.gradle.api.publish.PublishingExtension::class.java)
+                    .publications
                 extensions.configure<org.gradle.plugins.signing.SigningExtension> {
                     if (signingKey.isPresent) {
                         useInMemoryPgpKeys(signingKey.get(), signingPassword.orNull)
-                        sign(extensions.getByType(org.gradle.api.publish.PublishingExtension::class.java).publications)
+                        sign(mavenPublications)
                     }
                 }
             }
