@@ -64,7 +64,7 @@ internal class ViewlintProblemsReporter(problems: Problems) {
             } ?: error("Gradle ProblemId factory is unavailable")
             factory.invoke(
                 null,
-                "viewlint-${finding.ruleId.lowercase().replace('_', '-')}",
+                problemName(finding.ruleId),
                 "${finding.ruleId}: ${finding.title}",
                 group
             )
@@ -94,6 +94,9 @@ internal class ViewlintProblemsReporter(problems: Problems) {
         method.invoke(target, legacyAction)
         true
     }.getOrDefault(false)
+
+    private fun problemName(ruleId: String): String =
+        "viewlint-" + ruleId.lowercase().replace(Regex("[^a-z0-9]+"), "-").trim('-')
 
     private fun createProblemGroup(): Any? = runCatching {
         val groupClass = Class.forName("org.gradle.api.problems.ProblemGroup", false, reporter?.javaClass?.classLoader)
