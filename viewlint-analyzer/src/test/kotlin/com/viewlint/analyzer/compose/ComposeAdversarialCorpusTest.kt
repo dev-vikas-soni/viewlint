@@ -16,6 +16,24 @@ class ComposeAdversarialCorpusTest {
                 import androidx.compose.runtime.Composable
 
                 val template = "escaped quote: \\" and brace: }"
+ackage com.viewlint.analyzer.compose
+
+import java.io.File
+import java.nio.file.Files
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ComposeAdversarialCorpusTest {
+    @Test fun `nested lambdas and braces in escaped and interpolated strings do not truncate declarations`() {
+        val dir = Files.createTempDirectory("viewlint-compose-adversarial").toFile()
+        val file = File(dir, "Nested.kt").apply {
+            writeText(
+                """
+                package sample
+                import androidx.compose.runtime.Composable
+
+                val template = "escaped quote: \\" and brace: }"
                 val rawTemplate = """ + """"" + """
                     @Composable fun NotAComposable() { }
                     nested { braces }
@@ -29,7 +47,7 @@ class ComposeAdversarialCorpusTest {
                             Text(label)
                         }
                     }
-                    Text(rawTemplate)
+                    Text(template)
                 }
                 """.trimIndent()
             )
