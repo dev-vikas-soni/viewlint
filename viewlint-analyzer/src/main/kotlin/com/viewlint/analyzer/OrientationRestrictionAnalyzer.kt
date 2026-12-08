@@ -84,6 +84,12 @@ class OrientationRestrictionAnalyzer : ViewlintRule {
                         ?.nodeValue
 
                     if (orientation in restrictedOrientations) {
+                        val sourceLocation = ManifestSourceLocator.locateAttribute(
+                            manifest,
+                            elementName = "activity",
+                            elementIndex = index,
+                            attributeName = "screenOrientation"
+                        )
                         val name = activity.attributes
                             ?.getNamedItemNS(
                                 "http://schemas.android.com/apk/res/android",
@@ -102,7 +108,7 @@ class OrientationRestrictionAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:screenOrientation=\"$orientation\"",
                                     remediation = "Remove fixed orientation restrictions to build adaptive layouts for all form factors. On Android 16+ (API 36+), orientation restrictions are ignored on displays with smallest width >= 600dp, but remain effective on compact screens."
-                                )
+                                ).withManifestSourceLocation(sourceLocation)
                             )
                         } else {
                             val remediationText = if (platformCtx.targetSdk.value == 36 && (activityOptOut == true || platformCtx.compatibilityOptOut.value == true)) {
@@ -121,7 +127,7 @@ class OrientationRestrictionAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:screenOrientation=\"$orientation\"",
                                     remediation = remediationText
-                                )
+                                ).withManifestSourceLocation(sourceLocation)
                             )
                         }
                     }
