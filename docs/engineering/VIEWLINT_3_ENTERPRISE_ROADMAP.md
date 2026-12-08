@@ -246,10 +246,11 @@ The follow-up closeout adds the following verification:
 - Real AGP 8.13.2 Android library configuration-cache reuse across four build variants.
 - Groovy DSL configuration-cache reuse, in addition to the existing Kotlin DSL coverage.
 - Forced re-execution comparison of the versioned quality-gate semantic artifact.
+- The separate quality-gate evaluation task is marked cacheable and tested for a cross-checkout FROM-CACHE restore using a shared local build cache.
 - An opt-in 100-module TestKit benchmark comparing Gradle task-level execution with `--parallel` disabled and enabled; CI uploads its JSON result for JDK 17 and 21.
 
 The benchmark deliberately measures Gradle's existing project/task parallelism before introducing Worker API complexity. Worker API adoption remains conditional on profiling evidence of a single-task bottleneck and a separately tested custom-rule isolation strategy.
 
-**Cacheability remains deliberately disabled for the combined analysis/report task.** The current JSON/HTML/SARIF outputs include wall-clock `generatedAt` metadata. The quality-gate semantic artifact is tested for determinism and relocation, but the presentation outputs are not yet deterministic. Do not enable build-cache restoration until semantic analysis and timestamped report generation have separate, correctly declared task boundaries.
+**Cacheability remains deliberately disabled for the combined analysis/report task.** The current JSON/HTML/SARIF outputs include wall-clock `generatedAt` metadata. The quality-gate semantic artifact is tested for determinism and relocation, but the presentation outputs are not yet deterministic. Do not enable build-cache restoration for the combined analysis/report task until semantic analysis and timestamped report generation have separate, correctly declared task boundaries. The separate deterministic quality-gate evaluation task is cacheable and has a cross-checkout restore test.
 
 PR #87 remains draft until its latest head passes the JDK 17/21 CI matrix and produces the 100-module benchmark artifact. The M11 closeout is not considered accepted solely because the code or unit tests compile.
