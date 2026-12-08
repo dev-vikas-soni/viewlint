@@ -171,6 +171,10 @@ object JsonReportWriter {
             sb.append("      \"confidence\": \"${finding.confidence}\",\n")
             sb.append("      \"priority\": \"${finding.priority}\",\n")
             sb.append("      \"file\": \"${escapeJson(finding.file)}\",\n")
+            sb.append("      \"line\": ${finding.line},\n")
+            sb.append("      \"column\": ${finding.column},\n")
+            finding.endLine?.let { sb.append("      \"endLine\": $it,\n") }
+            finding.endColumn?.let { sb.append("      \"endColumn\": $it,\n") }
             sb.append("      \"evidence\": \"${escapeJson(finding.evidence)}\",\n")
             val insight = FindingInsightEngine.enrich(finding)
             sb.append("      \"remediation\": \"${escapeJson(finding.remediation)}\",\n")
