@@ -44,8 +44,11 @@ object SarifReportWriter {
         appendReportIntelligence(sb, report)
         sb.append("      \"results\": [\n")
 
-        val sortedFindings = (report.findings.map { it to false } + report.suppressedFindings.map { it to true })\n            .sortedWith(compareBy({ it.first.ruleId }, { it.first.file }, { it.first.evidence }))
-        sortedFindings.forEachIndexed { index, entry ->\n            val finding = entry.first\n            val isSuppressed = entry.second
+        val sortedFindings = (report.findings.map { it to false } + report.suppressedFindings.map { it to true })
+            .sortedWith(compareBy({ it.first.ruleId }, { it.first.file }, { it.first.evidence }))
+        sortedFindings.forEachIndexed { index, entry ->
+            val finding = entry.first
+            val isSuppressed = entry.second
             val level = when (finding.severity.name) {
                 "ERROR" -> "error"
                 "WARNING" -> "warning"
