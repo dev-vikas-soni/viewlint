@@ -65,7 +65,7 @@ object SarifReportWriter {
             sb.append("          \"ruleId\": \"${escapeJson(finding.ruleId)}\",\n")
             sb.append("          \"level\": \"$level\",\n")
             if (isSuppressed) {
-                sb.append("          \"suppressions\": [{ \"kind\": \"external\", \"status\": \"accepted\", \"justification\": \"Source-level ViewLint suppression\" }],\n")
+                sb.append("          \"suppressions\": [{ \"kind\": \"inSource\", \"status\": \"accepted\", \"justification\": \"Source-level ViewLint suppression\" }],\n")
             }
             sb.append("          \"message\": {\n")
             sb.append("            \"text\": \"${escapeJson(finding.message)} Remediation: ${escapeJson(finding.remediation)}\"\n")
