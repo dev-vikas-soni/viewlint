@@ -2,6 +2,7 @@ package com.viewlint.core.reporting.sarif
 
 import com.viewlint.core.reporting.ViewlintReport
 import com.viewlint.core.reporting.insights.FindingInsightEngine
+import java.security.MessageDigest
 
 object SarifReportWriter {
 
@@ -18,9 +19,10 @@ object SarifReportWriter {
         sb.append("          \"version\": \"${escapeJson(report.metadata.toolVersion)}\",\n")
         sb.append("          \"rules\": [\n")
 
-        val uniqueRules = report.findings.map { it.ruleId }.distinct().sorted()
+        val allFindings = report.findings + report.suppressedFindings
+        val uniqueRules = allFindings.map { it.ruleId }.distinct().sorted()
         uniqueRules.forEachIndexed { index, ruleId ->
-            val finding = report.findings.first { it.ruleId == ruleId }
+            val finding = allFindings.first { it.ruleId == ruleId }
             sb.append("            {\n")
             sb.append("              \"id\": \"${escapeJson(ruleId)}\",\n")
             sb.append("              \"name\": \"${escapeJson(finding.title)}\",\n")
@@ -29,7 +31,8 @@ object SarifReportWriter {
             sb.append("              },\n")
             sb.append("              \"fullDescription\": {\n")
             sb.append("                \"text\": \"${escapeJson(finding.message)}\"\n")
-            sb.append("              }\n")
+            sb.append("              },\n")
+            sb.append("              \"helpUri\": \"https://github.com/dev-vikas-soni/viewlint/tree/main/docs/rules\"\n")
             sb.append("            }")
             if (index < uniqueRules.size - 1) sb.append(",")
             sb.append("\n")
@@ -41,20 +44,26 @@ object SarifReportWriter {
         appendReportIntelligence(sb, report)
         sb.append("      \"results\": [\n")
 
-        val sortedFindings = report.findings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence }))
-        sortedFindings.forEachIndexed { index, finding ->
+        val sortedFindings = (report.findings.map { it to false } + report.suppressedFindings.map { it to true })\n            .sortedWith(compareBy({ it.first.ruleId }, { it.first.file }, { it.first.evidence }))
+        sortedFindings.forEachIndexed { index, entry ->\n            val finding = entry.first\n            val isSuppressed = entry.second
             val level = when (finding.severity.name) {
                 "ERROR" -> "error"
                 "WARNING" -> "warning"
                 else -> "note"
             }
             val relativePath = normalizePath(finding.file)
-            val fingerprint = "${finding.ruleId}:${finding.file}:${finding.evidence}".hashCode().toUInt().toString(16)
+            val fingerprintInput = "${finding.ruleId}|$relativePath|${finding.evidence.trim().replace(Regex("\\s+"), " ")}"
+            val fingerprint = MessageDigest.getInstance("SHA-256")
+                .digest(fingerprintInput.toByteArray(Charsets.UTF_8))
+                .joinToString("") { "%02x".format(it) }
             val insight = FindingInsightEngine.enrich(finding)
 
             sb.append("        {\n")
             sb.append("          \"ruleId\": \"${escapeJson(finding.ruleId)}\",\n")
             sb.append("          \"level\": \"$level\",\n")
+            if (isSuppressed) {
+                sb.append("          \"suppressions\": [{ \"kind\": \"external\", \"status\": \"accepted\", \"justification\": \"Source-level ViewLint suppression\" }],\n")
+            }
             sb.append("          \"message\": {\n")
             sb.append("            \"text\": \"${escapeJson(finding.message)} Remediation: ${escapeJson(finding.remediation)}\"\n")
             sb.append("          },\n")
@@ -85,7 +94,8 @@ object SarifReportWriter {
             sb.append("              \"physicalLocation\": {\n")
             sb.append("                \"artifactLocation\": {\n")
             sb.append("                  \"uri\": \"${escapeJson(relativePath)}\"\n")
-            sb.append("                }\n")
+            sb.append("                },\n")
+            sb.append("                \"region\": { \"startLine\": ${finding.line.coerceAtLeast(1)} }\n")
             sb.append("              }\n")
             sb.append("            }\n")
             sb.append("          ]\n")
