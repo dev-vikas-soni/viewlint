@@ -1,7 +1,6 @@
 package com.viewlint.analyzer
 
 import com.viewlint.core.AnalysisScope
-
 import org.xml.sax.Attributes
 import org.xml.sax.Locator
 import org.xml.sax.SAXParseException
@@ -18,7 +17,8 @@ data class LayoutNode(
     val isScrollContainer: Boolean,
     val attributes: Map<String, String>,
     val children: List<LayoutNode>,
-    val line: Int = 1
+    val line: Int = 1,
+    val column: Int = 1
 )
 
 data class ParsedLayout(
@@ -28,7 +28,6 @@ data class ParsedLayout(
 )
 
 object LayoutParser {
-
     private const val ANDROID_NAMESPACE = "http://schemas.android.com/apk/res/android"
 
     fun parse(file: File): ParsedLayout =
@@ -37,10 +36,7 @@ object LayoutParser {
         }
 
     private fun parseUncached(file: File): ParsedLayout {
-        if (!file.exists() || !file.isFile) {
-            return ParsedLayout(file, null, "File does not exist or is not a file")
-        }
-
+        if (!file.exists() || !file.isFile) return ParsedLayout(file, null, "File does not exist or is not a file")
         return try {
             val sourceText = file.readText(Charsets.UTF_8)
             val handler = LayoutHandler(sourceText)
@@ -49,9 +45,7 @@ object LayoutParser {
                 errorHandler = handler
             }
             reader.parse(InputSource(StringReader(sourceText)))
-
-            val root = handler.root
-                ?: return ParsedLayout(file, null, "Empty document element")
+            val root = handler.root ?: return ParsedLayout(file, null, "Empty document element")
             ParsedLayout(file, root)
         } catch (e: SAXParseException) {
             ParsedLayout(file, null, "XML parse error at line ${e.lineNumber}, column ${e.columnNumber}: ${e.message}")
@@ -64,6 +58,7 @@ object LayoutParser {
         val tagName: String,
         val attributes: Map<String, String>,
         val line: Int,
+        val column: Int,
         val children: MutableList<LayoutNode> = mutableListOf()
     ) {
         fun freeze(): LayoutNode {
@@ -75,7 +70,6 @@ object LayoutParser {
                 tagName.contains("NestedScrollView", ignoreCase = true) ||
                 tagName.contains("RecyclerView", ignoreCase = true) ||
                 tagName.contains("ViewPager", ignoreCase = true)
-
             return LayoutNode(
                 tagName = tagName,
                 width = width,
@@ -84,7 +78,8 @@ object LayoutParser {
                 isScrollContainer = scrollContainer,
                 attributes = attributes,
                 children = children.toList(),
-                line = line
+                line = line,
+                column = column
             )
         }
     }
@@ -93,77 +88,56 @@ object LayoutParser {
         private val stack = ArrayDeque<MutableLayoutNode>()
         private val lineStartOffsets = buildList {
             add(0)
-            sourceText.forEachIndexed { index, character ->
-                if (character == '\n') add(index + 1)
-            }
+            sourceText.forEachIndexed { index, character -> if (character == '\n') add(index + 1) }
         }
         var root: LayoutNode? = null
             private set
         private var locator: Locator? = null
 
-        override fun setDocumentLocator(locator: Locator) {
-            this.locator = locator
-        }
+        override fun setDocumentLocator(locator: Locator) { this.locator = locator }
 
         override fun startElement(uri: String, localName: String, qName: String, attributes: Attributes) {
             val tagName = qName.ifEmpty { localName }
             val values = linkedMapOf<String, String>()
-
             for (index in 0 until attributes.length) {
                 val attributeQName = attributes.getQName(index)
                 val attributeLocalName = attributes.getLocalName(index)
                 val attributeUri = attributes.getURI(index)
                 val value = attributes.getValue(index)
-
                 if (attributeQName.isNotEmpty()) values[attributeQName] = value
                 if (attributeUri == ANDROID_NAMESPACE && attributeLocalName.isNotEmpty()) {
                     values["android:$attributeLocalName"] = value
                 }
             }
-
-            stack.addLast(
-                MutableLayoutNode(
-                    tagName = tagName,
-                    attributes = values,
-                    line = elementStartLine(tagName)
-                )
-            )
+            val position = elementStartPosition(tagName)
+            stack.addLast(MutableLayoutNode(tagName, values, position.first, position.second))
         }
 
-        private fun elementStartLine(tagName: String): Int {
-            val currentLocator = locator ?: return 1
+        private fun elementStartPosition(tagName: String): Pair<Int, Int> {
+            val currentLocator = locator ?: return 1 to 1
             val lineIndex = (currentLocator.lineNumber - 1).coerceIn(0, lineStartOffsets.lastIndex)
             val cursorOffset = (
                 lineStartOffsets[lineIndex] + (currentLocator.columnNumber - 1).coerceAtLeast(0)
             ).coerceIn(0, sourceText.length)
-
-            // SAX reports the cursor after the start tag has been consumed. Walk back to
-            // the opening token so multi-line attributes still point at the element's first line.
             val token = "<$tagName"
             val startOffset = sourceText.lastIndexOf(token, cursorOffset.coerceAtMost(sourceText.length - 1))
-            if (startOffset < 0) return currentLocator.lineNumber.coerceAtLeast(1)
-
+            if (startOffset < 0) return currentLocator.lineNumber.coerceAtLeast(1) to currentLocator.columnNumber.coerceAtLeast(1)
             val boundary = startOffset + token.length
             if (boundary < sourceText.length &&
                 !sourceText[boundary].isWhitespace() &&
                 sourceText[boundary] != '>' &&
                 sourceText[boundary] != '/'
-            ) {
-                return currentLocator.lineNumber.coerceAtLeast(1)
-            }
+            ) return currentLocator.lineNumber.coerceAtLeast(1) to currentLocator.columnNumber.coerceAtLeast(1)
 
             val insertionPoint = lineStartOffsets.binarySearch(startOffset)
             val startLineIndex = if (insertionPoint >= 0) insertionPoint else -insertionPoint - 2
-            return (startLineIndex + 1).coerceAtLeast(1)
+            val lineStart = lineStartOffsets[startLineIndex]
+            return (startLineIndex + 1).coerceAtLeast(1) to (startOffset - lineStart + 1).coerceAtLeast(1)
         }
 
         override fun endElement(uri: String, localName: String, qName: String) {
             val completed = stack.removeLast().freeze()
-            if (stack.isEmpty()) {
-                root = completed
-            } else {
-                stack.last().children.add(completed)
-            }
+            if (stack.isEmpty()) root = completed else stack.last().children.add(completed)
         }
     }
 }
