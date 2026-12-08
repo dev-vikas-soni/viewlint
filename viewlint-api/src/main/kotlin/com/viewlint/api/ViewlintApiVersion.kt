@@ -7,7 +7,7 @@ object ViewlintApiVersion {
     /**
      * The current version of the ViewLint Public Rule SPI.
      */
-    const val CURRENT = "1.2.0"
+    const val CURRENT = "1.3.0"
 
     /**
      * The minimum supported SPI version compatible with this runtime.
