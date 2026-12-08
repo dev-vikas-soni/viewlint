@@ -12,7 +12,8 @@ import org.w3c.dom.Element
  * resource inputs; this class never walks a project directory itself.
  */
 class DimensionResourceIndex private constructor(
-    private val entries: Map<String, List<DimensionResource>>
+    private val entries: Map<String, List<DimensionResource>>,
+    private val unsupportedQualifierNames: Set<String>
 ) {
     data class Configuration(
         val smallestWidthDp: Int? = null,
@@ -61,6 +62,9 @@ class DimensionResourceIndex private constructor(
         visited: LinkedHashSet<String>
     ): Resolution {
         if (!visited.add(name)) return Resolution(null, Status.CYCLE, name, chain = visited.toList() + name)
+        if (name in unsupportedQualifierNames) {
+            return Resolution(null, Status.UNSUPPORTED_VALUE, name, chain = visited.toList())
+        }
         val candidates = entries[name].orEmpty().filter { it.qualifier.matches(configuration) }
         if (candidates.isEmpty()) return Resolution(null, Status.NOT_FOUND, name, chain = visited.toList())
 
@@ -105,19 +109,29 @@ class DimensionResourceIndex private constructor(
     )
 
     companion object {
-        private val DIMEN_ALIAS = Regex("@(?:[A-Za-z0-9_.]+:)?dimen/([A-Za-z0-9_]+)")
+        private val DIMEN_ALIAS = Regex("@(?:\\+)?dimen/([A-Za-z0-9_]+)")
         private val DP_VALUE = Regex("([+]?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+))(?:dp|dip)", RegexOption.IGNORE_CASE)
         private val QUALIFIER = Regex("^(?:values)(?:-(.*))?$")
 
         fun fromFiles(valuesXmlFiles: Collection<File>): DimensionResourceIndex {
             val resources = mutableListOf<DimensionResource>()
+            val unsupportedNames = mutableSetOf<String>()
             valuesXmlFiles.filter { it.isFile && it.extension.equals("xml", ignoreCase = true) }
                 .sortedBy { it.absoluteFile.normalize().path }
                 .forEach { file ->
                     val directory = file.parentFile?.name.orEmpty()
                     val match = QUALIFIER.matchEntire(directory) ?: return@forEach
-                    val qualifier = parseQualifier(match.groupValues.getOrElse(1) { "" }) ?: return@forEach
+                    val qualifier = parseQualifier(match.groupValues.getOrElse(1) { "" })
                     val document = SecureXmlParser.newDocumentBuilder().parse(file)
+                    if (qualifier == null) {
+                        val unsupportedNodes = document.documentElement.childNodes
+                        for (index in 0 until unsupportedNodes.length) {
+                            val element = unsupportedNodes.item(index) as? Element ?: continue
+                            if (element.tagName == "dimen") element.getAttribute("name").trim()
+                                .takeIf { it.isNotEmpty() }?.let(unsupportedNames::add)
+                        }
+                        return@forEach
+                    }
                     val nodes = document.documentElement.childNodes
                     for (index in 0 until nodes.length) {
                         val element = nodes.item(index) as? Element ?: continue
@@ -126,7 +140,7 @@ class DimensionResourceIndex private constructor(
                         if (name.isNotEmpty()) resources += DimensionResource(name, qualifier, element.textContent.trim())
                     }
                 }
-            return DimensionResourceIndex(resources.groupBy { it.name })
+            return DimensionResourceIndex(resources.groupBy { it.name }, unsupportedNames)
         }
 
         private fun parseQualifier(raw: String): Qualifier? {
