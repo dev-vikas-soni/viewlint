@@ -1205,7 +1205,6 @@ class ViewlintPlugin : Plugin<Project> {
             task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
             task.failOnNewFindings.set(false)
             if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
-            else task.enabled = false
         }
 
         val projectBaselineVerifyTask = project.tasks.register(
@@ -1336,7 +1335,7 @@ class ViewlintPlugin : Plugin<Project> {
                             task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
                                 baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
                             }))
-                        } else task.enabled = false
+                        }
                     }
                     val variantBaselineVerifyTask = project.tasks.register(
                         "viewlintVerifyBaseline${suffix}",
