@@ -54,5 +54,7 @@ data class ViewlintReport(
     val validationCoverage: ValidationCoverageReport? = null,
     val configurationEvidence: List<com.viewlint.core.reporting.insights.ConfigurationEvidence> = emptyList(),
     val potentialConfigurations: List<String> = emptyList(),
-    val baselineFindings: List<ViewlintFinding>? = null
+    val baselineFindings: List<ViewlintFinding>? = null,
+    val suppressedFindings: List<ViewlintFinding> = emptyList(),
+    val suppressionAudit: List<String> = emptyList()
 )
