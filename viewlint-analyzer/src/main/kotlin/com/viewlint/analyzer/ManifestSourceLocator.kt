@@ -20,11 +20,11 @@ internal object ManifestSourceLocator {
         if (!file.isFile || elementIndex < 0) return@runCatching null
         val source = Files.readString(file.toPath())
         val tagPattern = Regex(
-            """(?s)<(?:[A-Za-z_][\\w.-]*:)?${Regex.escape(elementName)}(?=\\s|/|>)[^>]*>"""
+            """(?s)<(?:[A-Za-z_][\w.-]*:)?${Regex.escape(elementName)}(?=\s|/|>)[^>]*>"""
         )
         val tag = tagPattern.findAll(source).elementAtOrNull(elementIndex) ?: return@runCatching null
         val attributePattern = Regex(
-            """(?:[A-Za-z_][\\w.-]*:)?${Regex.escape(attributeName)}\\s*=\\s*["'][^"']*["']"""
+            """(?:[A-Za-z_][\w.-]*:)?${Regex.escape(attributeName)}\s*=\s*["'][^"']*["']"""
         )
         val attribute = attributePattern.find(tag.value)
         val startOffset = tag.range.first + (attribute?.range?.first ?: 0)
