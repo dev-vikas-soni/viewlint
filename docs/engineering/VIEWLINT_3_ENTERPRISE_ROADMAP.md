@@ -142,9 +142,9 @@ Work packages:
 
 #### M13 implementation status — single consolidated PR #89
 
-Implementation is underway on `m13/developer-workflow-diagnostics` and is kept in one PR: [#89 — Developer workflow, suppressions and diagnostics](https://github.com/dev-vikas-soni/viewlint/pull/89).
+The implementation is consolidated on `m13/developer-workflow-diagnostics` in one PR: [#89 — Developer workflow, suppressions and diagnostics](https://github.com/dev-vikas-soni/viewlint/pull/89). Code and focused TestKit/unit coverage are in place; the PR remains draft while the full CI matrix and Code Scanning upload complete.
 
-The current PR includes Kotlin and XML source suppressions, reason/expiry and unknown/stale-rule auditing, separate suppressed-finding reporting, SHA-256 v2 baseline fingerprints with legacy compatibility, project/variant baseline diff and verification tasks, SARIF source regions and accepted suppressions, precise finding coordinates, and an optional capability-detected Gradle Problems API adapter. JSON, HTML, and SARIF retain suppressed findings as auditable evidence while quality gates evaluate only active findings.
+The current PR includes Kotlin and XML source suppressions, reason/expiry and unknown/stale-rule auditing, separate suppressed-finding reporting, SHA-256 v2 baseline fingerprints with legacy compatibility, project/variant baseline diff and verification tasks, SARIF source regions, partial fingerprints, rule help links, accepted suppressions, and optional verified one-file text edits; precise finding coordinates; and an optional capability-detected Gradle Problems API adapter. JSON, HTML, and SARIF retain suppressed findings as auditable evidence while quality gates evaluate only active findings.
 
 The PR remains draft until the following acceptance work is complete:
 
