@@ -331,6 +331,36 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
     @get:Input
     abstract val includeDemos: Property<Boolean>
 
+    private fun suppressionSourceFiles(): Set<Path> {
+        val root = targetProjectDir.get().asFile.toPath().normalize()
+        val candidates = linkedSetOf<Path>()
+
+        fun addIfSupported(file: File) {
+            if (file.isFile && (file.extension.equals("kt", true) || file.extension.equals("xml", true))) {
+                candidates += file.toPath().normalize()
+            }
+        }
+
+        projectSourceFiles.files.forEach(::addIfSupported)
+        (variantSourceDirectories.files + variantResourceDirectories.files).forEach { directory ->
+            if (directory.isFile) {
+                addIfSupported(directory)
+            } else if (directory.isDirectory) {
+                runCatching {
+                    Files.walk(directory.toPath()).use { paths ->
+                        paths.filter { Files.isRegularFile(it) }
+                            .filter {
+                                it.fileName.toString().endsWith(".kt", ignoreCase = true) ||
+                                    it.fileName.toString().endsWith(".xml", ignoreCase = true)
+                            }
+                            .forEach { candidates += it.normalize() }
+                    }
+                }
+            }
+        }
+        return candidates.filterTo(linkedSetOf()) { it.startsWith(root) }
+    }
+
     @TaskAction
     fun analyze() {
         val root = targetProjectDir.get().asFile.toPath()
@@ -450,7 +480,8 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
         val suppressionResult = ViewlintSuppressionProcessor.apply(
             findings = normalizedFindings,
             projectRoot = root,
-            knownRuleIds = (builtinRules + customRules).map { it.id }.toSet()
+            knownRuleIds = (builtinRules + customRules).map { it.id }.toSet(),
+            sourceFiles = suppressionSourceFiles()
         )
         val findings = suppressionResult.activeFindings
         val problemsReporter = if (problemsApiEnabled.getOrElse(true)) ViewlintProblemsReporter(problems) else null
