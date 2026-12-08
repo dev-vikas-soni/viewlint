@@ -444,7 +444,7 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
             } catch (_: Exception) {
                 finding.file.replace('\\', '/')
             }
-            finding.copy(file = relativePath)
+            finding.withFileAndSourceLocation(relativePath)
         }
 
         val suppressionResult = ViewlintSuppressionProcessor.apply(
