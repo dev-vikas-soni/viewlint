@@ -210,7 +210,7 @@ class CompatibilityMatrixIntegrationTest {
                     id 'io.github.dev-vikas-soni.viewlint'
                 }
                 viewlint {
-                    problemsApiEnabled = false
+                    problemsApiEnabled.set(false)
                 }
                 """.trimIndent()
             )
