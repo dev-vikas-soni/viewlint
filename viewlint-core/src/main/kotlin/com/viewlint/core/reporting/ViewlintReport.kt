@@ -23,7 +23,7 @@ enum class QualityGateLevel {
 }
 
 data class ViewlintReportMetadata(
-    val schemaVersion: String = "1.2",
+    val schemaVersion: String = "1.3",
     val toolName: String = "Viewlint",
     val toolVersion: String = VIEWLINT_VERSION,
     val generatedAt: String,
