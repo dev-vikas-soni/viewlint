@@ -104,4 +104,12 @@ class QualityGateInputAdapterTest {
     fun `fromJson rejects missing variant name`() {
         QualityGateInputAdapter.fromJson("""{"schemaVersion":"1.0","findings":[],"score":{},"config":{}}""")
     }
+
+    @Test
+    fun `fromJson continues to accept legacy 1_0 gate artifacts`() {
+        val legacyJson = QualityGateInputAdapter.toJson(sampleInput().copy(schemaVersion = "1.0"))
+        val parsed = QualityGateInputAdapter.fromJson(legacyJson)
+        assertEquals("1.0", parsed.schemaVersion)
+    }
+
 }
