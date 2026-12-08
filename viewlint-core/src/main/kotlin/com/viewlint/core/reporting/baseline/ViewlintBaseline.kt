@@ -28,8 +28,16 @@ object ViewlintBaseline {
     fun legacySignature(finding: ViewlintFinding): String =
         "${finding.ruleId}:${finding.file}:${finding.evidence}"
 
-    fun matches(finding: ViewlintFinding, baselineSignatures: Set<String>): Boolean =
-        computeSignature(finding) in baselineSignatures || legacySignature(finding) in baselineSignatures
+    fun matches(finding: ViewlintFinding, baselineSignatures: Set<String>): Boolean {
+        if (computeSignature(finding) in baselineSignatures || legacySignature(finding) in baselineSignatures) return true
+
+        // Pre-M11 baselines could contain absolute checkout paths. Match their
+        // normalized suffix so the same source file survives checkout relocation.
+        val legacySuffix = ":" + normalizePath(finding.file) + ":" + finding.evidence
+        return baselineSignatures.any { signature ->
+            signature.replace('\\', '/').endsWith(legacySuffix)
+        }
+    }
 
     fun saveBaseline(baselineFile: File, findings: List<ViewlintFinding>) {
         val signatures = findings.map { computeSignature(it) }.sorted().distinct()
