@@ -1,0 +1,54 @@
+name: M16 Published Consumer Acceptance
+
+on:
+  pull_request:
+    paths:
+      - "samples/consumer-smoke/**"
+      - "benchmarks/run_m16_consumer_smoke.sh"
+      - ".github/workflows/m16-consumer-acceptance.yml"
+      - "docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md"
+  push:
+    branches: [main]
+    paths:
+      - "samples/consumer-smoke/**"
+      - "benchmarks/run_m16_consumer_smoke.sh"
+      - ".github/workflows/m16-consumer-acceptance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  published-consumer:
+    name: Published consumer / JDK ${{ matrix.java }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        java: ["17", "21"]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: ${{ matrix.java }}
+
+      - name: Set up Gradle
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "9.5.0"
+
+      - name: Run isolated published-plugin consumer
+        run: bash benchmarks/run_m16_consumer_smoke.sh
+
+      - name: Upload consumer reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m16-consumer-reports-jdk-${{ matrix.java }}
+          path: samples/consumer-smoke/build/reports/viewlint/
+          if-no-files-found: warn
+          retention-days: 14
