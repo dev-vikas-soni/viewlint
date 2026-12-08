@@ -167,7 +167,7 @@ class ViewlintSuppressionProcessorTest {
                 }
             """.trimIndent())
             val result = ViewlintSuppressionProcessor.apply(
-                listOf(finding("Screen.kt", 6)),
+                listOf(finding("Screen.kt", 8)),
                 root,
                 setOf("FF001"),
                 LocalDate.of(2026, 12, 8)
