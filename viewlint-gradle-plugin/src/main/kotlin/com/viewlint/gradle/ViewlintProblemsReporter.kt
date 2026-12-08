@@ -85,10 +85,10 @@ internal class ViewlintProblemsReporter(problems: Problems) {
             it.name == "reporting" && it.parameterCount == 1
         } ?: error("Gradle legacy ProblemReporter.reporting(Action) is unavailable")
         val legacyAction = Action<ProblemSpec> { spec ->
-            spec.id(
-                problemName(finding.ruleId),
-                "${finding.ruleId}: ${finding.title}"
-            )
+            val idMethod = spec.javaClass.methods.firstOrNull {
+                it.name == "id" && it.parameterCount == 2
+            } ?: error("Gradle legacy ProblemSpec.id(String, String) is unavailable")
+            idMethod.invoke(spec, problemName(finding.ruleId), "${finding.ruleId}: ${finding.title}")
             action.execute(spec)
         }
         method.invoke(target, legacyAction)
