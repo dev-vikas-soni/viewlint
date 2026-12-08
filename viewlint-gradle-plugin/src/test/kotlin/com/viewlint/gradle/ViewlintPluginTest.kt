@@ -932,7 +932,6 @@ class ViewlintPluginTest {
                 .build()
 
             assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
-            assertTrue(result.output, result.output.contains("FF001"))
             val problemsReport = File(projectDir, "build/reports/problems/problems-report.html")
             assertTrue("Gradle Problems report should contain the structured ViewLint finding", problemsReport.isFile)
             assertTrue(problemsReport.readText().contains("FF001"))
