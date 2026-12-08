@@ -49,6 +49,8 @@ class SuppressionReportingTest {
         val sarif = SarifReportWriter.write(report)
         assertTrue(sarif.contains("\"suppressions\""))
         assertTrue(sarif.contains("\"status\": \"accepted\""))
+        assertTrue(sarif.contains("\"suppressedFindingCount\": 1"))
+        assertTrue(sarif.contains("Existing migration exception"))
         assertTrue(sarif.contains("\"startLine\": 24"))
         assertTrue(sarif.contains("\"startColumn\": 5"))
         val sarifRoot = JSONObject(sarif)
