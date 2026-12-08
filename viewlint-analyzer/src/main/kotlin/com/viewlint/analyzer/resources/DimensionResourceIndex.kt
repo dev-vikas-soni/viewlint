@@ -142,7 +142,6 @@ class DimensionResourceIndex private constructor(
                     part.matches(Regex("h\\d+dp")) -> height = part.removePrefix("h").removeSuffix("dp").toInt()
                     part == "port" -> orientation = Orientation.PORTRAIT
                     part == "land" -> orientation = Orientation.LANDSCAPE
-                    part in setOf("night", "notnight", "v21", "v24", "v26", "v31") -> Unit
                     else -> return null
                 }
             }
