@@ -79,7 +79,6 @@ internal object SemanticHardcodedDimensionEvaluator {
                             endLine = node.source.span.endLine,
                             endColumn = node.source.span.endColumn
                         )
-                        )
                     )
                 }
             }
