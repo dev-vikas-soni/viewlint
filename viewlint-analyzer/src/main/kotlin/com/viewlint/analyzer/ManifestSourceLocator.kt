@@ -19,10 +19,13 @@ internal object ManifestSourceLocator {
     ): Location? = runCatching {
         if (!file.isFile || elementIndex < 0) return@runCatching null
         val source = Files.readString(file.toPath())
+        val searchableSource = Regex("""(?s)<!--.*?-->|<!\\[CDATA\\[.*?]]>""").replace(source) { match ->
+            match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
+        }
         val tagPattern = Regex(
             """(?s)<(?:[A-Za-z_][\w.-]*:)?${Regex.escape(elementName)}(?=\s|/|>)[^>]*>"""
         )
-        val tag = tagPattern.findAll(source).elementAtOrNull(elementIndex) ?: return@runCatching null
+        val tag = tagPattern.findAll(searchableSource).elementAtOrNull(elementIndex) ?: return@runCatching null
         val attributePattern = Regex(
             """(?:[A-Za-z_][\w.-]*:)?${Regex.escape(attributeName)}\s*=\s*["'][^"']*["']"""
         )
@@ -33,7 +36,7 @@ internal object ManifestSourceLocator {
         fun lineAt(offset: Int): Int = source.substring(0, offset.coerceIn(0, source.length)).count { it == '\n' } + 1
         fun columnAt(offset: Int): Int {
             val safeOffset = offset.coerceIn(0, source.length)
-            val previousNewline = source.lastIndexOf('\n', (safeOffset - 1).coerceAtLeast(0))
+            val previousNewline = source.lastIndexOf('\n', safeOffset - 1)
             return safeOffset - previousNewline
         }
 
