@@ -19,13 +19,21 @@ data class SourceSpan(
     val startLine: Int,
     val startColumn: Int? = null,
     val endLine: Int? = null,
-    val endColumn: Int? = null
+    val endColumn: Int? = null,
+    /** Zero-based character offsets; endOffset is exclusive when both are available. */
+    val startOffset: Int? = null,
+    val endOffset: Int? = null
 ) {
     init {
         require(startLine >= 1) { "startLine must be 1-based" }
         require(startColumn == null || startColumn >= 1) { "startColumn must be 1-based" }
         require(endLine == null || endLine >= startLine) { "endLine must not precede startLine" }
         require(endColumn == null || endColumn >= 1) { "endColumn must be 1-based" }
+        require(startOffset == null || startOffset >= 0) { "startOffset must be non-negative" }
+        require(endOffset == null || endOffset >= 0) { "endOffset must be non-negative" }
+        require(startOffset == null || endOffset == null || endOffset >= startOffset) {
+            "endOffset must not precede startOffset"
+        }
     }
 }
 
