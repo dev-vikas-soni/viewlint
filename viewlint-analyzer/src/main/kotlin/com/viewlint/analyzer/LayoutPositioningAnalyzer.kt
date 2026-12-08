@@ -44,7 +44,6 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     remediation = "Replace AbsoluteLayout with ConstraintLayout, RelativeLayout, or FrameLayout with responsive constraints.",
                     line = node.line
                 ).withSourceLocation(column = node.column)
-                )
             )
         } else if (node.attributes.keys.any { it == "android:layout_x" || it == "android:layout_y" }) {
             findings.add(
