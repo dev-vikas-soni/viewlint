@@ -294,6 +294,7 @@ object ViewlintSuppressionProcessor {
         val result = mutableListOf<Directive>()
         token.findAll(withoutComments).forEach { match ->
             val line = withoutComments.substring(0, match.range.first).count { it == '\n' } + 1
+            val tagEndLine = withoutComments.substring(0, match.range.last + 1).count { it == '\n' } + 1
             val closing = match.groupValues[1] == "/"
             val name = match.groupValues[2]
             val attributes = match.groupValues[3]
@@ -316,7 +317,7 @@ object ViewlintSuppressionProcessor {
                     .find(attributes)?.groupValues?.get(1)
                 val open = OpenTag(name, line, ids, reason, expires)
                 if (attributes.trimEnd().endsWith("/")) {
-                    if (ids.isNotEmpty()) result += Directive(line, line, ids, reason, expires)
+                    if (ids.isNotEmpty()) result += Directive(line, tagEndLine, ids, reason, expires)
                 } else {
                     stack += open
                 }
