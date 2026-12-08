@@ -51,7 +51,8 @@ class FixedRootWidthAnalyzer : ViewlintRule {
                         file = layout.path.toString(),
                         evidence = "layout_width=\"$width\"",
                         remediation = "Use match_parent, wrap_content, or provide adaptive layout qualifiers (e.g., layout-w600dp) for tablets and foldables.",
-                        line = root.line
+                        line = root.line,
+                        column = root.column
                     )
                 )
             }
