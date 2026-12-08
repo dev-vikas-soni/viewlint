@@ -821,4 +821,73 @@ class ViewlintPluginTest {
             secondProject.deleteRecursively()
         }
     }
+
+    @Test
+    fun `baseline diff and verify tasks detect only new findings`() {
+        val projectDir = Files.createTempDirectory("viewlint-baseline-workflow").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-baseline-workflow"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "sarif")
+                    baselineFile = "viewlint-baseline.txt"
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val generated = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaseline", "--stacktrace")
+                .build()
+            assertTrue(generated.output, generated.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(File(projectDir, "viewlint-baseline.txt").isFile)
+
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity"
+                            android:screenOrientation="portrait"
+                            android:maxAspectRatio="2.4" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val diff = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaselineDiff", "--stacktrace")
+                .build()
+            assertTrue(diff.output, diff.output.contains("NEW FF002"))
+            assertTrue(diff.output, diff.output.contains("Existing:"))
+
+            val verify = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintVerifyBaseline", "--stacktrace")
+                .buildAndFail()
+            assertTrue(verify.output, verify.output.contains("baseline verification failed"))
+            assertTrue(verify.output, verify.output.contains("1 new finding"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
