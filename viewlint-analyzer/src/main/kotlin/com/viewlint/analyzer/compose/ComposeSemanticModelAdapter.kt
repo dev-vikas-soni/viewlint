@@ -25,7 +25,15 @@ object ComposeSemanticModelAdapter {
         val childIndexes = composables.indices.groupBy { index -> parentIndexes[index] }
 
         val nodes = composables.mapIndexed { index, composable ->
-            val span = SourceSpan(file, composable.line)
+            val span = SourceSpan(
+                file = file,
+                startLine = composable.line,
+                startColumn = composable.startColumn,
+                endLine = composable.line + composable.text.count { it == '\\n' },
+                endColumn = composable.endColumn,
+                startOffset = composable.startOffset.takeIf { it >= 0 },
+                endOffset = composable.endOffset.takeIf { it >= 0 }
+            )
             val parentIndex = parentIndexes[index]
             val parentPrimitive = composable.relationship.parentPrimitive
             val modifierFacts = linkedMapOf<String, String>()
