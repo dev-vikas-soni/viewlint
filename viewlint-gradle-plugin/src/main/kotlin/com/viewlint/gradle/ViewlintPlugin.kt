@@ -45,6 +45,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.problems.Problems
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -116,6 +117,7 @@ open class ViewlintExtension @Inject constructor(
         .convention(layout.buildDirectory.dir("reports/viewlint"))
     val failOnProperty: Property<String> = objects.property(String::class.java).convention("NEVER")
     val baselineFileProperty: RegularFileProperty = objects.fileProperty()
+    val problemsApiEnabled: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
 
     /** Backward-compatible scalar DSL: viewlint { enabled = false }. */
     var enabled: Boolean
@@ -195,7 +197,7 @@ open class ViewlintExtension @Inject constructor(
 }
 
 @DisableCachingByDefault(because = "Audits project source files and manifests for adaptive risks.")
-abstract class ViewlintTask : DefaultTask() {
+abstract class ViewlintTask @Inject constructor(private val problems: Problems) : DefaultTask() {
 
     // The project root is used as a location for discovery and path relativization,
     // not as a Gradle input directory: declaring the whole project root would make
@@ -222,6 +224,9 @@ abstract class ViewlintTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(RELATIVE)
     abstract val variantResourceDirectories: ConfigurableFileCollection
+
+    @get:Input
+    abstract val problemsApiEnabled: Property<Boolean>
 
     @get:Input
     abstract val reportFormats: ListProperty<String>
@@ -448,6 +453,8 @@ abstract class ViewlintTask : DefaultTask() {
             knownRuleIds = (builtinRules + customRules).map { it.id }.toSet()
         )
         val findings = suppressionResult.activeFindings
+        val problemsReporter = if (problemsApiEnabled.getOrElse(true)) ViewlintProblemsReporter(problems) else null
+        if (problemsReporter?.isAvailable == true) problemsReporter.report(findings, root)
         val score = AdaptiveUiScorer.calculateScore(findings)
 
         var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
@@ -1038,6 +1045,7 @@ class ViewlintPlugin : Plugin<Project> {
             task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
             task.enabled = extension.enabledProperty.get()
             task.reportFormats.set(extension.reportFormatsProperty)
+            task.problemsApiEnabled.set(extension.problemsApiEnabled)
             task.outputDirectory.set(extension.outputDirectory)
             task.failOn.set(extension.failOnProperty)
             task.variantName.convention("project")
