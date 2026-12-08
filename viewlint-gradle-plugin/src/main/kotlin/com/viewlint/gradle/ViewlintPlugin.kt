@@ -341,7 +341,7 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
 
         fun addIfSupported(file: File) {
             if (file.isFile && (file.extension.equals("kt", true) || file.extension.equals("xml", true))) {
-                candidates += file.toPath().normalize()
+                candidates.add(file.toPath().normalize())
             }
         }
 
@@ -358,7 +358,7 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
                                 it.fileName.toString().endsWith(".kt", ignoreCase = true) ||
                                     it.fileName.toString().endsWith(".xml", ignoreCase = true)
                             }
-                            .forEach { candidates += it.normalize() }
+                            .forEach { candidates.add(it.normalize()) }
                     }
                 }
             }
