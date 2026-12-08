@@ -109,9 +109,9 @@ class QualityGateInputAdapterTest {
     fun `fromJson continues to accept legacy 1_0 gate artifacts`() {
         val legacyJson = QualityGateInputAdapter.toJson(
             QualityGateInput(variantName = "debug", findings = listOf(finding), score = score, config = config).copy(schemaVersion = "1.0")
-        ).replace(Regex(",\\s*\\"column\\":\\s*\\d+"), "")
-            .replace(Regex(",\\s*\\"endLine\\":\\s*\\d+"), "")
-            .replace(Regex(",\\s*\\"endColumn\\":\\s*\\d+"), "")
+        ).replace(Regex(""",\s*"column":\s*\d+"""), "")
+            .replace(Regex(""",\s*"endLine":\s*\d+"""), "")
+            .replace(Regex(""",\s*"endColumn":\s*\d+"""), "")
         val parsed = QualityGateInputAdapter.fromJson(legacyJson)
         assertEquals("1.0", parsed.schemaVersion)
         assertEquals(1, parsed.findings.first().column)
