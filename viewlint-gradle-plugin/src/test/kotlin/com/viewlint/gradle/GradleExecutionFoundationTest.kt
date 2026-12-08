@@ -203,6 +203,89 @@ class GradleExecutionFoundationTest {
         }
     }
 
+    @Test
+    fun `quality gate task restores from build cache across relocated checkouts`() {
+        val firstProject = Files.createTempDirectory("viewlint-cache-checkout-a").toFile()
+        val secondProject = Files.createTempDirectory("viewlint-cache-checkout-b").toFile()
+        val cacheDirectory = Files.createTempDirectory("viewlint-shared-build-cache").toFile()
+
+        fun prepare(projectDir: File) {
+            val cachePath = cacheDirectory.absolutePath.replace("\\", "\\\\")
+            File(projectDir, "settings.gradle.kts").writeText(
+                """
+                buildCache {
+                    local {
+                        directory = file("$cachePath")
+                    }
+                }
+                rootProject.name = "viewlint-build-cache-fixture"
+                """.trimIndent()
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+        }
+
+        try {
+            prepare(firstProject)
+            prepare(secondProject)
+
+            val first = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(firstProject)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGateProject", "--build-cache", "--stacktrace")
+                .build()
+            assertTrue("First build should execute the quality gate:\\n${first.output}", first.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(
+                "First build should not be restored from an empty cache",
+                !first.output.contains(":viewlintQualityGateProject FROM-CACHE")
+            )
+            val firstResult = File(firstProject, "build/intermediates/viewlint/quality-gate/project.txt")
+            assertTrue("First quality-gate result should exist", firstResult.isFile)
+            val expectedResult = firstResult.readText()
+
+            val second = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(secondProject)
+                .withPluginClasspath()
+                .withArguments("viewlintQualityGateProject", "--build-cache", "--stacktrace")
+                .build()
+            assertTrue("Second build should succeed:\\n${second.output}", second.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(
+                "Quality-gate evaluation should be restored from the shared local build cache. Output:\\n${second.output}",
+                second.output.contains(":viewlintQualityGateProject FROM-CACHE")
+            )
+
+            val secondResult = File(secondProject, "build/intermediates/viewlint/quality-gate/project.txt")
+            assertTrue("Restored quality-gate result should exist", secondResult.isFile)
+            assertEquals("Restored quality-gate result must be byte-identical", expectedResult, secondResult.readText())
+        } finally {
+            firstProject.deleteRecursively()
+            secondProject.deleteRecursively()
+            cacheDirectory.deleteRecursively()
+        }
+    }
+
     private fun runAndroidReport(projectDir: File) = GradleRunner.create()
         .withGradleVersion("8.13")
         .withProjectDir(projectDir)
