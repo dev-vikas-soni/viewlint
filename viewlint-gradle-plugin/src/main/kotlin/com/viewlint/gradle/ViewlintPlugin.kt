@@ -27,6 +27,7 @@ import com.viewlint.core.reporting.baseline.ViewlintBaseline
 import com.viewlint.core.reporting.html.HtmlReportWriter
 import com.viewlint.core.reporting.json.JsonReportWriter
 import com.viewlint.core.reporting.sarif.SarifReportWriter
+import com.viewlint.core.reporting.suppression.ViewlintSuppressionProcessor
 import com.viewlint.core.scoring.AdaptiveUiScorer
 import org.gradle.api.Action
 import org.gradle.api.DefaultTask
@@ -427,7 +428,7 @@ abstract class ViewlintTask : DefaultTask() {
             customRuleClassLoader?.close()
         }
 
-        val findings = rawFindings.map { finding ->
+        val normalizedFindings = rawFindings.map { finding ->
             val relativePath = try {
                 val path = Paths.get(finding.file)
                 if (path.isAbsolute && path.startsWith(root)) {
@@ -441,6 +442,12 @@ abstract class ViewlintTask : DefaultTask() {
             finding.copy(file = relativePath)
         }
 
+        val suppressionResult = ViewlintSuppressionProcessor.apply(
+            findings = normalizedFindings,
+            projectRoot = root,
+            knownRuleIds = (builtinRules + customRules).map { it.id }.toSet()
+        )
+        val findings = suppressionResult.activeFindings
         val score = AdaptiveUiScorer.calculateScore(findings)
 
         var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
@@ -489,7 +496,11 @@ abstract class ViewlintTask : DefaultTask() {
             score = score,
             qualityGateResult = null,
             baselineComparison = baselineComparison,
-            modules = modules
+            modules = modules,
+            suppressedFindings = suppressionResult.suppressedFindings,
+            suppressionAudit = suppressionResult.audit.map { entry ->
+                "${entry.file}:${entry.line} ${entry.ruleId} ${entry.status}${entry.reason?.let { " — $it" }.orEmpty()}${entry.expiresOn?.let { " (expires $it)" }.orEmpty()}"
+            }
         )
 
         outDir.mkdirs()
@@ -543,6 +554,15 @@ abstract class ViewlintTask : DefaultTask() {
             println("Category Scores:")
             score.categoryScores.forEach { (cat, sc) ->
                 println("  - $cat: $sc/100")
+            }
+
+            if (suppressionResult.suppressedFindings.isNotEmpty() || suppressionResult.audit.isNotEmpty()) {
+                println()
+                println("Suppression Audit:")
+                println("  Suppressed findings: ${suppressionResult.suppressedFindings.size}")
+                suppressionResult.audit.forEach { entry ->
+                    println("  ${entry.file}:${entry.line} ${entry.ruleId} — ${entry.status}")
+                }
             }
 
             if (baselineComparison != null) {
