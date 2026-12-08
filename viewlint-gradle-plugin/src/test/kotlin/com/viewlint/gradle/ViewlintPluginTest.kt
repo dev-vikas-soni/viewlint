@@ -1011,7 +1011,7 @@ class ViewlintPluginTest {
                     xmlns:tools="http://schemas.android.com/tools"
                     xmlns:viewlint="https://viewlint.dev/schema"
                     tools:ignore="FF004"
-                    viewlint:reason="Legacy child sizing pending redesign"
+                    viewlint:reason="Legacy child's sizing pending redesign"
                     viewlint:expires="2027-03-31"
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
@@ -1053,7 +1053,7 @@ class ViewlintPluginTest {
             val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif").readText()
             assertTrue(json, json.contains("\"suppressedCount\": 2"))
             assertTrue(json, json.contains("\"suppressedFindings\""))
-            assertTrue(json, json.contains("Legacy child sizing pending redesign"))
+            assertTrue(json, json.contains("Legacy child's sizing pending redesign"))
             assertTrue(json, json.contains("Legacy orientation migration"))
             assertTrue(html, html.contains("Suppression audit"))
             assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
