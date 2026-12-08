@@ -124,7 +124,7 @@ ViewLint exposes a public SPI in `viewlint-api`. Providers are discovered with J
 - `viewlint-runtime`: runtime-neutral execution contracts, local ADB adapter, scenario execution, and visual evidence implementation.
 - `viewlint-analyzer`: manifest, XML, and Compose source analyzers, semantic model, and built-in rules.
 - `viewlint-gradle-plugin`: Gradle extension, static and runtime tasks, AGP variant integration, source discovery, platform metadata, and custom-rule classpath.
-- `samples/custom-rules`: example provider.
+- `samples/custom-rules`: example provider.\n- `samples/consumer-smoke`: clean external consumer for the published 2.0.0 plugin.
 
 See [architecture](docs/architecture/README.md), [semantic UI model](docs/architecture/SEMANTIC_UI_MODEL.md), and [M3 variant context](docs/architecture/M3_VARIANT_CONTEXT.md).
 
@@ -143,7 +143,7 @@ The plugin targets Java 17 bytecode. The checked-in consumer suite explicitly ve
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
+See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md). The [M15 distribution and release-readiness record](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md) documents the separate local Maven staging workflow.
 
 ## Contribute
 
