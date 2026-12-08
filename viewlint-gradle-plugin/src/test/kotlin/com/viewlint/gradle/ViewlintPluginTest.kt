@@ -155,22 +155,25 @@ class ViewlintPluginTest {
                 """.trimIndent()
             )
 
-            // Run twice to verify configuration-cache reuse
-            GradleRunner.create()
+            // The first invocation stores the cache; the second must explicitly reuse it.
+            val result1 = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
                 .withArguments("check", "--configuration-cache", "--stacktrace")
                 .build()
+            assertTrue(
+                "Initial configuration-cache build should succeed:\\n${result1.output}",
+                result1.output.contains("BUILD SUCCESSFUL")
+            )
 
             val result2 = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
                 .withArguments("check", "--configuration-cache", "--stacktrace")
                 .build()
-
             assertTrue(
-                "Expected configuration cache reuse",
-                result2.output.contains("Reusing configuration cache") || result2.output.contains("Configuration cache")
+                "Second invocation must reuse the configuration cache:\\n${result2.output}",
+                result2.output.contains("Reusing configuration cache")
             )
         } finally {
             projectDir.deleteRecursively()

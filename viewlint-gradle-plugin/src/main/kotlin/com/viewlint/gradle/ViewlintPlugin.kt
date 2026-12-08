@@ -44,6 +44,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
 import org.gradle.api.tasks.InputDirectory
@@ -810,7 +811,7 @@ abstract class ViewlintBaselineTask : DefaultTask() {
 }
 
 
-@DisableCachingByDefault(because = "Evaluates quality-gate policy against analysis gate input.")
+@CacheableTask
 abstract class ViewlintQualityGateTask : DefaultTask() {
 
     @get:Optional
