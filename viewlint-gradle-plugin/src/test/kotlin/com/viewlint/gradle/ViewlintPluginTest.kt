@@ -979,4 +979,61 @@ class ViewlintPluginTest {
         }
     }
 
+
+    @Test
+    fun `XML tools ignore suppresses descendant findings but keeps audit evidence`() {
+        val projectDir = Files.createTempDirectory("viewlint-xml-suppression").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-xml-suppression"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "html", "sarif")
+                }
+                """.trimIndent()
+            )
+            val layout = File(projectDir, "src/main/res/layout/screen.xml")
+            layout.parentFile.mkdirs()
+            layout.writeText(
+                """
+                <LinearLayout
+                    xmlns:android="http://schemas.android.com/apk/res/android"
+                    xmlns:tools="http://schemas.android.com/tools"
+                    xmlns:viewlint="https://viewlint.dev/schema"
+                    tools:ignore="FF004"
+                    viewlint:reason="Legacy child sizing pending redesign"
+                    viewlint:expires="2027-03-31"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <View
+                        android:layout_width="320dp"
+                        android:layout_height="320dp" />
+                </LinearLayout>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            val json = File(projectDir, "build/reports/viewlint/viewlint-report.json").readText()
+            val html = File(projectDir, "build/reports/viewlint/viewlint-report.html").readText()
+            val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif").readText()
+            assertTrue(json, json.contains("\"suppressedCount\": 1"))
+            assertTrue(json, json.contains("\"suppressedFindings\""))
+            assertTrue(json, json.contains("Legacy child sizing pending redesign"))
+            assertTrue(html, html.contains("Suppression audit"))
+            assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
+            assertTrue(sarif, sarif.contains("FF004"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
