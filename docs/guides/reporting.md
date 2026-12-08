@@ -4,7 +4,7 @@ Run `./gradlew viewlint` to generate reports. The default output directory is `b
 
 ## Available formats
 
-- **Console**: findings with severity, rule ID, path, evidence, message, confidence, and remediation; followed by score, category scores, baseline comparison, module attribution, and quality-gate status.
+- **Console**: findings with severity, rule ID, path, evidence, message, confidence, and remediation when the Problems API is disabled or unavailable; otherwise per-finding diagnostics are delegated to Gradle's Problems API to avoid duplicate output. The console still prints score, category scores, baseline comparison, module attribution, and quality-gate status.
 - **HTML**: interactive, self-contained report intended for local review.
 - **JSON**: structured report for custom automation.
 - **SARIF 2.1.0**: interoperable static-analysis format for supported code-scanning systems.
@@ -18,6 +18,13 @@ viewlint {
 ```
 
 A report contains static-analysis results only. It does not include screenshots, runtime device evidence, or measured UI test coverage.
+
+
+## Schema compatibility
+
+- JSON report schema: **1.3**. Suppression summary, suppressed findings, audit entries, and source coordinates are additive fields.
+- Quality Gate Input schema: **1.1**. Readers continue to accept existing **1.0** artifacts; missing source-coordinate fields default safely.
+- SARIF remains **2.1.0**.
 
 ## Actionable finding guidance (M9)
 
