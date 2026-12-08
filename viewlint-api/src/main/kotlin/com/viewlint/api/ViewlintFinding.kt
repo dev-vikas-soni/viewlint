@@ -1,5 +1,19 @@
 package com.viewlint.api
 
+/**
+ * A single, explicitly reviewed source edit that a rule can safely suggest.
+ * End coordinates use the SARIF convention: the end position is exclusive.
+ */
+data class ViewlintFix(
+    val description: String,
+    val file: String,
+    val startLine: Int,
+    val startColumn: Int,
+    val endLine: Int,
+    val endColumn: Int,
+    val replacement: String
+)
+
 data class ViewlintFinding(
     val ruleId: String,
     val title: String,
@@ -25,12 +39,25 @@ data class ViewlintFinding(
         private set
     var endColumn: Int? = null
         private set
+    var fix: ViewlintFix? = null
+        private set
+
+    private fun copyWithMetadata(): ViewlintFinding = copy().also {
+        it.column = column
+        it.endLine = endLine
+        it.endColumn = endColumn
+        it.fix = fix
+    }
+
+    fun withFix(fix: ViewlintFix?): ViewlintFinding = copyWithMetadata().also {
+        it.fix = fix
+    }
 
     fun withSourceLocation(
         column: Int = 1,
         endLine: Int? = null,
         endColumn: Int? = null
-    ): ViewlintFinding = copy().also {
+    ): ViewlintFinding = copyWithMetadata().also {
         it.column = column.coerceAtLeast(1)
         it.endLine = endLine?.coerceAtLeast(line)
         it.endColumn = endColumn?.coerceAtLeast(1)
@@ -41,7 +68,12 @@ data class ViewlintFinding(
         column: Int = this.column,
         endLine: Int? = this.endLine,
         endColumn: Int? = this.endColumn
-    ): ViewlintFinding = copy(file = file).withSourceLocation(column, endLine, endColumn)
+    ): ViewlintFinding = copy(file = file).also {
+        it.column = column.coerceAtLeast(1)
+        it.endLine = endLine?.coerceAtLeast(line)
+        it.endColumn = endColumn?.coerceAtLeast(1)
+        it.fix = fix?.let { existing -> if (existing.file == this.file) existing.copy(file = file) else existing }
+    }
 
     companion object {
         fun calculatePriority(severity: Severity, confidence: Confidence): Priority {
