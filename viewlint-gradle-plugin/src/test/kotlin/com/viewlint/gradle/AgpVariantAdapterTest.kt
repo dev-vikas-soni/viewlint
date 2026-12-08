@@ -40,14 +40,6 @@ class AgpVariantAdapterTest {
         }
     }
 
-    class FakeSources(private val provider: org.gradle.api.provider.Provider<String>) {
-        fun getJava(): FakeSourceDirectories = FakeSourceDirectories(provider)
-    }
-
-    class FakeSourceDirectories(private val provider: org.gradle.api.provider.Provider<String>) {
-        fun getAll(): org.gradle.api.provider.Provider<String> = provider
-    }
-
     @Test
     fun `registers variants through the public selector callback`() {
         val components = FakeComponents()
@@ -117,7 +109,7 @@ class AgpVariantAdapterTest {
     @Test
     fun adaptsRealAgpArtifactTokensAndPreservesVariantProviders() {
         val project = ProjectBuilder.builder().build()
-        val root = createTempDir(prefix = "viewlint-agp-adapter")
+        val root = kotlin.io.path.createTempDirectory("viewlint-agp-adapter").toFile()
         val manifestFile = File(root, "src/main/AndroidManifest.xml").apply {
             parentFile.mkdirs()
             writeText("<manifest />")
@@ -203,12 +195,19 @@ class AgpVariantAdapterTest {
     @Test
     fun `preserves lazy source directory provider`() {
         val project = ProjectBuilder.builder().build()
-        val provider = project.providers.provider { "src/main/java" }
-        val sources = FakeSources(provider)
+        val sourceDirectory = kotlin.io.path.createTempDirectory("viewlint-source").toFile()
+        val provider = project.layout.dir(project.providers.provider { sourceDirectory })
+            .map { directory -> setOf(directory) }
+        val sources = FakeSources(
+            FakeManifestSources(project.providers.provider { emptyList() }),
+            FakeSourceDirectories(provider)
+        )
 
         val result = AgpVariantAdapter.sourceDirectoriesProvider(sources, "java")
+            as Provider<Set<Directory>>
 
-        assertEquals("src/main/java", result.get())
+        assertEquals(sourceDirectory, result.get().single().asFile)
+        sourceDirectory.deleteRecursively()
     }
 
     @Test(expected = GradleException::class)
