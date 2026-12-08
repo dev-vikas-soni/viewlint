@@ -74,6 +74,10 @@ internal object SemanticHardcodedDimensionEvaluator {
                             evidence = call,
                             remediation = "Review whether '${node.name}' needs to expand across foldables, tablets, or split-screen windows. Consider using flexible modifiers (fillMaxWidth, weight) or adapting to WindowSizeClass / BoxWithConstraints.",
                             line = node.source.span.startLine
+                        ).withSourceLocation(
+                            column = node.source.span.startColumn ?: 1,
+                            endLine = node.source.span.endLine,
+                            endColumn = node.source.span.endColumn
                         )
                     )
                 }

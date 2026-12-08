@@ -24,7 +24,7 @@ class QualityGateInputAdapterTest {
         remediation = "Remove orientation restriction.",
         priority = Priority.HIGH,
         line = 12
-    )
+    ).withSourceLocation(column = 7, endLine = 12, endColumn = 42)
 
     private val score = AdaptiveUiScore(
         overallScore = 85,
@@ -64,11 +64,14 @@ class QualityGateInputAdapterTest {
         val json = QualityGateInputAdapter.toJson(input)
         val deserialized = QualityGateInputAdapter.fromJson(json)
 
-        assertEquals("1.0", deserialized.schemaVersion)
+        assertEquals("1.1", deserialized.schemaVersion)
         assertEquals("debug", deserialized.variantName)
         assertEquals(1, deserialized.findings.size)
         assertEquals("FF001", deserialized.findings[0].ruleId)
         assertEquals(12, deserialized.findings[0].line)
+        assertEquals(7, deserialized.findings[0].column)
+        assertEquals(12, deserialized.findings[0].endLine)
+        assertEquals(42, deserialized.findings[0].endColumn)
         assertEquals(85, deserialized.score.overallScore)
         assertTrue(deserialized.config.enabled)
         assertEquals(0, deserialized.config.maxHighFindings)
@@ -101,4 +104,18 @@ class QualityGateInputAdapterTest {
     fun `fromJson rejects missing variant name`() {
         QualityGateInputAdapter.fromJson("""{"schemaVersion":"1.0","findings":[],"score":{},"config":{}}""")
     }
+
+    @Test
+    fun `fromJson continues to accept legacy 1_0 gate artifacts`() {
+        val legacyJson = QualityGateInputAdapter.toJson(
+            QualityGateInput(variantName = "debug", findings = listOf(finding), score = score, config = config).copy(schemaVersion = "1.0")
+        ).replace(Regex(""",\s*"column":\s*\d+"""), "")
+            .replace(Regex(""",\s*"endLine":\s*\d+"""), "")
+            .replace(Regex(""",\s*"endColumn":\s*\d+"""), "")
+        val parsed = QualityGateInputAdapter.fromJson(legacyJson)
+        assertEquals("1.0", parsed.schemaVersion)
+        assertEquals(1, parsed.findings.first().column)
+        assertEquals(null, parsed.findings.first().endLine)
+    }
+
 }

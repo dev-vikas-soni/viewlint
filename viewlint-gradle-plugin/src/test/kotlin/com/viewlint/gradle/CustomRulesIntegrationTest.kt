@@ -36,6 +36,7 @@ class CustomRulesIntegrationTest {
                 }
 
                 viewlint {
+                    problemsApiEnabled = false
                     reportFormats = listOf("json", "html", "sarif")
                     customRules {
                         configure("ACME001") {
@@ -118,6 +119,7 @@ class CustomRulesIntegrationTest {
                 }
 
                 viewlint {
+                    problemsApiEnabled = false
                     customRules {
                         disable("ACME001")
                     }
@@ -177,6 +179,7 @@ class CustomRulesIntegrationTest {
                 }
 
                 viewlint {
+                    problemsApiEnabled = false
                     customRules {
                         enabled.set(true)
                         disable("ACME002")

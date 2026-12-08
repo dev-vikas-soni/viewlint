@@ -4,12 +4,12 @@ ViewLint supports third-party static analysis rules through the public `:viewlin
 
 ## 1. Depend on the API
 
-Use the published API artifact matching the SPI version documented by the release. The plugin release version and API version are independent; ViewLint 1.1.1 documents SPI version 1.2.0.
+Use the published API artifact matching the ViewLint release version. The M13 development line reports custom-rule SPI version 1.3.0; the SPI version is independent from the Maven artifact version. The 1.3 additions are backward-compatible source-coordinate metadata; existing finding constructors remain unchanged.
 
 ```kotlin
 dependencies {
-    compileOnly("io.github.dev-vikas-soni:viewlint-api:1.2.0")
-    testImplementation("io.github.dev-vikas-soni:viewlint-api:1.2.0")
+    compileOnly("io.github.dev-vikas-soni:viewlint-api:2.0.0")
+    testImplementation("io.github.dev-vikas-soni:viewlint-api:2.0.0")
 }
 ```
 
@@ -90,6 +90,53 @@ Custom rule options are delivered as strings through `ViewlintRuleContext.option
 - Built-in `FF` IDs are reserved.
 - Use an organization prefix such as `ACME001` or `DESIGN001`.
 - IDs must be unique across all loaded providers.
+
+
+## Source coordinates (SPI 1.3)
+
+When a rule can identify a precise source range, attach it without changing the public `ViewlintFinding` constructor:
+
+```kotlin
+return listOf(
+    ViewlintFinding(
+        ruleId = id,
+        title = "Fixed content width",
+        message = "This width may not adapt to the available window.",
+        severity = Severity.WARNING,
+        confidence = Confidence.HIGH,
+        file = sourceFile,
+        evidence = "width = 360.dp",
+        remediation = "Use an adaptive width."
+    ).withSourceLocation(
+        column = startColumn,
+        endLine = endLine,
+        endColumn = endColumn
+    )
+)
+```
+
+Columns and end coordinates improve SARIF and Gradle Problems API locations. If a rule only knows the line, keep using the original constructor and omit the optional source metadata.
+
+
+### Verified SARIF fixes
+
+A custom rule may attach a verified single-file text edit. Coordinates are 1-based and the end position is exclusive:
+
+```kotlin
+finding.withFix(
+    ViewlintFix(
+        description = "Remove the fixed orientation declaration.",
+        file = "src/main/AndroidManifest.xml",
+        startLine = 18,
+        startColumn = 9,
+        endLine = 18,
+        endColumn = 43,
+        replacement = ""
+    )
+)
+```
+
+ViewLint serializes this as a SARIF 2.1.0 `fixes` entry. Only emit a fix when the exact replacement is safe and complete; do not infer edits from a diagnostic message.
 
 ## Security
 

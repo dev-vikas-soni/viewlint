@@ -28,6 +28,9 @@
 - [Runtime execution contract (M5)](architecture/M5_RUNTIME_CONTRACT.md)
 - [Visual and hierarchy evidence (M6)](architecture/M6_VISUAL_VERIFICATION.md)
 - [CI and evidence packaging (M7)](architecture/M7_CI_ECOSYSTEM_INTEGRATION.md)
+- [M11 execution foundation](engineering/M11_EXECUTION_FOUNDATION.md)
+- [M12 syntax and resource analysis](engineering/M12_SYNTAX_RESOURCE_ANALYSIS.md)
+- [M13 developer workflow and diagnostics](engineering/VIEWLINT_3_ENTERPRISE_ROADMAP.md#-m13--developer-workflow-and-diagnostics)
 - [Compatibility and verification](engineering/compatibility.md)
 - [Benchmark methodology](engineering/benchmark-methodology.md)
 - [Static-analysis reliability (M1)](engineering/STATIC_ANALYSIS_RELIABILITY.md)
@@ -50,6 +53,6 @@
 
 ## Current capability boundary
 
-Static analysis, semantic UI modeling, Android variant-aware analysis, risk-driven scenario planning, actionable report intelligence, and Gradle quality-gate isolation are part of the 2.0.0 release.
+Static analysis, semantic UI modeling, Android variant-aware analysis, risk-driven scenario planning, actionable report intelligence, and Gradle quality-gate isolation are part of the 2.0.0 release. M11 and M12 are merged engineering milestones after 2.0.0; M13 is under implementation in [PR #89](https://github.com/dev-vikas-soni/viewlint/pull/89) and is not yet part of the published release.
 
 Runtime execution and visual evidence are opt-in workflows. They require an explicitly selected emulator, APK, scenario plan, and registered scenario driver. CI runtime execution additionally requires a configured self-hosted runner labelled `android-emulator`. A skipped or unavailable emulator job is not a passing runtime test. Paparazzi/Roborazzi baseline import was proposed as M8 but was not merged and is not a supported capability.

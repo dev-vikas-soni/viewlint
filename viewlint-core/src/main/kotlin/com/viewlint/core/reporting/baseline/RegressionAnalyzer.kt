@@ -14,11 +14,11 @@ data class BaselineComparisonResult(
 object RegressionAnalyzer {
 
     fun compare(currentFindings: List<ViewlintFinding>, baselineSignatures: Set<String>): BaselineComparisonResult {
-        val currentSignaturesMap = currentFindings.associateBy { ViewlintBaseline.computeSignature(it) }
-
-        val existing = currentFindings.filter { ViewlintBaseline.computeSignature(it) in baselineSignatures }
-        val newFindings = currentFindings.filter { ViewlintBaseline.computeSignature(it) !in baselineSignatures }
-        val resolved = baselineSignatures.filter { it !in currentSignaturesMap.keys }
+        val existing = currentFindings.filter { ViewlintBaseline.matches(it, baselineSignatures) }
+        val newFindings = currentFindings.filterNot { ViewlintBaseline.matches(it, baselineSignatures) }
+        val resolved = baselineSignatures.filter { signature ->
+            currentFindings.none { finding -> ViewlintBaseline.matches(finding, setOf(signature)) }
+        }
 
         return BaselineComparisonResult(
             existingFindings = existing,

@@ -43,7 +43,7 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     evidence = "<AbsoluteLayout>",
                     remediation = "Replace AbsoluteLayout with ConstraintLayout, RelativeLayout, or FrameLayout with responsive constraints.",
                     line = node.line
-                )
+                ).withSourceLocation(column = node.column)
             )
         } else if (node.attributes.keys.any { it == "android:layout_x" || it == "android:layout_y" }) {
             findings.add(
@@ -57,7 +57,7 @@ class LayoutPositioningAnalyzer : ViewlintRule {
                     evidence = "layout_x / layout_y attributes",
                     remediation = "Use relative constraints or guideline positioning instead of fixed coordinate attributes.",
                     line = node.line
-                )
+                ).withSourceLocation(column = node.column)
             )
         }
 

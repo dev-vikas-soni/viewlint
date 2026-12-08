@@ -50,6 +50,10 @@ class AndroidVariantIntegrationTest {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
 
+                viewlint {
+                    baselineFile = file("config/viewlint-baseline.txt")
+                }
+
                 android {
                     namespace = "com.example.viewlintlibrary"
                     compileSdk = 35
@@ -83,6 +87,41 @@ class AndroidVariantIntegrationTest {
                 assertTrue("Missing $variant report. Output:\n${result.output}", report.isFile)
                 assertTrue("Report should identify $variant", report.readText().contains("\"name\": \"$variant\""))
             }
+
+            val baseline = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaseline", "--stacktrace")
+                .build()
+            assertTrue(baseline.output, baseline.output.contains("BUILD SUCCESSFUL"))
+            listOf("freeDebug", "freeRelease", "paidDebug", "paidRelease").forEach { variant ->
+                val file = File(projectDir, "config/viewlint-baseline-$variant.txt")
+                assertTrue("Missing variant baseline $variant. Output:\n${baseline.output}", file.isFile)
+            }
+
+            val freeManifest = File(projectDir, "src/free/AndroidManifest.xml")
+            freeManifest.parentFile.mkdirs()
+            freeManifest.writeText(
+                """<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application><activity android:name=".FreeActivity" android:screenOrientation="portrait" /></application></manifest>"""
+            )
+            val diff = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaselineDiff", "--stacktrace")
+                .build()
+            assertTrue(diff.output, diff.output.contains("baseline diff [freeDebug]"))
+            assertTrue(diff.output, diff.output.contains("NEW FF001"))
+            assertTrue(diff.output, diff.output.contains("baseline diff [paidDebug]"))
+
+            val verify = GradleRunner.create()
+                .withGradleVersion("8.13")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintVerifyBaseline", "--stacktrace")
+                .buildAndFail()
+            assertTrue(verify.output, verify.output.contains("baseline verification failed"))
         } finally {
             projectDir.deleteRecursively()
         }

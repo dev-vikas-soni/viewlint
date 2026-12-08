@@ -142,6 +142,37 @@ object JsonReportWriter {
         }
         sb.append("    }\n")
         sb.append("  },\n")
+        sb.append("  \"suppressionSummary\": {\n")
+        sb.append("    \"suppressedCount\": ${report.suppressedFindings.size},\n")
+        sb.append("    \"auditEntryCount\": ${report.suppressionAudit.size}\n")
+        sb.append("  },\n")
+        sb.append("  \"suppressedFindings\": [\n")
+        report.suppressedFindings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence })).forEachIndexed { index, finding ->
+            sb.append("    {\n")
+            sb.append("      \"ruleId\": \"${escapeJson(finding.ruleId)}\",\n")
+            sb.append("      \"title\": \"${escapeJson(finding.title)}\",\n")
+            sb.append("      \"message\": \"${escapeJson(finding.message)}\",\n")
+            sb.append("      \"severity\": \"${finding.severity.name}\",\n")
+            sb.append("      \"confidence\": \"${finding.confidence.name}\",\n")
+            sb.append("      \"file\": \"${escapeJson(finding.file)}\",\n")
+            sb.append("      \"line\": ${finding.line},\n")
+            sb.append("      \"column\": ${finding.column},\n")
+            finding.endLine?.let { sb.append("      \"endLine\": $it,\n") }
+            finding.endColumn?.let { sb.append("      \"endColumn\": $it,\n") }
+            sb.append("      \"evidence\": \"${escapeJson(finding.evidence)}\",\n")
+            sb.append("      \"remediation\": \"${escapeJson(finding.remediation)}\"\n")
+            sb.append("    }")
+            if (index < report.suppressedFindings.size - 1) sb.append(",")
+            sb.append("\n")
+        }
+        sb.append("  ],\n")
+        sb.append("  \"suppressionAudit\": [\n")
+        report.suppressionAudit.forEachIndexed { index, entry ->
+            sb.append("    \"${escapeJson(entry)}\"")
+            if (index < report.suppressionAudit.size - 1) sb.append(",")
+            sb.append("\n")
+        }
+        sb.append("  ],\n")
         sb.append("  \"findings\": [\n")
         val sortedFindings = report.findings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence }))
         sortedFindings.forEachIndexed { index, finding ->
@@ -153,6 +184,10 @@ object JsonReportWriter {
             sb.append("      \"confidence\": \"${finding.confidence}\",\n")
             sb.append("      \"priority\": \"${finding.priority}\",\n")
             sb.append("      \"file\": \"${escapeJson(finding.file)}\",\n")
+            sb.append("      \"line\": ${finding.line},\n")
+            sb.append("      \"column\": ${finding.column},\n")
+            finding.endLine?.let { sb.append("      \"endLine\": $it,\n") }
+            finding.endColumn?.let { sb.append("      \"endColumn\": $it,\n") }
             sb.append("      \"evidence\": \"${escapeJson(finding.evidence)}\",\n")
             val insight = FindingInsightEngine.enrich(finding)
             sb.append("      \"remediation\": \"${escapeJson(finding.remediation)}\",\n")

@@ -72,6 +72,11 @@ class ResizabilityCompatibilityAnalyzer : ViewlintRule {
                         (activityResizeAttr == null && appResizeAttr?.equals("false", ignoreCase = true) == true)
 
                     if (isExplicitlyFalse) {
+                        val sourceLocation = if (activityResizeAttr != null) {
+                            ManifestSourceLocator.locateAttribute(manifest, "activity", index, "resizeableActivity")
+                        } else {
+                            ManifestSourceLocator.locateAttribute(manifest, "application", 0, "resizeableActivity")
+                        }
                         val name = extractAttribute(activity, "name") ?: "Unknown activity"
                         val evidenceAttr = if (activityResizeAttr != null) {
                             "android:resizeableActivity=\"$activityResizeAttr\""
@@ -90,7 +95,7 @@ class ResizabilityCompatibilityAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = evidenceAttr,
                                     remediation = "Remove resizeableActivity=\"false\" or set resizeableActivity=\"true\" to enable multi-window, split-screen, and desktop windowing across all device form factors."
-                                )
+                                ).withManifestSourceLocation(sourceLocation)
                             )
                         } else {
                             add(
@@ -103,7 +108,7 @@ class ResizabilityCompatibilityAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = evidenceAttr,
                                     remediation = "Set android:resizeableActivity=\"true\" or remove the attribute to allow activity resizability in multi-window and desktop windowing environments. Note that for apps targeting Android 16 (API 36) or higher, non-resizable declarations are ignored on displays with smallest width >= 600dp unless opted out."
-                                )
+                                ).withManifestSourceLocation(sourceLocation)
                             )
                         }
                     }

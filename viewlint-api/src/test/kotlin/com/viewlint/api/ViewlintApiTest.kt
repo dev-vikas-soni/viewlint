@@ -11,9 +11,11 @@ class ViewlintApiTest {
 
     @Test
     fun `ViewlintApiVersion checks version compatibility correctly`() {
+        assertTrue(ViewlintApiVersion.isCompatible("1.3.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.2.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.0.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.1"))
+        assertFalse(ViewlintApiVersion.isCompatible("1.4.0"))
         assertFalse(ViewlintApiVersion.isCompatible("2.0.0"))
         assertFalse(ViewlintApiVersion.isCompatible(""))
     }
@@ -95,4 +97,40 @@ class ViewlintApiTest {
         assertEquals(root, context.projectRoot)
         assertEquals("300dp", context.options["maxAllowedWidth"])
     }
+
+    @Test
+    fun `source coordinates are additive and preserve the original finding constructor`() {
+        val constructor = ViewlintFinding::class.java.getConstructor(
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            Severity::class.java,
+            Confidence::class.java,
+            String::class.java,
+            String::class.java,
+            String::class.java,
+            Priority::class.java,
+            Int::class.javaPrimitiveType!!
+        )
+        assertNotNull(constructor)
+
+        val original = ViewlintFinding(
+            ruleId = "ACME003",
+            title = "Title",
+            message = "Message",
+            severity = Severity.WARNING,
+            confidence = Confidence.HIGH,
+            file = "src/File.kt",
+            evidence = "evidence",
+            remediation = "remediation"
+        )
+        val located = original.withSourceLocation(column = 8, endLine = 14, endColumn = 32)
+
+        assertEquals(1, original.column)
+        assertEquals(8, located.column)
+        assertEquals(14, located.endLine)
+        assertEquals(32, located.endColumn)
+        assertEquals("src/File.kt", located.file)
+    }
+
 }

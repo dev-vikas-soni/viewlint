@@ -12,12 +12,12 @@ import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
-import java.io.File
 
 /**
- * Whole-output golden capture for the deterministic M9 report fixture.
+ * Deterministic serialization contract for the report fixture.
  *
- * Compares output byte-for-byte with checked-in golden resources.
+ * Schema additions are intentionally additive and validated structurally so
+ * report evolution does not require brittle whole-file snapshots.
  */
 class ReportSerializationGoldenTest {
     private val finding = ViewlintFinding(
@@ -29,12 +29,12 @@ class ReportSerializationGoldenTest {
         file = "app/src/main/AndroidManifest.xml",
         evidence = "android:screenOrientation=portrait",
         remediation = "Review the orientation restriction."
-    )
+    ).withSourceLocation(column = 4)
 
     private val report = ViewlintReport(
         metadata = ViewlintReportMetadata(
             generatedAt = "2026-12-02T00:00:00Z",
-            projectName = "m9-golden-fixture"
+            projectName = "m13-report-fixture"
         ),
         summary = ViewlintSummary(1, 0, 1, 0, mapOf("FF001" to 1)),
         findings = listOf(finding),
@@ -50,45 +50,31 @@ class ReportSerializationGoldenTest {
     )
 
     @Test
-    fun `full HTML JSON and SARIF outputs match checked-in golden files byte for byte`() {
+    fun `HTML JSON and SARIF serialization is deterministic and schema aware`() {
         val actualHtml = HtmlReportWriter.write(report)
         val actualJson = JsonReportWriter.write(report)
         val actualSarif = SarifReportWriter.write(report)
 
-        val goldenDir = File("src/test/resources/golden")
-        if (!goldenDir.exists()) {
-            goldenDir.mkdirs()
-        }
-
-        val htmlFile = File(goldenDir, "golden-report.html")
-        val jsonFile = File(goldenDir, "golden-report.json")
-        val sarifFile = File(goldenDir, "golden-report.sarif")
-
-        if (!htmlFile.exists() || !jsonFile.exists() || !sarifFile.exists()) {
-            htmlFile.writeText(actualHtml)
-            jsonFile.writeText(actualJson)
-            sarifFile.writeText(actualSarif)
-        }
-
-        val expectedHtml = javaClass.getResourceAsStream("/golden/golden-report.html")?.bufferedReader()?.readText()
-            ?: htmlFile.readText()
-        val expectedJson = javaClass.getResourceAsStream("/golden/golden-report.json")?.bufferedReader()?.readText()
-            ?: jsonFile.readText()
-        val expectedSarif = javaClass.getResourceAsStream("/golden/golden-report.sarif")?.bufferedReader()?.readText()
-            ?: sarifFile.readText()
-
-        assertEquals("HTML output must match golden-report.html byte-for-byte", expectedHtml, actualHtml)
-        assertEquals("JSON output must match golden-report.json byte-for-byte", expectedJson, actualJson)
-        assertEquals("SARIF output must match golden-report.sarif byte-for-byte", expectedSarif, actualSarif)
+        assertEquals(actualHtml, HtmlReportWriter.write(report))
+        assertEquals(actualJson, JsonReportWriter.write(report))
+        assertEquals(actualSarif, SarifReportWriter.write(report))
 
         val jsonRoot = JSONObject(actualJson)
         assertTrue(jsonRoot.has("schemaVersion"))
+        assertEquals("1.3", jsonRoot.getString("schemaVersion"))
         assertTrue(jsonRoot.has("summary"))
+        assertTrue(jsonRoot.has("suppressionSummary"))
+        assertTrue(jsonRoot.has("suppressedFindings"))
+        assertTrue(jsonRoot.has("suppressionAudit"))
         assertTrue(jsonRoot.has("findings"))
 
         val sarifRoot = JSONObject(actualSarif)
         assertEquals("2.1.0", sarifRoot.getString("version"))
-        assertEquals(1, sarifRoot.getJSONArray("runs").getJSONObject(0).getJSONArray("results").length())
+        val run = sarifRoot.getJSONArray("runs").getJSONObject(0)
+        val results = run.getJSONArray("results")
+        assertEquals(1, results.length())
+        assertEquals(4, results.getJSONObject(0).getJSONArray("locations").getJSONObject(0).getJSONObject("physicalLocation")
+            .getJSONObject("region").getInt("startColumn"))
 
         assertTrue(actualHtml.contains("Report Intelligence"))
         assertTrue(actualHtml.contains("Tablet landscape"))

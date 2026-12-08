@@ -1,6 +1,6 @@
 # Baselines
 
-Baselines let a team adopt ViewLint without immediately treating every existing finding as a new regression.
+Baselines let a team adopt ViewLint without immediately treating every existing finding as a new regression. A baseline is an explicit, reviewable file; analysis never creates or mutates it implicitly.
 
 ## Configure
 
@@ -13,22 +13,53 @@ viewlint {
 }
 ```
 
-## First run
+## Generate or update
 
-If the configured baseline path does not exist, ViewLint writes the current findings to that path. Review and commit the generated baseline.
+Run:
 
-For Android projects, each variant uses a variant-suffixed baseline path derived from the configured base path. For example, with `config/viewlint-baseline.txt`, variants named `demoDebug` and `prodRelease` use:
+```bash
+./gradlew viewlintBaseline
+```
+
+This runs analysis and explicitly writes the configured baseline. Review the diff and commit the baseline only after accepting the findings.
+
+For a non-Android project, `viewlintGenerateBaseline` is also available as the explicit generation task. For Android projects, use the `viewlintBaseline` lifecycle task; it generates a separate baseline for every configured variant.
+
+Each Android variant uses a variant-suffixed path derived from the configured base path. For example, with `config/viewlint-baseline.txt`, variants named `demoDebug` and `prodRelease` use:
+
 - `config/viewlint-baseline-demoDebug.txt`
 - `config/viewlint-baseline-prodRelease.txt`
 
-The suffix is the AGP variant name. One variant's baseline is never used for another variant.
+One variant's baseline is never used for another variant.
 
-## Later runs
+## Review baseline changes
 
-When a baseline exists, ViewLint compares current findings with stored signatures. Reports summarize unchanged, new, and resolved findings. With `failOn = "NEW"`, the gate rejects newly introduced findings when a baseline comparison is available.
+Run:
 
-Each Android variant writes its own report and evaluates its own baseline/gate outcome. The aggregate task waits for variant outcomes before reporting a combined failure, so reports remain available for diagnosis.
+```bash
+./gradlew viewlintBaselineDiff
+```
 
-## Updating
+The diff reports unchanged, new, and resolved findings, including the source location and rule ID for new findings. Android projects report each variant independently.
 
-Update a baseline intentionally after reviewing changes. Do not regenerate it automatically on every CI run. Commit each variant baseline separately when accepted findings legitimately differ by variant.
+To make CI fail when a new finding is introduced:
+
+```bash
+./gradlew viewlintVerifyBaseline
+```
+
+The verification task fails when the baseline is missing or new findings remain. It never rewrites the baseline.
+
+## Fingerprints and migration
+
+New baselines use the version 2 format with SHA-256 fingerprints over the rule ID, normalized project-relative path, and normalized evidence. Line and column numbers are deliberately excluded, so moving a finding without changing its semantic evidence does not create a new regression. Checkout-specific absolute paths and evidence-only whitespace changes do not affect the fingerprint.
+
+Legacy text baselines remain readable and continue matching their original signatures. The next explicit generation writes the version 2 format. Review that generated diff before committing it.
+
+## CI guidance
+
+- Commit baseline files alongside the source change that intentionally accepts existing findings.
+- Use `viewlintBaselineDiff` during review to understand newly introduced and resolved findings.
+- Use `viewlintVerifyBaseline` as a separate CI gate when the team wants strict no-new-findings behavior.
+- Do not regenerate baselines automatically on every CI run.
+- Keep Android variant baselines separate and review each variant's changes independently.

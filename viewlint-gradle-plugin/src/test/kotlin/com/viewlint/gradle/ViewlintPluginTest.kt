@@ -23,6 +23,9 @@ class ViewlintPluginTest {
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
 
@@ -565,6 +568,9 @@ class ViewlintPluginTest {
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
 
@@ -637,7 +643,7 @@ class ViewlintPluginTest {
             )
 
             val baseline = File(projectDir, "config/viewlint-baseline.txt")
-            GradleRunner.create()
+            val reportResult = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
                 .withArguments("viewlintReport", "--stacktrace")
@@ -647,6 +653,8 @@ class ViewlintPluginTest {
                 "A report-only run must not create or mutate the baseline",
                 !baseline.exists()
             )
+            val report = File(projectDir, "build/reports/viewlint/viewlint-report.json")
+            assertTrue("Expected report to include FF001. Output:\n${reportResult.output}", report.isFile && report.readText().contains("FF001"))
 
             val baselineResult = GradleRunner.create()
                 .withProjectDir(projectDir)
@@ -658,10 +666,9 @@ class ViewlintPluginTest {
                 "Expected explicit baseline task to execute:\\n${baselineResult.output}",
                 baseline.exists()
             )
-            assertTrue(
-                "Expected baseline to contain the FF001 finding",
-                baseline.readText().contains("FF001")
-            )
+            val baselineLines = baseline.readLines().filter { it.isNotBlank() }
+            assertTrue("Expected the version 2 baseline header", baselineLines.firstOrNull() == "# viewlint-baseline v2")
+            assertTrue("Expected a SHA-256 fingerprint for the FF001 report finding", baselineLines.drop(1).any { it.matches(Regex("[a-f0-9]{64}")) })
         } finally {
             projectDir.deleteRecursively()
         }
@@ -821,4 +828,242 @@ class ViewlintPluginTest {
             secondProject.deleteRecursively()
         }
     }
+
+    @Test
+    fun `baseline diff and verify tasks detect only new findings`() {
+        val projectDir = Files.createTempDirectory("viewlint-baseline-workflow").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-baseline-workflow"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "sarif")
+                    baselineFile = "viewlint-baseline.txt"
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" android:resizeableActivity="false" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val generated = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaseline", "--stacktrace")
+                .build()
+            assertTrue(generated.output, generated.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(File(projectDir, "viewlint-baseline.txt").isFile)
+
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity"
+                            android:screenOrientation="portrait"
+                            android:resizeableActivity="false"
+                            android:maxAspectRatio="2.4" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val diff = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintBaselineDiff", "--stacktrace")
+                .build()
+            assertTrue(diff.output, diff.output.contains("NEW FF002"))
+            assertTrue(diff.output, diff.output.contains("Existing:"))
+
+            val verify = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintVerifyBaseline", "--stacktrace")
+                .buildAndFail()
+            assertTrue(verify.output, verify.output.contains("baseline verification failed"))
+            assertTrue(verify.output, verify.output.contains("1 new finding"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun `publishes structured source linked Gradle problems when reporter API is available`() {
+        val projectDir = Files.createTempDirectory("viewlint-problems-api").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-problems-api"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json")
+                    problemsApiEnabled = true
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--warning-mode=all", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            val problemsReport = File(projectDir, "build/reports/problems/problems-report.html")
+            assertTrue("Gradle Problems report should contain the structured ViewLint finding", problemsReport.isFile)
+            assertTrue(problemsReport.readText().contains("FF001"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun `falls back cleanly when Gradle Problems reporter accessor is unavailable`() {
+        val projectDir = Files.createTempDirectory("viewlint-problems-fallback").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-problems-fallback"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "sarif")
+                    problemsApiEnabled = true
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withGradleVersion("8.9")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif")
+            assertTrue(sarif.isFile)
+            assertTrue(sarif.readText().contains("FF001"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
+
+    @Test
+    fun `XML tools ignore suppresses descendant findings but keeps audit evidence`() {
+        val projectDir = Files.createTempDirectory("viewlint-xml-suppression").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-xml-suppression"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "html", "sarif")
+                }
+                """.trimIndent()
+            )
+            val layout = File(projectDir, "src/main/res/layout/screen.xml")
+            layout.parentFile.mkdirs()
+            layout.writeText(
+                """
+                <LinearLayout
+                    xmlns:android="http://schemas.android.com/apk/res/android"
+                    xmlns:tools="http://schemas.android.com/tools"
+                    xmlns:viewlint="https://viewlint.dev/schema"
+                    tools:ignore="FF004"
+                    viewlint:reason="Legacy child's sizing pending redesign"
+                    viewlint:expires="2027-03-31"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent">
+                    <View
+                        android:layout_width="320dp"
+                        android:layout_height="320dp" />
+                </LinearLayout>
+                """.trimIndent()
+            )
+
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                    xmlns:tools="http://schemas.android.com/tools"
+                    xmlns:viewlint="https://viewlint.dev/schema">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            tools:ignore="FF001"
+                            viewlint:reason="Legacy orientation migration"
+                            viewlint:expires="2027-03-31"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            val json = File(projectDir, "build/reports/viewlint/viewlint-report.json").readText()
+            val html = File(projectDir, "build/reports/viewlint/viewlint-report.html").readText()
+            val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif").readText()
+            assertTrue(json, json.contains("\"suppressedCount\": 2"))
+            assertTrue(json, json.contains("\"suppressedFindings\""))
+            assertTrue(json, json.contains("Legacy child's sizing pending redesign"))
+            assertTrue(json, json.contains("Legacy orientation migration"))
+            assertTrue(html, html.contains("Suppression audit"))
+            assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
+            assertTrue(sarif, sarif.contains("FF004"))
+            assertTrue(sarif, sarif.contains("FF001"))
+            assertTrue(sarif, sarif.contains("\"startLine\": 10"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }

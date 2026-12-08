@@ -27,6 +27,7 @@ import com.viewlint.core.reporting.baseline.ViewlintBaseline
 import com.viewlint.core.reporting.html.HtmlReportWriter
 import com.viewlint.core.reporting.json.JsonReportWriter
 import com.viewlint.core.reporting.sarif.SarifReportWriter
+import com.viewlint.core.reporting.suppression.ViewlintSuppressionProcessor
 import com.viewlint.core.scoring.AdaptiveUiScorer
 import org.gradle.api.Action
 import org.gradle.api.DefaultTask
@@ -44,6 +45,7 @@ import org.gradle.api.provider.ListProperty
 import org.gradle.api.provider.MapProperty
 import org.gradle.api.provider.Property
 import org.gradle.api.provider.SetProperty
+import org.gradle.api.problems.Problems
 import org.gradle.api.tasks.CacheableTask
 import org.gradle.api.tasks.Classpath
 import org.gradle.api.tasks.Input
@@ -61,6 +63,7 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import java.nio.file.Paths
 import java.time.Instant
 import java.util.Comparator
@@ -115,6 +118,7 @@ open class ViewlintExtension @Inject constructor(
         .convention(layout.buildDirectory.dir("reports/viewlint"))
     val failOnProperty: Property<String> = objects.property(String::class.java).convention("NEVER")
     val baselineFileProperty: RegularFileProperty = objects.fileProperty()
+    val problemsApiEnabled: Property<Boolean> = objects.property(Boolean::class.java).convention(true)
 
     /** Backward-compatible scalar DSL: viewlint { enabled = false }. */
     var enabled: Boolean
@@ -196,6 +200,10 @@ open class ViewlintExtension @Inject constructor(
 @DisableCachingByDefault(because = "Audits project source files and manifests for adaptive risks.")
 abstract class ViewlintTask : DefaultTask() {
 
+    /** Gradle injects this service at task execution without retaining it in configuration-cache state. */
+    @get:Inject
+    abstract val problems: Problems
+
     // The project root is used as a location for discovery and path relativization,
     // not as a Gradle input directory: declaring the whole project root would make
     // variant tasks consume other variants' generated build outputs.
@@ -221,6 +229,12 @@ abstract class ViewlintTask : DefaultTask() {
     @get:InputFiles
     @get:PathSensitive(RELATIVE)
     abstract val variantResourceDirectories: ConfigurableFileCollection
+
+    @get:Input
+    abstract val problemsApiEnabled: Property<Boolean>
+
+    @get:Input
+    abstract val suppressionEvaluationDate: Property<String>
 
     @get:Input
     abstract val reportFormats: ListProperty<String>
@@ -325,6 +339,37 @@ abstract class ViewlintTask : DefaultTask() {
     @get:Input
     abstract val includeDemos: Property<Boolean>
 
+    private fun suppressionSourceFiles(): Set<Path> {
+        val root = targetProjectDir.get().asFile.toPath().normalize()
+        val candidates = linkedSetOf<Path>()
+
+        fun addIfSupported(file: File) {
+            if (file.isFile && (file.extension.equals("kt", true) || file.extension.equals("xml", true))) {
+                candidates.add(file.toPath().normalize())
+            }
+        }
+
+        projectSourceFiles.files.forEach(::addIfSupported)
+        sourceManifestFiles.files.forEach(::addIfSupported)
+        (variantSourceDirectories.files + variantResourceDirectories.files).forEach { directory ->
+            if (directory.isFile) {
+                addIfSupported(directory)
+            } else if (directory.isDirectory) {
+                runCatching {
+                    Files.walk(directory.toPath()).use { paths ->
+                        paths.filter { Files.isRegularFile(it) }
+                            .filter {
+                                it.fileName.toString().endsWith(".kt", ignoreCase = true) ||
+                                    it.fileName.toString().endsWith(".xml", ignoreCase = true)
+                            }
+                            .forEach { candidates.add(it.normalize()) }
+                    }
+                }
+            }
+        }
+        return candidates.filterTo(linkedSetOf()) { it.startsWith(root) }
+    }
+
     @TaskAction
     fun analyze() {
         val root = targetProjectDir.get().asFile.toPath()
@@ -427,7 +472,7 @@ abstract class ViewlintTask : DefaultTask() {
             customRuleClassLoader?.close()
         }
 
-        val findings = rawFindings.map { finding ->
+        val normalizedFindings = rawFindings.map { finding ->
             val relativePath = try {
                 val path = Paths.get(finding.file)
                 if (path.isAbsolute && path.startsWith(root)) {
@@ -438,9 +483,19 @@ abstract class ViewlintTask : DefaultTask() {
             } catch (_: Exception) {
                 finding.file.replace('\\', '/')
             }
-            finding.copy(file = relativePath)
+            finding.withFileAndSourceLocation(relativePath)
         }
 
+        val suppressionResult = ViewlintSuppressionProcessor.apply(
+            findings = normalizedFindings,
+            projectRoot = root,
+            knownRuleIds = (builtinRules + customRules).map { it.id }.toSet(),
+            sourceFiles = suppressionSourceFiles(),
+            today = LocalDate.parse(suppressionEvaluationDate.get())
+        )
+        val findings = suppressionResult.activeFindings
+        val problemsReporter = if (problemsApiEnabled.getOrElse(true)) ViewlintProblemsReporter(problems) else null
+        if (problemsReporter?.isAvailable == true) problemsReporter.report(findings, root)
         val score = AdaptiveUiScorer.calculateScore(findings)
 
         var baselineComparison: com.viewlint.core.reporting.baseline.BaselineComparisonResult? = null
@@ -489,7 +544,11 @@ abstract class ViewlintTask : DefaultTask() {
             score = score,
             qualityGateResult = null,
             baselineComparison = baselineComparison,
-            modules = modules
+            modules = modules,
+            suppressedFindings = suppressionResult.suppressedFindings,
+            suppressionAudit = suppressionResult.audit.map { entry ->
+                "${entry.file}:${entry.line} ${entry.ruleId} ${entry.status}${entry.reason?.let { " — $it" }.orEmpty()}${entry.expiresOn?.let { " (expires $it)" }.orEmpty()}"
+            }
         )
 
         outDir.mkdirs()
@@ -517,19 +576,23 @@ abstract class ViewlintTask : DefaultTask() {
             println("Viewlint — Adaptive UI Quality Gates & CI Intelligence")
             println("======================================================")
 
-            findings.forEach { finding ->
-                println()
-                println("[${finding.severity}] ${finding.ruleId}: ${finding.title}")
-                println("File: ${finding.file}")
-                println("Evidence: ${finding.evidence}")
-                println("Message: ${finding.message}")
-                println("Confidence: ${finding.confidence}")
-                val insight = FindingInsightEngine.enrich(finding)
-                println("Root cause: ${insight.rootCause}")
-                println("User impact: ${insight.userImpact}")
-                println("Recommended action: ${insight.recommendedAction}")
-                println("How to verify:")
-                insight.verificationSteps.forEach { step -> println("  - $step") }
+            if (problemsReporter?.isAvailable == true) {
+                println("Findings are published through Gradle's Problems API; use --warning-mode=all to render them in the console.")
+            } else {
+                findings.forEach { finding ->
+                    println()
+                    println("[${finding.severity}] ${finding.ruleId}: ${finding.title}")
+                    println("File: ${finding.file}:${finding.line}:${finding.column}")
+                    println("Evidence: ${finding.evidence}")
+                    println("Message: ${finding.message}")
+                    println("Confidence: ${finding.confidence}")
+                    val insight = FindingInsightEngine.enrich(finding)
+                    println("Root cause: ${insight.rootCause}")
+                    println("User impact: ${insight.userImpact}")
+                    println("Recommended action: ${insight.recommendedAction}")
+                    println("How to verify:")
+                    insight.verificationSteps.forEach { step -> println("  - $step") }
+                }
             }
 
             println()
@@ -543,6 +606,15 @@ abstract class ViewlintTask : DefaultTask() {
             println("Category Scores:")
             score.categoryScores.forEach { (cat, sc) ->
                 println("  - $cat: $sc/100")
+            }
+
+            if (suppressionResult.suppressedFindings.isNotEmpty() || suppressionResult.audit.isNotEmpty()) {
+                println()
+                println("Suppression Audit:")
+                println("  Suppressed findings: ${suppressionResult.suppressedFindings.size}")
+                suppressionResult.audit.forEach { entry ->
+                    println("  ${entry.file}:${entry.line} ${entry.ruleId} — ${entry.status}")
+                }
             }
 
             if (baselineComparison != null) {
@@ -811,6 +883,56 @@ abstract class ViewlintBaselineTask : DefaultTask() {
 }
 
 
+@DisableCachingByDefault(because = "Reports baseline differences and may fail according to the selected verification mode.")
+abstract class ViewlintBaselineDiffTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val qualityGateInputFile: RegularFileProperty
+
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val baselineFile: RegularFileProperty
+
+    @get:Input
+    abstract val variantName: Property<String>
+
+    @get:Input
+    abstract val failOnNewFindings: Property<Boolean>
+
+    @TaskAction
+    fun compare() {
+        val inputFile = qualityGateInputFile.get().asFile
+        if (!inputFile.isFile) {
+            throw GradleException("Viewlint analysis input is missing: ${inputFile.absolutePath}")
+        }
+        val baseline = baselineFile.orNull?.asFile
+            ?: throw GradleException("No ViewLint baseline is configured. Set viewlint.baselineFile and run viewlintBaseline first.")
+        if (!baseline.isFile) {
+            throw GradleException("ViewLint baseline does not exist: ${baseline.absolutePath}. Run viewlintBaseline first.")
+        }
+        val input = try {
+            QualityGateInputAdapter.fromJson(inputFile.readText())
+        } catch (exception: Exception) {
+            throw GradleException("Cannot compare malformed ViewLint analysis input: ${exception.message}", exception)
+        }
+        val comparison = RegressionAnalyzer.compare(input.findings, ViewlintBaseline.loadBaseline(baseline))
+        println("ViewLint baseline diff [${variantName.get()}]")
+        println("  Existing: ${comparison.unchangedCount}")
+        println("  New:      ${comparison.newCount}")
+        println("  Resolved: ${comparison.resolvedCount}")
+        comparison.newFindings.forEach { finding ->
+            println("  NEW ${finding.ruleId} ${finding.file}:${finding.line} — ${finding.title}")
+        }
+        if (failOnNewFindings.get() && comparison.newCount > 0) {
+            throw GradleException(
+                "ViewLint baseline verification failed for '${variantName.get()}': ${comparison.newCount} new finding(s). Review viewlintBaselineDiff and update the baseline only after reviewing the changes."
+            )
+        }
+    }
+}
+
+
 @CacheableTask
 abstract class ViewlintQualityGateTask : DefaultTask() {
 
@@ -1018,6 +1140,8 @@ class ViewlintPlugin : Plugin<Project> {
             task.projectSourceFiles.from(project.fileTree(mapOf("dir" to project.projectDir, "includes" to listOf("src/**"))))
             task.enabled = extension.enabledProperty.get()
             task.reportFormats.set(extension.reportFormatsProperty)
+            task.problemsApiEnabled.set(extension.problemsApiEnabled)
+            task.suppressionEvaluationDate.set(project.providers.provider { LocalDate.now().toString() })
             task.outputDirectory.set(extension.outputDirectory)
             task.failOn.set(extension.failOnProperty)
             task.variantName.convention("project")
@@ -1117,11 +1241,49 @@ class ViewlintPlugin : Plugin<Project> {
             task.dependsOn(projectBaselineTask)
         }
 
+        val projectBaselineDiffTask = project.tasks.register(
+            "viewlintBaselineDiffProject",
+            ViewlintBaselineDiffTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Shows new, unchanged and resolved ViewLint baseline findings."
+            task.variantName.set("project")
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            task.failOnNewFindings.set(false)
+            if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
+        }
+
+        val projectBaselineVerifyTask = project.tasks.register(
+            "viewlintVerifyBaselineProject",
+            ViewlintBaselineDiffTask::class.java
+        ) { task ->
+            task.group = "verification"
+            task.description = "Fails when ViewLint reports findings not present in the configured baseline."
+            task.variantName.set("project")
+            task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
+            task.failOnNewFindings.set(true)
+            if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
+        }
+
+        val baselineDiffLifecycle = project.tasks.register("viewlintBaselineDiff") { task ->
+            task.group = "verification"
+            task.description = "Reports the difference between current findings and the configured baseline."
+            task.dependsOn(projectBaselineDiffTask)
+        }
+
+        val baselineVerifyLifecycle = project.tasks.register("viewlintVerifyBaseline") { task ->
+            task.group = "verification"
+            task.description = "Verifies that no new ViewLint findings have been introduced."
+            task.dependsOn(projectBaselineVerifyTask)
+        }
+
         val registerAndroidVariants: (String) -> Unit = { pluginId ->
             project.pluginManager.withPlugin(pluginId) {
                 analysisTask.configure { it.enabled = false }
                 projectGateTask.configure { it.enabled = false }
                 projectBaselineTask.configure { it.enabled = false }
+                projectBaselineDiffTask.configure { it.enabled = false }
+                projectBaselineVerifyTask.configure { it.enabled = false }
                 aggregateQualityGateTask.configure { it.resultFiles.setFrom(emptyList<File>()) }
 
                 // AGP and third-party Gradle plugins are loaded in isolated classloader scopes.
@@ -1204,6 +1366,39 @@ class ViewlintPlugin : Plugin<Project> {
                     project.tasks.named("viewlintBaseline").configure {
                         it.dependsOn(variantBaselineTask)
                     }
+
+                    val variantBaselineDiffTask = project.tasks.register(
+                        "viewlintBaselineDiff${suffix}",
+                        ViewlintBaselineDiffTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Shows baseline differences for variant '$variantName'."
+                        task.variantName.set(variantName)
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        task.failOnNewFindings.set(false)
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
+                            }))
+                        }
+                    }
+                    val variantBaselineVerifyTask = project.tasks.register(
+                        "viewlintVerifyBaseline${suffix}",
+                        ViewlintBaselineDiffTask::class.java
+                    ) { task ->
+                        task.group = "verification"
+                        task.description = "Verifies that variant '$variantName' has no new baseline findings."
+                        task.variantName.set(variantName)
+                        task.qualityGateInputFile.set(variantTask.flatMap { it.qualityGateInputFile })
+                        task.failOnNewFindings.set(true)
+                        if (extension.baselineFileProperty.isPresent) {
+                            task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
+                                baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
+                            }))
+                        }
+                    }
+                    baselineDiffLifecycle.configure { it.dependsOn(variantBaselineDiffTask) }
+                    baselineVerifyLifecycle.configure { it.dependsOn(variantBaselineVerifyTask) }
 
                     val variantGateTask = project.tasks.register("viewlintQualityGate$suffix", ViewlintQualityGateTask::class.java) { task ->
                         task.group = "verification"

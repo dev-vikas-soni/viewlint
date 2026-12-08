@@ -81,8 +81,20 @@ class AspectRatioAnalyzer : ViewlintRule {
                     // If effectiveResizable is true, aspect-ratio attributes are ignored by the Android platform
                     if (effectiveResizable) continue
 
-                    val maxAspect = extractAttribute(activity, "maxAspectRatio") ?: globalMaxAspectRatio
-                    val minAspect = extractAttribute(activity, "minAspectRatio") ?: globalMinAspectRatio
+                    val activityMaxAspect = extractAttribute(activity, "maxAspectRatio")
+                    val activityMinAspect = extractAttribute(activity, "minAspectRatio")
+                    val maxAspect = activityMaxAspect ?: globalMaxAspectRatio
+                    val minAspect = activityMinAspect ?: globalMinAspectRatio
+                    val maxAspectLocation = if (activityMaxAspect != null) {
+                        ManifestSourceLocator.locateAttribute(manifest, "activity", index, "maxAspectRatio")
+                    } else if (globalMaxAspectRatio != null) {
+                        ManifestSourceLocator.locateAttribute(manifest, "application", 0, "maxAspectRatio")
+                    } else null
+                    val minAspectLocation = if (activityMinAspect != null) {
+                        ManifestSourceLocator.locateAttribute(manifest, "activity", index, "minAspectRatio")
+                    } else if (globalMinAspectRatio != null) {
+                        ManifestSourceLocator.locateAttribute(manifest, "application", 0, "minAspectRatio")
+                    } else null
 
                     val name = extractAttribute(activity, "name") ?: "Unknown activity"
 
@@ -98,7 +110,7 @@ class AspectRatioAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:maxAspectRatio=\"$maxAspect\"",
                                     remediation = "Remove maxAspectRatio restrictions and enable resizeableActivity=\"true\" to support foldables, tablets, and multi-window displays."
-                                )
+                                ).withManifestSourceLocation(maxAspectLocation)
                             )
                         } else {
                             add(
@@ -111,7 +123,7 @@ class AspectRatioAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:maxAspectRatio=\"$maxAspect\"",
                                     remediation = "Remove maxAspectRatio restrictions to support ultra-wide foldables, split-screen, and multi-window displays. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
-                                )
+                                ).withManifestSourceLocation(maxAspectLocation)
                             )
                         }
                     }
@@ -128,7 +140,7 @@ class AspectRatioAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:minAspectRatio=\"$minAspect\"",
                                     remediation = "Remove minAspectRatio restrictions and enable resizeableActivity=\"true\" to ensure compatibility across varied screen proportions."
-                                )
+                                ).withManifestSourceLocation(minAspectLocation)
                             )
                         } else {
                             add(
@@ -141,7 +153,7 @@ class AspectRatioAnalyzer : ViewlintRule {
                                     file = manifest.path,
                                     evidence = "android:minAspectRatio=\"$minAspect\"",
                                     remediation = "Remove minAspectRatio restrictions to ensure compatibility across varied screen proportions. Note that on Android 16 (API 36), aspect-ratio restrictions are ignored on displays with smallest width >= 600dp unless opted out, but restrictions remain active on compact screens."
-                                )
+                                ).withManifestSourceLocation(minAspectLocation)
                             )
                         }
                     }

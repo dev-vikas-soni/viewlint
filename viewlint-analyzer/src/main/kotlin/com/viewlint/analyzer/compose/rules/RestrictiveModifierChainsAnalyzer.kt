@@ -60,6 +60,10 @@ class RestrictiveModifierChainsAnalyzer : ViewlintRule {
                                     evidence = evidence,
                                     remediation = "Avoid locking both width and height to fixed dp values on content containers. Use weight, fillMaxSize, or responsive sizing constraints.",
                                     line = comp.line
+                                ).withSourceLocation(
+                                    column = comp.startColumn,
+                                    endLine = comp.line + comp.text.count { it == '\n' },
+                                    endColumn = comp.endColumn
                                 )
                             )
                         }
