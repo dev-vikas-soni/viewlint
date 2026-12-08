@@ -97,7 +97,12 @@ data class ParsedComposable(
     val hasDelegatedAdaptiveCues: Boolean = false,
     val relationship: ComposableRelationship = ComposableRelationship(),
     val layoutPrimitive: LayoutPrimitive = LayoutPrimitive.UNKNOWN,
-    val line: Int
+    val line: Int,
+    /** Exact 1-based start column and zero-based, end-exclusive source offsets. */
+    val startColumn: Int = 1,
+    val startOffset: Int = -1,
+    val endOffset: Int = -1,
+    val endColumn: Int? = null
 )
 
 data class IncompleteComposableDeclaration(
@@ -323,6 +328,10 @@ object ComposeSourceParser {
         val incompleteDeclarations = mutableListOf<IncompleteComposableDeclaration>()
         val annotationAliases = composableAnnotationAliases(sanitizedText)
         val lines = sanitizedText.lines()
+        val lineStartOffsets = buildList {
+            add(0)
+            sanitizedText.forEachIndexed { index, character -> if (character == '\n') add(index + 1) }
+        }
 
         var i = 0
         while (i < lines.size) {
@@ -335,6 +344,9 @@ object ComposeSourceParser {
                 var foundFunctionBody = false
                 var bodyComplete = false
                 val startLine = i + 1
+                val annotationLineIndex = i
+                var endLineIndex = i
+                var closingColumn: Int? = null
 
                 for (j in i until lines.size) {
                     val l = lines[j]
@@ -362,6 +374,8 @@ object ComposeSourceParser {
                     }
 
                     if (foundFunctionBody && braceCount == 0) {
+                        endLineIndex = j
+                        closingColumn = l.lastIndexOf('}').takeIf { it >= 0 }?.plus(2)
                         i = j
                         bodyComplete = true
                         break
@@ -400,7 +414,11 @@ object ComposeSourceParser {
                             hasScrollableParent = scrollParent,
                             isStateHolder = isHolder,
                             layoutPrimitive = primaryPrimitive,
-                            line = startLine
+                            line = startLine,
+                            startColumn = lines[annotationLineIndex].indexOfFirst { !it.isWhitespace() }.let { if (it < 0) 1 else it + 1 },
+                            startOffset = lineStartOffsets.getOrElse(annotationLineIndex) { 0 } + lines[annotationLineIndex].indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0),
+                            endOffset = lineStartOffsets.getOrElse(endLineIndex) { sanitizedText.length } + (closingColumn?.minus(1) ?: 0),
+                            endColumn = closingColumn
                         )
                     )
                 } else {

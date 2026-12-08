@@ -1,11 +1,20 @@
 package com.viewlint.analyzer
 
 import com.viewlint.analyzer.model.*
+import com.viewlint.analyzer.resources.DimensionResourceIndex
 import java.util.Locale
 
 /** Projects the existing SAX XML tree into the shared semantic contract without changing parsing or rule inputs. */
 object XmlSemanticModelAdapter {
-    fun project(parsedLayout: ParsedLayout): SemanticUiModel? {
+    /**
+     * [dimensionResources] must be built from the declared resource XML inputs for this project.
+     * Missing, ambiguous, unsupported, or cyclic resource references remain UNKNOWN.
+     */
+    fun project(
+        parsedLayout: ParsedLayout,
+        dimensionResources: DimensionResourceIndex? = null,
+        resourceConfiguration: DimensionResourceIndex.Configuration = DimensionResourceIndex.Configuration()
+    ): SemanticUiModel? {
         val root = parsedLayout.root ?: return null
         val file = parsedLayout.file.toPath().toAbsolutePath().normalize()
         val resourceDirectory = parsedLayout.file.parentFile?.name
@@ -18,12 +27,16 @@ object XmlSemanticModelAdapter {
             val childrenScrollable = node.children.any { it.isScrollContainer || hasScrollableDescendant(it) }
             val attrs = LinkedHashMap(node.attributes)
             node.weight?.let { attrs.putIfAbsent("android:layout_weight", it) }
+            val width = dimension(node.width, dimensionResources, resourceConfiguration)
+            val height = dimension(node.height, dimensionResources, resourceConfiguration)
+            width.resourceStatus?.let { attrs["viewlint:layout_width_resource_status"] = it }
+            height.resourceStatus?.let { attrs["viewlint:layout_height_resource_status"] = it }
             val semantic = SemanticUiNode(
                 id = id,
                 name = node.tagName,
                 source = SemanticSource(
                     SemanticSourceKind.XML_LAYOUT,
-                    SourceSpan(file, node.line),
+                    SourceSpan(file, node.line, node.column, startOffset = node.offset.takeIf { it >= 0 }),
                     buildMap {
                         if (!resourceDirectory.isNullOrBlank()) put("resourceDirectory", resourceDirectory)
                         put("element", node.tagName)
@@ -32,8 +45,8 @@ object XmlSemanticModelAdapter {
                 parentId = parentId,
                 role = role(node.tagName, isRoot),
                 roleConfidence = SemanticConfidence.MEDIUM,
-                widthConstraint = dimension(node.width),
-                heightConstraint = dimension(node.height),
+                widthConstraint = width.constraint,
+                heightConstraint = height.constraint,
                 scrollContext = when {
                     scrollable -> ScrollContext.SELF_SCROLLABLE
                     insideScrollable -> ScrollContext.INSIDE_SCROLLABLE
@@ -53,26 +66,44 @@ object XmlSemanticModelAdapter {
         return SemanticUiModel(nodes = nodes)
     }
 
+    private data class DimensionProjection(
+        val constraint: DimensionConstraint,
+        val resourceStatus: String? = null
+    )
+
+    private fun dimension(
+        raw: String?,
+        resources: DimensionResourceIndex?,
+        configuration: DimensionResourceIndex.Configuration
+    ): DimensionProjection {
+        if (raw == null) return DimensionProjection(DimensionConstraint())
+        val value = raw.trim()
+        when (value.lowercase(Locale.ROOT)) {
+            "match_parent", "fill_parent" ->
+                return DimensionProjection(DimensionConstraint(ConstraintType.FLEXIBLE_FILL, rawExpression = value))
+            "wrap_content" ->
+                return DimensionProjection(DimensionConstraint(ConstraintType.FLEXIBLE_WRAP, rawExpression = value))
+        }
+        val dp = DP.matchEntire(value)?.groupValues?.get(1)?.toDoubleOrNull()
+        if (dp != null && dp > 0.0 && dp.isFinite()) {
+            return DimensionProjection(DimensionConstraint(ConstraintType.EXACT_DP, valueDp = dp, rawExpression = value))
+        }
+        if (value.startsWith("@dimen/") || value.startsWith("@+dimen/")) {
+            val resolution = resources?.resolve(value, configuration)
+            if (resolution?.status == DimensionResourceIndex.Status.RESOLVED && resolution.valueDp != null) {
+                return DimensionProjection(
+                    DimensionConstraint(ConstraintType.EXACT_DP, valueDp = resolution.valueDp, rawExpression = value),
+                    resolution.status.name
+                )
+            }
+            return DimensionProjection(DimensionConstraint(rawExpression = value), resolution?.status?.name ?: "INDEX_UNAVAILABLE")
+        }
+        // 0dp and other units remain unknown without parent/layout-parameter context.
+        return DimensionProjection(DimensionConstraint(rawExpression = value))
+    }
+
     private fun hasScrollableDescendant(node: LayoutNode): Boolean =
         node.children.any { it.isScrollContainer || hasScrollableDescendant(it) }
-
-    private fun dimension(raw: String?): DimensionConstraint {
-        if (raw == null) return DimensionConstraint()
-        val value = raw.trim()
-        return when (value.lowercase(Locale.ROOT)) {
-            "match_parent", "fill_parent" -> DimensionConstraint(ConstraintType.FLEXIBLE_FILL, rawExpression = value)
-            "wrap_content" -> DimensionConstraint(ConstraintType.FLEXIBLE_WRAP, rawExpression = value)
-            else -> {
-                val dp = DP.matchEntire(value)?.groupValues?.get(1)?.toDoubleOrNull()
-                if (dp != null && dp > 0.0 && dp.isFinite()) {
-                    DimensionConstraint(ConstraintType.EXACT_DP, valueDp = dp, rawExpression = value)
-                } else {
-                    // 0dp and resource references need parent/layout-parameter or resource context.
-                    DimensionConstraint(rawExpression = value)
-                }
-            }
-        }
-    }
 
     private fun role(tag: String, root: Boolean): ComponentRole {
         if (root) return ComponentRole.SCREEN_LAYOUT

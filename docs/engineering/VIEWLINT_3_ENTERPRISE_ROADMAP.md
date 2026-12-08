@@ -122,6 +122,12 @@ Acceptance gates:
 - Material 3 Adaptive positive and negative fixtures, including delegated Boolean state and unrelated flags;
 - Now in Android, NewPipe, Mihon, and a representative Views project are included in repeatable regression corpus.
 
+#### M12 implementation status — consolidated implementation PR
+
+The current M12 implementation branch adds exact lexical declaration coordinates for supported Compose block-body declarations, XML element line/column/offsets, a secure XML-backed dimension-resource index with alias and selected width/height qualifier resolution, resource-aware XML semantic projection, and additional Material 3 Adaptive evidence categories.
+
+This is an implementation slice, not a claim that every M12 acceptance gate is closed. The following remain explicit gates: measured PSI/LightTree comparison, complete Android qualifier precedence, Gradle variant resource-index wiring, the full Now in Android/NewPipe/Mihon/Views corpus, and FF008–FF010 semantic migration. See [M12 implementation notes](M12_SYNTAX_RESOURCE_ANALYSIS.md).
+
 ### M13 — Developer workflow and diagnostics
 
 **Goal:** make findings actionable in editors and CI.
@@ -253,4 +259,4 @@ The benchmark deliberately measures Gradle's existing project/task parallelism b
 
 **Cacheability remains deliberately disabled for the combined analysis/report task.** The current JSON/HTML/SARIF outputs include wall-clock `generatedAt` metadata. The quality-gate semantic artifact is tested for determinism and relocation, but the presentation outputs are not yet deterministic. Do not enable build-cache restoration for the combined analysis/report task until semantic analysis and timestamped report generation have separate, correctly declared task boundaries. The separate deterministic quality-gate evaluation task is cacheable and has a cross-checkout restore test.
 
-PR #87 remains draft until its latest head passes the JDK 17/21 CI matrix and produces the 100-module benchmark artifact. The M11 closeout is not considered accepted solely because the code or unit tests compile.
+PR #87 was merged after its latest head passed the JDK 17/21 CI matrix and produced the 100-module benchmark artifacts. The closeout evidence is recorded in the merged PR and M11 execution-foundation document.
