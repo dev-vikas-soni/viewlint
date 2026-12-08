@@ -62,10 +62,12 @@ class MissingAdaptiveHandlingAnalyzer : ViewlintRule {
                                 file = sourcePath.toString(),
                                 evidence = "Composable: ${comp.name} (${comp.modifierCalls.size} modifiers, ${comp.text.length} chars)",
                                 remediation = remediation,
-                                line = comp.line,
+                                line = comp.line
+                            ).withSourceLocation(
                                 column = comp.startColumn,
                                 endLine = comp.line + comp.text.count { it == '\n' },
                                 endColumn = comp.endColumn
+                            )
                             )
                         )
                     }
