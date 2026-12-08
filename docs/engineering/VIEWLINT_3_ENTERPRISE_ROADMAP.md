@@ -1,7 +1,7 @@
 # ViewLint 3.0 — Enterprise Engineering Programme
 
-> Status: proposed engineering programme, initiated from the published 2.0.0 baseline.
-> Branch: `m11/enterprise-gradle-foundation`
+> Status: active engineering programme; M11 and M12 are merged, M13 is in implementation.
+> Current milestone branch: `m13/developer-workflow-diagnostics` (PR #89)
 > Release policy: no 3.0.0 release until the acceptance gates in this document are met.
 
 ## 1. Product and engineering objective
@@ -122,32 +122,47 @@ Acceptance gates:
 - Material 3 Adaptive positive and negative fixtures, including delegated Boolean state and unrelated flags;
 - Now in Android, NewPipe, Mihon, and a representative Views project are included in repeatable regression corpus.
 
-#### M12 implementation status — consolidated implementation PR
+#### M12 implementation status — merged (PR #88)
 
-The current M12 implementation branch adds exact lexical declaration coordinates for supported Compose block-body declarations, XML element line/column/offsets, a secure XML-backed dimension-resource index with alias and selected width/height qualifier resolution, resource-aware XML semantic projection, and additional Material 3 Adaptive evidence categories.
+M12 is merged into `main`. It adds exact lexical declaration coordinates for supported Compose block-body declarations, XML element line/column/offsets, a secure XML-backed dimension-resource index with alias and selected width/height qualifier resolution, resource-aware XML semantic projection, and additional Material 3 Adaptive evidence categories.
 
-This is an implementation slice, not a claim that every M12 acceptance gate is closed. The following remain explicit gates: measured PSI/LightTree comparison, complete Android qualifier precedence, Gradle variant resource-index wiring, the full Now in Android/NewPipe/Mihon/Views corpus, and FF008–FF010 semantic migration. See [M12 implementation notes](M12_SYNTAX_RESOURCE_ANALYSIS.md).
+The merge closes the implementation delivery, not every long-term parser-quality research item. Measured PSI/LightTree comparison, complete Android qualifier precedence, broader Gradle variant resource-index validation, the full Now in Android/NewPipe/Mihon/Views corpus, and FF008–FF010 semantic migration remain separate engineering gates. See [M12 implementation notes](M12_SYNTAX_RESOURCE_ANALYSIS.md).
 
 ### M13 — Developer workflow and diagnostics
 
-**Goal:** make findings actionable in editors and CI.
+**Goal:** make findings actionable in editors and CI, while keeping every ignored finding reviewable.
 
 Work packages:
 
 - M13-A: suppression model with Kotlin `@Suppress` / file-level suppression and XML `tools:ignore`; define scope, rule-ID validation, expiry/reason metadata, and suppression reporting.
 - M13-B: baseline generate/update/verify commands with stable fingerprints, variant awareness, and diff output.
-- M13-C: SARIF rule metadata, locations, partial fingerprints, help URIs, and supported fixes; GitHub annotations validated on a real PR.
+- M13-C: SARIF rule metadata, source locations, partial fingerprints, help URIs, and supported fixes; GitHub annotations validated on a real PR.
 - M13-D: Gradle Problems API adapter when supported, with clickable source locations and a clean fallback on older Gradle versions.
 - M13-E: suppression/baseline audit report so ignored findings remain visible to maintainers.
+
+#### M13 implementation status — single consolidated PR #89
+
+Implementation is underway on `m13/developer-workflow-diagnostics` and is kept in one PR: [#89 — Developer workflow, suppressions and diagnostics](https://github.com/dev-vikas-soni/viewlint/pull/89).
+
+The current PR includes Kotlin and XML source suppressions, reason/expiry and unknown/stale-rule auditing, separate suppressed-finding reporting, SHA-256 v2 baseline fingerprints with legacy compatibility, project/variant baseline diff and verification tasks, SARIF source regions and accepted suppressions, precise finding coordinates, and an optional capability-detected Gradle Problems API adapter. JSON, HTML, and SARIF retain suppressed findings as auditable evidence while quality gates evaluate only active findings.
+
+The PR remains draft until the following acceptance work is complete:
+
+- end-to-end suppression scope/inheritance and metadata tests pass on the full suite;
+- baseline generation, diff, verification, and Android variant task behavior pass TestKit;
+- SARIF output validates against the 2.1.0 schema and is uploaded successfully to GitHub Code Scanning from a PR;
+- Gradle Problems API behavior is tested on the minimum and latest supported Gradle versions, including fallback behavior;
+- configuration-cache, AGP, JDK 17/21, and existing regression suites pass;
+- public docs, migration notes, and examples match the final implementation.
 
 Acceptance gates:
 
 - suppression scope and inheritance tests;
 - unknown rule IDs and stale suppressions are reported clearly;
-- baseline is stable across checkout paths and line shifts where the semantic fingerprint remains valid;
+- expired suppressions do not hide findings;
+- baseline is stable across checkout paths and line shifts where the semantic fingerprint remains valid, and legacy baselines remain readable;
 - SARIF validates against the supported schema and produces PR annotations;
 - Problems API is tested against minimum and latest supported Gradle versions.
-
 ### M14 — Preview and runtime bridge
 
 **Goal:** connect static analysis to visual evidence without making ordinary builds device-dependent.
