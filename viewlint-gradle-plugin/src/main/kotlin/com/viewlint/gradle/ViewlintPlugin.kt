@@ -346,6 +346,7 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
         }
 
         projectSourceFiles.files.forEach(::addIfSupported)
+        sourceManifestFiles.files.forEach(::addIfSupported)
         (variantSourceDirectories.files + variantResourceDirectories.files).forEach { directory ->
             if (directory.isFile) {
                 addIfSupported(directory)
