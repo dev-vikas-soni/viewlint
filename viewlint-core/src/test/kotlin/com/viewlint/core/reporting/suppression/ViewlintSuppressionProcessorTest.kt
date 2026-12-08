@@ -39,7 +39,7 @@ class ViewlintSuppressionProcessorTest {
                 listOf(finding("Screen.kt", 5)),
                 root,
                 setOf("FF001"),
-                LocalDate.of(2026, 12, 8)
+                today = LocalDate.of(2026, 12, 8)
             )
             assertEquals(0, result.activeFindings.size)
             assertEquals(1, result.suppressedFindings.size)
@@ -65,7 +65,7 @@ class ViewlintSuppressionProcessorTest {
                 listOf(finding("Screen.kt", 4)),
                 root,
                 setOf("FF001"),
-                LocalDate.of(2026, 12, 8)
+                today = LocalDate.of(2026, 12, 8)
             )
             assertTrue(result.activeFindings.isEmpty())
             assertEquals(1, result.suppressedFindings.size)
@@ -93,7 +93,7 @@ class ViewlintSuppressionProcessorTest {
                 listOf(finding("screen.xml", 5)),
                 root,
                 setOf("FF001"),
-                LocalDate.of(2026, 12, 8)
+                today = LocalDate.of(2026, 12, 8)
             )
             assertEquals(1, result.activeFindings.size)
             assertTrue(result.suppressedFindings.isEmpty())
@@ -116,7 +116,7 @@ class ViewlintSuppressionProcessorTest {
                 listOf(finding("Screen.kt", 3)),
                 root,
                 setOf("FF001"),
-                LocalDate.of(2026, 12, 8)
+                today = LocalDate.of(2026, 12, 8)
             )
             assertEquals(1, result.activeFindings.size)
             assertTrue(result.suppressedFindings.isEmpty())
@@ -170,7 +170,7 @@ class ViewlintSuppressionProcessorTest {
                 listOf(finding("Screen.kt", 8)),
                 root,
                 setOf("FF001"),
-                LocalDate.of(2026, 12, 8)
+                today = LocalDate.of(2026, 12, 8)
             )
             assertTrue(result.activeFindings.isEmpty())
             assertEquals(1, result.suppressedFindings.size)
