@@ -383,6 +383,27 @@ object HtmlReportWriter {
         sb.append("  </div>\n")
 
         // Findings List Container
+        if (report.suppressedFindings.isNotEmpty() || report.suppressionAudit.isNotEmpty()) {
+            sb.append("  <section style=\"margin: 24px 0; padding: 18px; border: 1px solid var(--border-color); border-radius: 12px; background: var(--bg-surface);\">\n")
+            sb.append("    <h2 style=\"margin-top: 0;\">Suppression audit</h2>\n")
+            sb.append("    <p>${report.suppressedFindings.size} finding(s) suppressed; ${report.suppressionAudit.size} audit event(s). Suppressed findings remain recorded here and in SARIF.</p>\n")
+            if (report.suppressedFindings.isNotEmpty()) {
+                sb.append("    <ul>\n")
+                report.suppressedFindings.sortedWith(compareBy({ it.file }, { it.line }, { it.ruleId })).forEach { finding ->
+                    sb.append("      <li><strong>${escapeHtml(finding.ruleId)}</strong> — ${escapeHtml(finding.file)}:${finding.line} — ${escapeHtml(finding.title)}</li>\n")
+                }
+                sb.append("    </ul>\n")
+            }
+            if (report.suppressionAudit.isNotEmpty()) {
+                sb.append("    <h3>Suppression issues and lifecycle</h3><ul>\n")
+                report.suppressionAudit.forEach { entry ->
+                    sb.append("      <li>${escapeHtml(entry)}</li>\n")
+                }
+                sb.append("    </ul>\n")
+            }
+            sb.append("  </section>\n")
+        }
+
         sb.append("  <div id=\"findingsContainer\">\n")
 
         if (report.findings.isEmpty()) {
