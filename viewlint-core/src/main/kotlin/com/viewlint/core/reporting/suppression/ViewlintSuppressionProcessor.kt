@@ -285,7 +285,7 @@ object ViewlintSuppressionProcessor {
     }
 
     private fun parseXml(source: String): List<Directive> {
-        val withoutComments = Regex("""(?s)<!--.*?-->|<!\\[CDATA\\[.*?]]>""").replace(source) { match ->
+        val withoutComments = Regex("""(?s)<!--.*?-->|<!\[CDATA\[.*?]]>""").replace(source) { match ->
             match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
         }
         val token = Regex("<(/?)([A-Za-z_][A-Za-z0-9_.:-]*)([^<>]*?)>")
