@@ -1217,7 +1217,6 @@ class ViewlintPlugin : Plugin<Project> {
             task.qualityGateInputFile.set(analysisTask.flatMap { it.qualityGateInputFile })
             task.failOnNewFindings.set(true)
             if (extension.baselineFileProperty.isPresent) task.baselineFile.set(extension.baselineFileProperty)
-            else task.enabled = false
         }
 
         val baselineDiffLifecycle = project.tasks.register("viewlintBaselineDiff") { task ->
@@ -1350,7 +1349,7 @@ class ViewlintPlugin : Plugin<Project> {
                             task.baselineFile.set(project.layout.file(extension.baselineFileProperty.map { baseline ->
                                 baseline.asFile.resolveSibling("${baseline.asFile.nameWithoutExtension}-$variantName.${baseline.asFile.extension}")
                             }))
-                        } else task.enabled = false
+                        }
                     }
                     baselineDiffLifecycle.configure { it.dependsOn(variantBaselineDiffTask) }
                     baselineVerifyLifecycle.configure { it.dependsOn(variantBaselineVerifyTask) }
