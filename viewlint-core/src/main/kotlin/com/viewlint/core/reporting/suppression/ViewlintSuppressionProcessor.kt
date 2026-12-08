@@ -181,21 +181,96 @@ object ViewlintSuppressionProcessor {
         """^\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\s+)*(?:fun|class|object|interface|val|var)\b"""
     )
 
+    private enum class KotlinLexState {
+        CODE,
+        LINE_COMMENT,
+        BLOCK_COMMENT,
+        STRING,
+        RAW_STRING,
+        CHARACTER
+    }
+
     private fun declarationEnd(lines: List<String>, start: Int): Int {
         var depth = 0
         var opened = false
-        for (index in start until lines.size) {
-            val line = lines[index]
-            line.forEach { ch ->
-                if (ch == '{') {
-                    depth++
-                    opened = true
-                } else if (ch == '}' && opened) {
-                    depth--
+        var blockCommentDepth = 0
+        var state = KotlinLexState.CODE
+        var escaped = false
+
+        for (lineIndex in start until lines.size) {
+            val line = lines[lineIndex]
+            var index = 0
+            while (index < line.length) {
+                val current = line[index]
+                val next = line.getOrNull(index + 1)
+                when (state) {
+                    KotlinLexState.CODE -> when {
+                        current == '/' && next == '/' -> {
+                            state = KotlinLexState.LINE_COMMENT
+                            index = line.length
+                        }
+                        current == '/' && next == '*' -> {
+                            state = KotlinLexState.BLOCK_COMMENT
+                            blockCommentDepth = 1
+                            index++
+                        }
+                        current == '"' && line.startsWith("\"\"\"", index) -> {
+                            state = KotlinLexState.RAW_STRING
+                            index += 2
+                        }
+                        current == '"' -> {
+                            state = KotlinLexState.STRING
+                            escaped = false
+                        }
+                        current == '\'' -> {
+                            state = KotlinLexState.CHARACTER
+                            escaped = false
+                        }
+                        current == '{' -> {
+                            depth++
+                            opened = true
+                        }
+                        current == '}' && opened -> {
+                            depth--
+                            if (depth <= 0) return lineIndex + 1
+                        }
+                    }
+                    KotlinLexState.LINE_COMMENT -> index = line.length
+                    KotlinLexState.BLOCK_COMMENT -> when {
+                        current == '/' && next == '*' -> {
+                            blockCommentDepth++
+                            index++
+                        }
+                        current == '*' && next == '/' -> {
+                            blockCommentDepth--
+                            index++
+                            if (blockCommentDepth == 0) state = KotlinLexState.CODE
+                        }
+                    }
+                    KotlinLexState.STRING, KotlinLexState.CHARACTER -> {
+                        if (escaped) {
+                            escaped = false
+                        } else if (current == '\\') {
+                            escaped = true
+                        } else if (
+                            (state == KotlinLexState.STRING && current == '"') ||
+                            (state == KotlinLexState.CHARACTER && current == '\'')
+                        ) {
+                            state = KotlinLexState.CODE
+                        }
+                    }
+                    KotlinLexState.RAW_STRING -> {
+                        if (line.startsWith("\"\"\"", index)) {
+                            state = KotlinLexState.CODE
+                            index += 2
+                        }
+                    }
                 }
+                index++
             }
-            if (opened && depth <= 0) return index + 1
-            if (!opened && index > start && declarationPattern.containsMatchIn(line)) return index
+
+            if (state == KotlinLexState.LINE_COMMENT) state = KotlinLexState.CODE
+            if (!opened && lineIndex > start && declarationPattern.containsMatchIn(line)) return lineIndex
         }
         return lines.size
     }
