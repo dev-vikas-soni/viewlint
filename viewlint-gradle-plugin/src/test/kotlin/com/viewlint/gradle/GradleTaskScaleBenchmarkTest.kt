@@ -80,7 +80,7 @@ class GradleTaskScaleBenchmarkTest {
                 assertEquals(
                     "Every module should execute one ViewLint task. Output:\n${result.output}",
                     moduleCount,
-                    result.tasks.count { task -> task.path.endsWith(":viewlint") }
+                    result.tasks.count { task -> task.path.count { it == ':' } > 1 && task.path.endsWith(":viewlint") }
                 )
                 return elapsedMillis to result.tasks.size
             }
