@@ -23,7 +23,10 @@ class QualityGateInputAdapterTest {
         evidence = "android:screenOrientation=\"portrait\"",
         remediation = "Remove orientation restriction.",
         priority = Priority.HIGH,
-        line = 12
+        line = 12,
+        column = 7,
+        endLine = 12,
+        endColumn = 42
     )
 
     private val score = AdaptiveUiScore(
@@ -69,6 +72,9 @@ class QualityGateInputAdapterTest {
         assertEquals(1, deserialized.findings.size)
         assertEquals("FF001", deserialized.findings[0].ruleId)
         assertEquals(12, deserialized.findings[0].line)
+        assertEquals(7, deserialized.findings[0].column)
+        assertEquals(12, deserialized.findings[0].endLine)
+        assertEquals(42, deserialized.findings[0].endColumn)
         assertEquals(85, deserialized.score.overallScore)
         assertTrue(deserialized.config.enabled)
         assertEquals(0, deserialized.config.maxHighFindings)
