@@ -59,7 +59,6 @@ class MissingAdaptivePreviewAnalyzer : ViewlintRule {
                                 endLine = comp.line + comp.text.count { it == '\n' },
                                 endColumn = comp.endColumn
                             )
-                            )
                         )
                     }
                 }
