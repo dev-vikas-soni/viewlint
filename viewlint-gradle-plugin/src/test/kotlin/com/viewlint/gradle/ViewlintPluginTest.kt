@@ -850,7 +850,7 @@ class ViewlintPluginTest {
                 """
                 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
                     <application>
-                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" android:resizeableActivity="false" />
                     </application>
                 </manifest>
                 """.trimIndent()
@@ -870,6 +870,7 @@ class ViewlintPluginTest {
                     <application>
                         <activity android:name=".MainActivity"
                             android:screenOrientation="portrait"
+                            android:resizeableActivity="false"
                             android:maxAspectRatio="2.4" />
                     </application>
                 </manifest>
