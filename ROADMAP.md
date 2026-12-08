@@ -40,6 +40,9 @@ Install instructions and the authoritative release history are in the [README](R
 | M8 | Screenshot ecosystem import | Not merged | Paparazzi/Roborazzi import proposal was closed; no adapter support is claimed |
 | M9 | Actionable report intelligence | Implemented and merged | Root-cause groups, evidence-aware configuration states, risk deltas, cross-format report integration, golden/structural validation and review record |
 | **M10** | **Gradle production readiness** | **Complete; 2.0.0 published** | Task ownership and gate isolation, deterministic gate-input/result artifacts, report-only behavior, Gradle reliability, compatibility and rule-review evidence, release documentation |
+| **M11** | **Gradle execution foundation** | **Merged — PR #87** | Provider-backed configuration, declared source inputs, explicit baseline ownership, deterministic gate artifacts, multi-project task execution and scale benchmark |
+| **M12** | **Syntax-aware and resource-aware analysis** | **Merged — PR #88** | Compose source coordinates, XML source locations, secure dimension-resource indexing, semantic projection and adaptive API evidence |
+| **M13** | **Developer workflow and diagnostics** | **In progress — PR #89 draft** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
@@ -67,7 +70,7 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 ## Post-release priorities
 
-The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
+The 3.0 engineering programme is now proceeding through M11–M13. M11 and M12 are merged; M13 is in progress in [PR #89](https://github.com/dev-vikas-soni/viewlint/pull/89). These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
 ### P1 — External consumer validation
 
