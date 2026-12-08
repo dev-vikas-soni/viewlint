@@ -32,7 +32,7 @@ object ComposeSemanticModelAdapter {
                 file = file,
                 startLine = composable.line,
                 startColumn = composable.startColumn,
-                endLine = composable.line + composable.text.count { it == '\\n' },
+                endLine = composable.line + composable.text.count { it == '\\n' } - 1,
                 endColumn = composable.endColumn,
                 startOffset = composable.startOffset.takeIf { it >= 0 },
                 endOffset = composable.endOffset.takeIf { it >= 0 }
@@ -178,7 +178,7 @@ object ComposeSemanticModelAdapter {
             "Compose declaration uses adaptive grid cells")
         addIf(
             listOf("listdetailpanescaffold", "supportingpanescaffold", "threepanescaffold", "adaptivescaffold")
-                .any(text::contains),
+                .any { text.contains(it) },
             AdaptiveEvidenceKind.ADAPTIVE_SCAFFOLD,
             "Compose declaration uses a Material adaptive pane scaffold"
         )
