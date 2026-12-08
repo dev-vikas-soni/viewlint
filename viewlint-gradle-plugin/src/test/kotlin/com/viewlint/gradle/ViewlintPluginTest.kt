@@ -722,7 +722,7 @@ class ViewlintPluginTest {
 
         try {
             File(projectDir, "settings.gradle.kts").writeText(
-                """rootProject.name = "viewlint-provider-output-fixture"""
+                "rootProject.name = \"viewlint-provider-output-fixture\""
             )
             File(projectDir, "build.gradle.kts").writeText(
                 """
