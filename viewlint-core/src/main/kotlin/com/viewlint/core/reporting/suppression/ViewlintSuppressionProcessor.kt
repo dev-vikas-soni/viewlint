@@ -1,0 +1,218 @@
+package com.viewlint.core.reporting.suppression
+
+import com.viewlint.api.ViewlintFinding
+import java.nio.file.Files
+import java.nio.file.Path
+import java.time.LocalDate
+
+/**
+ * Applies source-declared suppressions without discarding the evidence.
+ *
+ * Kotlin supports @file:Suppress and declaration-level @Suppress. XML supports
+ * tools:ignore on an element and its descendants. Suppression metadata is
+ * optional for compatibility, but missing reasons and expired entries are
+ * surfaced in the audit output.
+ */
+object ViewlintSuppressionProcessor {
+    data class AuditEntry(
+        val file: String,
+        val line: Int,
+        val ruleId: String,
+        val status: Status,
+        val reason: String? = null,
+        val expiresOn: String? = null
+    )
+
+    enum class Status {
+        APPLIED,
+        UNKNOWN_RULE,
+        EXPIRED,
+        MISSING_REASON,
+        INVALID_EXPIRY
+    }
+
+    data class Result(
+        val activeFindings: List<ViewlintFinding>,
+        val suppressedFindings: List<ViewlintFinding>,
+        val audit: List<AuditEntry>
+    )
+
+    private data class Directive(
+        val line: Int,
+        val endLine: Int,
+        val ruleIds: Set<String>,
+        val reason: String?,
+        val expiresOn: String?
+    )
+
+    fun apply(
+        findings: List<ViewlintFinding>,
+        projectRoot: Path,
+        knownRuleIds: Set<String>,
+        today: LocalDate = LocalDate.now()
+    ): Result {
+        val sourceCache = mutableMapOf<String, List<Directive>>()
+        val active = mutableListOf<ViewlintFinding>()
+        val suppressed = mutableListOf<ViewlintFinding>()
+        val audit = mutableListOf<AuditEntry>()
+
+        findings.forEach { finding ->
+            val path = projectRoot.resolve(finding.file).normalize()
+            val directives = sourceCache.getOrPut(path.toString()) {
+                if (!path.startsWith(projectRoot.normalize()) || !Files.isRegularFile(path)) {
+                    emptyList()
+                } else {
+                    runCatching {
+                        val text = Files.readString(path)
+                        if (path.fileName.toString().endsWith(".xml", ignoreCase = true)) {
+                            parseXml(text)
+                        } else if (path.fileName.toString().endsWith(".kt", ignoreCase = true)) {
+                            parseKotlin(text)
+                        } else {
+                            emptyList()
+                        }
+                    }.getOrDefault(emptyList())
+                }
+            }
+
+            val directive = directives.firstOrNull { candidate ->
+                finding.line in candidate.line..candidate.endLine &&
+                    (candidate.ruleIds.contains("all") || candidate.ruleIds.contains(finding.ruleId))
+            }
+
+            if (directive == null) {
+                active += finding
+                return@forEach
+            }
+
+            when {
+                directive.ruleIds.none { it == "all" || it in knownRuleIds } -> {
+                    audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.UNKNOWN_RULE, directive.reason, directive.expiresOn)
+                    active += finding
+                }
+                directive.expiresOn != null && runCatching { LocalDate.parse(directive.expiresOn) }.getOrNull() == null -> {
+                    audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.INVALID_EXPIRY, directive.reason, directive.expiresOn)
+                    active += finding
+                }
+                directive.expiresOn != null && LocalDate.parse(directive.expiresOn).isBefore(today) -> {
+                    audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.EXPIRED, directive.reason, directive.expiresOn)
+                    active += finding
+                }
+                directive.reason.isNullOrBlank() -> {
+                    suppressed += finding
+                    audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.MISSING_REASON, null, directive.expiresOn)
+                }
+                else -> {
+                    suppressed += finding
+                    audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.APPLIED, directive.reason, directive.expiresOn)
+                }
+            }
+        }
+
+        return Result(active, suppressed, audit.distinct())
+    }
+
+    private fun parseKotlin(source: String): List<Directive> {
+        val lines = source.lines()
+        val result = mutableListOf<Directive>()
+        val fileAnnotations = Regex("@file:Suppress\\s*\\(([^)]*)\\)")
+        fileAnnotations.findAll(source).forEach { match ->
+            val ids = parseIds(match.groupValues[1])
+            if (ids.isNotEmpty()) result += Directive(1, lines.size.coerceAtLeast(1), ids, null, null)
+        }
+
+        val annotation = Regex("^\\s*@Suppress\\s*\\(([^)]*)\\)")
+        lines.forEachIndexed { index, line ->
+            val match = annotation.find(line) ?: return@forEachIndexed
+            val ids = parseIds(match.groupValues[1])
+            if (ids.isEmpty()) return@forEachIndexed
+
+            val metadataLine = if (index > 0) lines[index - 1] else ""
+            val metadata = parseKotlinMetadata(metadataLine)
+            val declarationIndex = (index + 1 until minOf(lines.size, index + 12))
+                .firstOrNull { declarationPattern.containsMatchIn(lines[it]) }
+            val end = declarationIndex?.let { declarationEnd(lines, it) } ?: (index + 1).coerceAtMost(lines.size)
+            result += Directive(index + 1, end, ids, metadata.first, metadata.second)
+        }
+        return result
+    }
+
+    private val declarationPattern = Regex(
+        "^\\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\\s+)*(?:fun|class|object|interface|val|var)\\b"
+    )
+
+    private fun declarationEnd(lines: List<String>, start: Int): Int {
+        var depth = 0
+        var opened = false
+        for (index in start until lines.size) {
+            val line = lines[index]
+            line.forEach { ch ->
+                if (ch == '{') {
+                    depth++
+                    opened = true
+                } else if (ch == '}' && opened) {
+                    depth--
+                }
+            }
+            if (opened && depth <= 0) return index + 1
+            if (!opened && index > start && declarationPattern.containsMatchIn(line)) return index
+        }
+        return lines.size
+    }
+
+    private fun parseKotlinMetadata(line: String): Pair<String?, String?> {
+        if (!line.trimStart().startsWith("//")) return null to null
+        val reason = Regex("""reason\\s*=\\s*["']?(.+?)(?:\\s+expires\\s*=|$)""")
+            .find(line)?.groupValues?.get(1)?.trim()?.trimEnd('"', '\'')
+        val expires = Regex("""expires\\s*=\\s*["']?(\\d{4}-\\d{2}-\\d{2})""")
+            .find(line)?.groupValues?.get(1)
+        return reason to expires
+    }
+
+    private fun parseXml(source: String): List<Directive> {
+        val withoutComments = Regex("(?s)<!--.*?-->").replace(source) { match ->
+            match.value.map { if (it == '\\n') '\\n' else ' ' }.joinToString("")
+        }
+        val token = Regex("<(/?)([A-Za-z_][A-Za-z0-9_.:-]*)([^<>]*?)>")
+        data class OpenTag(val name: String, val startLine: Int, val ids: Set<String>, val reason: String?, val expires: String?)
+        val stack = mutableListOf<OpenTag>()
+        val result = mutableListOf<Directive>()
+        token.findAll(withoutComments).forEach { match ->
+            val line = withoutComments.substring(0, match.range.first).count { it == '\\n' } + 1
+            val closing = match.groupValues[1] == "/"
+            val name = match.groupValues[2]
+            val attributes = match.groupValues[3]
+            if (closing) {
+                val openIndex = stack.indexOfLast { it.name == name }
+                if (openIndex >= 0) {
+                    val closed = stack.subList(openIndex, stack.size).toList()
+                    closed.forEach { open ->
+                        if (open.ids.isNotEmpty()) result += Directive(open.startLine, line, open.ids, open.reason, open.expires)
+                    }
+                    while (stack.size > openIndex) stack.removeAt(stack.lastIndex)
+                }
+            } else {
+                val ids = Regex("""tools:ignore\\s*=\\s*["']([^"']+)["']""")
+                    .find(attributes)?.groupValues?.get(1)?.let(::parseIds).orEmpty()
+                val reason = Regex("""viewlint:reason\\s*=\\s*["']([^"']*)["']""")
+                    .find(attributes)?.groupValues?.get(1)
+                val expires = Regex("""viewlint:expires\\s*=\\s*["']([^"']*)["']""")
+                    .find(attributes)?.groupValues?.get(1)
+                val open = OpenTag(name, line, ids, reason, expires)
+                if (attributes.trimEnd().endsWith("/")) {
+                    if (ids.isNotEmpty()) result += Directive(line, line, ids, reason, expires)
+                } else {
+                    stack += open
+                }
+            }
+        }
+        stack.filter { it.ids.isNotEmpty() }.forEach { open ->
+            result += Directive(open.startLine, Int.MAX_VALUE, open.ids, open.reason, open.expires)
+        }
+        return result
+    }
+
+    private fun parseIds(value: String): Set<String> =
+        Regex("""["']([^"']+)["']""").findAll(value).map { it.groupValues[1].trim().uppercase() }
+            .filter { it.isNotEmpty() }.toSet()
+}
