@@ -33,9 +33,14 @@ object ViewlintBaseline {
 
         // Pre-M11 baselines could contain absolute checkout paths. Match their
         // normalized suffix so the same source file survives checkout relocation.
-        val legacySuffix = ":" + normalizePath(finding.file) + ":" + finding.evidence
+        val normalizedPath = normalizePath(finding.file)
+        val legacySuffixes = listOf(
+            ":$normalizedPath:" + finding.evidence,
+            "/$normalizedPath:" + finding.evidence
+        )
         return baselineSignatures.any { signature ->
-            signature.replace('\\', '/').endsWith(legacySuffix)
+            val normalizedSignature = signature.replace('\\', '/')
+            legacySuffixes.any(normalizedSignature::endsWith)
         }
     }
 
