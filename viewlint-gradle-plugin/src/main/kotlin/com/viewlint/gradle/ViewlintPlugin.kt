@@ -63,6 +63,7 @@ import java.io.File
 import java.net.URLClassLoader
 import java.nio.file.Files
 import java.nio.file.Path
+import java.time.LocalDate
 import java.nio.file.Paths
 import java.time.Instant
 import java.util.Comparator
@@ -227,6 +228,9 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
 
     @get:Input
     abstract val problemsApiEnabled: Property<Boolean>
+
+    @get:Input
+    abstract val suppressionEvaluationDate: Property<String>
 
     @get:Input
     abstract val reportFormats: ListProperty<String>
@@ -481,7 +485,8 @@ abstract class ViewlintTask @Inject constructor(private val problems: Problems) 
             findings = normalizedFindings,
             projectRoot = root,
             knownRuleIds = (builtinRules + customRules).map { it.id }.toSet(),
-            sourceFiles = suppressionSourceFiles()
+            sourceFiles = suppressionSourceFiles(),
+            today = LocalDate.parse(suppressionEvaluationDate.get())
         )
         val findings = suppressionResult.activeFindings
         val problemsReporter = if (problemsApiEnabled.getOrElse(true)) ViewlintProblemsReporter(problems) else null
@@ -1131,6 +1136,7 @@ class ViewlintPlugin : Plugin<Project> {
             task.enabled = extension.enabledProperty.get()
             task.reportFormats.set(extension.reportFormatsProperty)
             task.problemsApiEnabled.set(extension.problemsApiEnabled)
+            task.suppressionEvaluationDate.set(project.providers.provider { LocalDate.now().toString() })
             task.outputDirectory.set(extension.outputDirectory)
             task.failOn.set(extension.failOnProperty)
             task.variantName.convention("project")
