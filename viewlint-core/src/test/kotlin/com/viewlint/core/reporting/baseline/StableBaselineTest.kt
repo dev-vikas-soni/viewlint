@@ -55,4 +55,12 @@ class StableBaselineTest {
             directory.deleteRecursively()
         }
     }
+
+    @Test
+    fun `legacy absolute checkout paths remain compatible after relocation`() {
+        val current = finding("src/main/AndroidManifest.xml", "screenOrientation=portrait", 10)
+        val legacy = "FF001:/old/agent/workspace/project/src/main/AndroidManifest.xml:screenOrientation=portrait"
+        assertTrue(ViewlintBaseline.matches(current, setOf(legacy)))
+    }
+
 }
