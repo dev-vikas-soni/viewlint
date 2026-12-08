@@ -101,5 +101,7 @@ viewlint {
 }
 ```
 
+Custom rules can attach a verified single-file text edit with `ViewlintFinding.withFix(ViewlintFix(...))`; SARIF emits it under `result.fixes`. Built-in rules do not fabricate edits where the exact replacement is not provably safe.
+
 SARIF remains the portable CI/code-scanning contract. The repository CI uploads `build/reports/viewlint/viewlint-report.sarif` to GitHub Code Scanning for same-repository pull requests; other consumers can use the same file with their supported SARIF upload action.
 
