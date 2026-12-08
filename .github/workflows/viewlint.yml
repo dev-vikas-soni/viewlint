@@ -88,7 +88,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: m11-gradle-task-scale-jdk-${{ matrix['java-version'] }}
-          path: viewlint-gradle-plugin/build/reports/viewlint/m11-gradle-task-scale.json
+          path: '**/m11-gradle-task-scale.json'
           if-no-files-found: ignore
           retention-days: 30
 
