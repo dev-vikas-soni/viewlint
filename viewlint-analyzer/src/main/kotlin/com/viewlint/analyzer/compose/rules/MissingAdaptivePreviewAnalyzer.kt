@@ -53,10 +53,12 @@ class MissingAdaptivePreviewAnalyzer : ViewlintRule {
                                 file = sourcePath.toString(),
                                 evidence = "Composable: ${comp.name} lacks @Preview annotations",
                                 remediation = "Add @Preview annotations covering compact, expanded, and landscape window dimensions (or @PreviewScreenSizes) to validate adaptive UI behavior.",
-                                line = comp.line,
+                                line = comp.line
+                            ).withSourceLocation(
                                 column = comp.startColumn,
                                 endLine = comp.line + comp.text.count { it == '\n' },
                                 endColumn = comp.endColumn
+                            )
                             )
                         )
                     }
