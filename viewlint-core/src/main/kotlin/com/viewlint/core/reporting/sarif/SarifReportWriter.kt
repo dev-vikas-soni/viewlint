@@ -68,12 +68,16 @@ object SarifReportWriter {
                 sb.append("          \"suppressions\": [{ \"kind\": \"inSource\", \"status\": \"accepted\", \"justification\": \"Source-level ViewLint suppression\" }],\n")
             }
             finding.fix?.let { fix ->
+                val startLine = fix.startLine.coerceAtLeast(1)
+                val startColumn = fix.startColumn.coerceAtLeast(1)
+                val endLine = fix.endLine.coerceAtLeast(startLine)
+                val endColumn = if (endLine == startLine) fix.endColumn.coerceAtLeast(startColumn) else fix.endColumn.coerceAtLeast(1)
                 sb.append("          \"fixes\": [{\n")
                 sb.append("            \"description\": { \"text\": \"${escapeJson(fix.description)}\" },\n")
                 sb.append("            \"artifactChanges\": [{\n")
                 sb.append("              \"artifactLocation\": { \"uri\": \"${escapeJson(normalizePath(fix.file))}\" },\n")
                 sb.append("              \"replacements\": [{\n")
-                sb.append("                \"deletedRegion\": { \"startLine\": ${fix.startLine.coerceAtLeast(1)}, \"startColumn\": ${fix.startColumn.coerceAtLeast(1)}, \"endLine\": ${fix.endLine.coerceAtLeast(fix.startLine)}, \"endColumn\": ${fix.endColumn.coerceAtLeast(1)} },\n")
+                sb.append("                \"deletedRegion\": { \"startLine\": $startLine, \"startColumn\": $startColumn, \"endLine\": $endLine, \"endColumn\": $endColumn },\\n")
                 sb.append("                \"insertedContent\": { \"text\": \"${escapeJson(fix.replacement)}\" }\n")
                 sb.append("              }]\n")
                 sb.append("            }]\n")
