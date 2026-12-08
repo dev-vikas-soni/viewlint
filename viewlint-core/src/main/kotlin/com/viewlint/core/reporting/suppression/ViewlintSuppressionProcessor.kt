@@ -50,38 +50,66 @@ object ViewlintSuppressionProcessor {
         findings: List<ViewlintFinding>,
         projectRoot: Path,
         knownRuleIds: Set<String>,
+        sourceFiles: Collection<Path> = emptyList(),
         today: LocalDate = LocalDate.now()
     ): Result {
-        val sourceCache = mutableMapOf<String, List<Directive>>()
+        val root = projectRoot.normalize()
         val normalizedKnownRuleIds = knownRuleIds.map { it.uppercase() }.toSet()
+        val findingsByPath = findings.groupBy { root.resolve(it.file).normalize().toString() }
+        val sourceCache = mutableMapOf<String, List<Directive>>()
         val active = mutableListOf<ViewlintFinding>()
         val suppressed = mutableListOf<ViewlintFinding>()
         val audit = mutableListOf<AuditEntry>()
 
-        val findingsByFile = findings.groupBy { it.file }
-        findings.forEach { finding ->
-            val path = projectRoot.resolve(finding.file).normalize()
-            val directives = sourceCache.getOrPut(path.toString()) {
-                if (!path.startsWith(projectRoot.normalize()) || !Files.isRegularFile(path)) {
-                    emptyList()
-                } else {
-                    runCatching {
-                        val text = Files.readString(path)
-                        if (path.fileName.toString().endsWith(".xml", ignoreCase = true)) {
-                            parseXml(text)
-                        } else if (path.fileName.toString().endsWith(".kt", ignoreCase = true)) {
-                            parseKotlin(text)
-                        } else {
-                            emptyList()
+        // Parse only files already declared as task inputs, plus any finding
+        // locations. This also discovers stale suppressions in files that no
+        // longer produce findings.
+        val candidatePaths = (sourceFiles + findings.map { root.resolve(it.file) })
+            .map { candidate ->
+                if (candidate.isAbsolute) candidate.normalize() else root.resolve(candidate).normalize()
+            }
+            .filter { path ->
+                path.startsWith(root) &&
+                    Files.isRegularFile(path) &&
+                    (path.fileName.toString().endsWith(".kt", ignoreCase = true) ||
+                        path.fileName.toString().endsWith(".xml", ignoreCase = true))
+            }
+            .distinct()
+
+        candidatePaths.forEach { path ->
+            sourceCache[path.toString()] = runCatching {
+                val text = Files.readString(path)
+                if (path.fileName.toString().endsWith(".xml", ignoreCase = true)) parseXml(text)
+                else parseKotlin(text)
+            }.getOrDefault(emptyList())
+        }
+
+        fun relativePath(path: String): String =
+            root.relativize(Path.of(path)).toString().replace('\\\\', '/')
+
+        sourceCache.forEach { (path, directives) ->
+            val file = relativePath(path)
+            directives.forEach { directive ->
+                directive.ruleIds.filter { it != "ALL" && it !in normalizedKnownRuleIds }.forEach { unknownId ->
+                    audit += AuditEntry(file, directive.line, unknownId, Status.UNKNOWN_RULE, directive.reason, directive.expiresOn)
+                }
+                val fileFindings = findingsByPath[path].orEmpty()
+                directive.ruleIds.filter { ruleId ->
+                    ruleId != "ALL" &&
+                        ruleId in normalizedKnownRuleIds &&
+                        fileFindings.none { finding ->
+                            finding.line in directive.line..directive.endLine &&
+                                finding.ruleId.uppercase() == ruleId
                         }
-                    }.getOrDefault(emptyList())
+                }.forEach { staleId ->
+                    audit += AuditEntry(file, directive.line, staleId, Status.STALE, directive.reason, directive.expiresOn)
                 }
             }
+        }
 
-            directives.flatMap { it.ruleIds }.filter { it != "ALL" && it !in normalizedKnownRuleIds }.distinct().forEach { unknownId ->
-                audit += AuditEntry(finding.file, directives.firstOrNull { unknownId in it.ruleIds }?.line ?: finding.line, unknownId, Status.UNKNOWN_RULE)
-            }
-
+        findings.forEach { finding ->
+            val path = root.resolve(finding.file).normalize()
+            val directives = sourceCache[path.toString()].orEmpty()
             val directive = directives.firstOrNull { candidate ->
                 finding.line in candidate.line..candidate.endLine &&
                     (candidate.ruleIds.contains("ALL") || candidate.ruleIds.contains(finding.ruleId.uppercase()))
@@ -112,21 +140,6 @@ object ViewlintSuppressionProcessor {
                 else -> {
                     suppressed += finding
                     audit += AuditEntry(finding.file, directive.line, finding.ruleId, Status.APPLIED, directive.reason, directive.expiresOn)
-                }
-            }
-        }
-
-        findingsByFile.forEach { (file, fileFindings) ->
-            val path = projectRoot.resolve(file).normalize()
-            val directives = sourceCache[path.toString()].orEmpty()
-            directives.forEach { directive ->
-                directive.ruleIds.filter { ruleId ->
-                    (ruleId == "ALL" || ruleId in normalizedKnownRuleIds) && fileFindings.none { finding ->
-                        finding.line in directive.line..directive.endLine &&
-                            (ruleId == "ALL" || ruleId == finding.ruleId.uppercase())
-                    }
-                }.forEach { ruleId ->
-                    audit += AuditEntry(file, directive.line, ruleId, Status.STALE, directive.reason, directive.expiresOn)
                 }
             }
         }
