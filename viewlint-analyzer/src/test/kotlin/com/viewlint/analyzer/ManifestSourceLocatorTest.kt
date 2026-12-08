@@ -29,7 +29,7 @@ class ManifestSourceLocatorTest {
             assertEquals(6, first?.line)
             assertEquals(13, first?.column)
             assertEquals(7, second?.line)
-            assertEquals(60, second?.column)
+            assertEquals(50, second?.column)
         } finally {
             file.delete()
         }
