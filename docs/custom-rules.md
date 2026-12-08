@@ -4,12 +4,12 @@ ViewLint supports third-party static analysis rules through the public `:viewlin
 
 ## 1. Depend on the API
 
-Use the published API artifact matching the SPI version documented by the release. The plugin release version and API version are independent; ViewLint's M13 development line documents SPI version 1.3.0. The 1.3 additions are backward-compatible source-coordinate metadata; existing finding constructors remain unchanged.
+Use the published API artifact matching the ViewLint release version. The M13 development line reports custom-rule SPI version 1.3.0; the SPI version is independent from the Maven artifact version. The 1.3 additions are backward-compatible source-coordinate metadata; existing finding constructors remain unchanged.
 
 ```kotlin
 dependencies {
-    compileOnly("io.github.dev-vikas-soni:viewlint-api:1.3.0")
-    testImplementation("io.github.dev-vikas-soni:viewlint-api:1.3.0")
+    compileOnly("io.github.dev-vikas-soni:viewlint-api:2.0.0")
+    testImplementation("io.github.dev-vikas-soni:viewlint-api:2.0.0")
 }
 ```
 
