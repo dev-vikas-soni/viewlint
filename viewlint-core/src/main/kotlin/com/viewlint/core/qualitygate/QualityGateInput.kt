@@ -19,7 +19,8 @@ data class QualityGateInput(
 )
 
 object QualityGateInputAdapter {
-    const val CURRENT_SCHEMA_VERSION = "1.0"
+    const val CURRENT_SCHEMA_VERSION = "1.1"
+    private val SUPPORTED_SCHEMA_VERSIONS = setOf("1.0", CURRENT_SCHEMA_VERSION)
 
     fun toJson(input: QualityGateInput): String {
         val root = JSONObject()
@@ -148,7 +149,7 @@ object QualityGateInputAdapter {
         }
 
         val schemaVersion = root.optString("schemaVersion")
-        if (schemaVersion.isBlank() || schemaVersion != CURRENT_SCHEMA_VERSION) {
+        if (schemaVersion.isBlank() || schemaVersion !in SUPPORTED_SCHEMA_VERSIONS) {
             throw IllegalArgumentException("Viewlint quality-gate input is malformed: unsupported schemaVersion '$schemaVersion'.")
         }
 
