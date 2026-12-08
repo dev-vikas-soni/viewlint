@@ -128,7 +128,7 @@ object SarifReportWriter {
             "{ \"configuration\": \"${escapeJson(item.configuration)}\", \"state\": \"${item.state}\", \"scenarioIds\": [${item.scenarioIds.joinToString(", ") { id -> "\" ${escapeJson(id)}\"".trim() }}] }"
         })
         sb.append("], \"suppressedFindingCount\": ${report.suppressedFindings.size}, \"suppressionAudit\": [")
-        sb.append(report.suppressionAudit.joinToString(", ") { entry -> "\"\${escapeJson(entry)}\"" })
+        sb.append(report.suppressionAudit.joinToString(", ") { entry -> "\"${escapeJson(entry)}\"" })
         sb.append("], ")
         val delta = data.riskDelta
         if (delta == null) sb.append("\"riskDelta\": null },\n")
