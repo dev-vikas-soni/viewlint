@@ -22,6 +22,9 @@ class CompatibilityMatrixIntegrationTest {
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
 
@@ -67,6 +70,9 @@ class CompatibilityMatrixIntegrationTest {
                 """
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    problemsApiEnabled = false
                 }
                 """.trimIndent()
             )
@@ -127,6 +133,9 @@ class CompatibilityMatrixIntegrationTest {
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
             File(appDir, "src/main/AndroidManifest.xml").apply {
@@ -148,6 +157,9 @@ class CompatibilityMatrixIntegrationTest {
                 """
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    problemsApiEnabled = false
                 }
                 """.trimIndent()
             )
