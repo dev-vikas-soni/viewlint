@@ -22,9 +22,8 @@ class SuppressionReportingTest {
             file = "src/main/kotlin/Screen.kt",
             evidence = "fun Screen()",
             remediation = "Review the adaptive layout.",
-            line = 24,
-            column = 5
-        )
+            line = 24
+        ).withSourceLocation(column = 5)
         val report = ViewlintReport(
             metadata = ViewlintReportMetadata(
                 generatedAt = "2026-12-08T00:00:00Z",
