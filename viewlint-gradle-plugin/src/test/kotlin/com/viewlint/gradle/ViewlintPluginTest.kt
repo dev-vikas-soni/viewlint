@@ -1051,7 +1051,7 @@ class ViewlintPluginTest {
             val json = File(projectDir, "build/reports/viewlint/viewlint-report.json").readText()
             val html = File(projectDir, "build/reports/viewlint/viewlint-report.html").readText()
             val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif").readText()
-            assertTrue(json, json.contains("\"suppressedCount\": 1"))
+            assertTrue(json, json.contains("\"suppressedCount\": 2"))
             assertTrue(json, json.contains("\"suppressedFindings\""))
             assertTrue(json, json.contains("Legacy child sizing pending redesign"))
             assertTrue(json, json.contains("Legacy orientation migration"))
