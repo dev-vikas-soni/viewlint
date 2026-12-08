@@ -48,3 +48,14 @@ internal object ManifestSourceLocator {
         )
     }.getOrNull()
 }
+
+internal fun com.viewlint.api.ViewlintFinding.withManifestSourceLocation(
+    location: ManifestSourceLocator.Location?
+): com.viewlint.api.ViewlintFinding {
+    if (location == null) return this
+    return copy(line = location.line).withSourceLocation(
+        column = location.column,
+        endLine = location.endLine,
+        endColumn = location.endColumn
+    )
+}
