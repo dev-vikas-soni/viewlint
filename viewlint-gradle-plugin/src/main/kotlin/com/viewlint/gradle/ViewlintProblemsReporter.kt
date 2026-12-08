@@ -38,7 +38,7 @@ internal class ViewlintProblemsReporter(problems: Problems) {
         findings.forEach { finding ->
             val sourcePath = projectRoot.resolve(finding.file).normalize().toString()
             val action = Action<ProblemSpec> { spec ->
-                spec.contextualLabel("${finding.ruleId} in ${finding.file}")
+                spec.contextualLabel("${finding.severity.name}: ${finding.ruleId} in ${finding.file}")
                     .details(finding.message)
                     .solution(finding.remediation)
                     .documentedAt("https://github.com/dev-vikas-soni/viewlint/tree/main/docs/rules")
