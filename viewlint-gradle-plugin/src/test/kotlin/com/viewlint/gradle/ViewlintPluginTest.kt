@@ -683,7 +683,6 @@ class ViewlintPluginTest {
                     runOnCheck = false
                     reportFormats = listOf("json")
                     outputDir = "custom/reports"
-                    outputDir = layout.buildDirectory.dir("custom/reports")
                     failOn = "NEVER"
                 }
                 """.trimIndent()
@@ -717,6 +716,46 @@ class ViewlintPluginTest {
         }
     }
 
+    @Test
+    fun outputDirAcceptsProviderBackedBuildDirectory() {
+        val projectDir = Files.createTempDirectory("viewlint-provider-output-test").toFile()
+
+        try {
+            File(projectDir, "settings.gradle.kts").writeText(
+                """rootProject.name = "viewlint-provider-output-fixture"""
+            )
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+
+                viewlint {
+                    reportFormats = listOf("json")
+                    outputDir = layout.buildDirectory.dir("custom/reports")
+                }
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue("Provider-valued outputDir should configure successfully:\\n${result.output}", result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(
+                "Provider-valued outputDir should be honored",
+                File(projectDir, "build/custom/reports/viewlint-report.json").isFile
+            )
+            assertTrue(
+                "Default output directory should remain unused",
+                !File(projectDir, "build/reports/viewlint/viewlint-report.json").exists()
+            )
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
     @Test
     fun `analysis artifact is independent of checkout absolute path`() {
         val firstProject = Files.createTempDirectory("viewlint-relocation-one").toFile()
