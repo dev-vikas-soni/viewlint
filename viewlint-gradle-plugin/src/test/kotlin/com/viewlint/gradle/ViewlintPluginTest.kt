@@ -972,8 +972,9 @@ class ViewlintPluginTest {
                 .build()
 
             assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
-            assertTrue(result.output, result.output.contains("FF001"))
-            assertTrue(File(projectDir, "build/reports/viewlint/viewlint-report.sarif").isFile)
+            val sarif = File(projectDir, "build/reports/viewlint/viewlint-report.sarif")
+            assertTrue(sarif.isFile)
+            assertTrue(sarif.readText().contains("FF001"))
         } finally {
             projectDir.deleteRecursively()
         }
