@@ -64,7 +64,7 @@ class QualityGateInputAdapterTest {
         val json = QualityGateInputAdapter.toJson(input)
         val deserialized = QualityGateInputAdapter.fromJson(json)
 
-        assertEquals("1.0", deserialized.schemaVersion)
+        assertEquals("1.1", deserialized.schemaVersion)
         assertEquals("debug", deserialized.variantName)
         assertEquals(1, deserialized.findings.size)
         assertEquals("FF001", deserialized.findings[0].ruleId)
@@ -107,7 +107,7 @@ class QualityGateInputAdapterTest {
 
     @Test
     fun `fromJson continues to accept legacy 1_0 gate artifacts`() {
-        val legacyJson = QualityGateInputAdapter.toJson(sampleInput().copy(schemaVersion = "1.0"))
+        val legacyJson = QualityGateInputAdapter.toJson(QualityGateInput(variantName = "debug", findings = listOf(finding), score = score, config = config).copy(schemaVersion = "1.0"))
         val parsed = QualityGateInputAdapter.fromJson(legacyJson)
         assertEquals("1.0", parsed.schemaVersion)
     }
