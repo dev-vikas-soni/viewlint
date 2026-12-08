@@ -196,14 +196,14 @@ object ViewlintSuppressionProcessor {
 
     private fun parseXml(source: String): List<Directive> {
         val withoutComments = Regex("(?s)<!--.*?-->").replace(source) { match ->
-            match.value.map { if (it == '\\n') '\\n' else ' ' }.joinToString("")
+            match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
         }
         val token = Regex("<(/?)([A-Za-z_][A-Za-z0-9_.:-]*)([^<>]*?)>")
         data class OpenTag(val name: String, val startLine: Int, val ids: Set<String>, val reason: String?, val expires: String?)
         val stack = mutableListOf<OpenTag>()
         val result = mutableListOf<Directive>()
         token.findAll(withoutComments).forEach { match ->
-            val line = withoutComments.substring(0, match.range.first).count { it == '\\n' } + 1
+            val line = withoutComments.substring(0, match.range.first).count { it == '\n' } + 1
             val closing = match.groupValues[1] == "/"
             val name = match.groupValues[2]
             val attributes = match.groupValues[3]
