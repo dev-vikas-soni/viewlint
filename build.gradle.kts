@@ -234,7 +234,7 @@ subprojects {
 
                 val signingKey = project.providers.gradleProperty("signingInMemoryKey")
                     .orElse(project.providers.environmentVariable("SIGNING_KEY"))
-                val signingPassword = providers.gradleProperty("signingInMemoryKeyPassword")
+                val signingPassword = project.providers.gradleProperty("signingInMemoryKeyPassword")
                     .orElse(project.providers.environmentVariable("SIGNING_PASSWORD"))
 
                 val mavenPublications = extensions
@@ -270,7 +270,7 @@ tasks.register("verifyMavenCentralPublication") {
         val missing = mutableListOf<String>()
         m15PublishedModules.forEach { moduleName ->
             val moduleDir = rootProject.layout.buildDirectory.dir("maven-central-staging/$moduleName").get().asFile
-            val artifactDir = moduleDir.resolve("io/github/dev-vikas-soni/$moduleName/$version")
+            val artifactDir = moduleDir.resolve("io/github/dev-vikas-soni/$moduleName/${rootProject.version}")
             val baseName = "$moduleName-${rootProject.version}"
             val requiredFiles = listOf(
                 "$baseName.pom",
