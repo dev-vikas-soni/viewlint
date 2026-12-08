@@ -19,7 +19,7 @@ internal object ManifestSourceLocator {
     ): Location? = runCatching {
         if (!file.isFile || elementIndex < 0) return@runCatching null
         val source = Files.readString(file.toPath())
-        val searchableSource = Regex("""(?s)<!--.*?-->|<!\\[CDATA\\[.*?]]>""").replace(source) { match ->
+        val searchableSource = Regex("""(?s)<!--.*?-->|<!\[CDATA\[.*?]]>""").replace(source) { match ->
             match.value.map { if (it == '\n') '\n' else ' ' }.joinToString("")
         }
         val tagPattern = Regex(
