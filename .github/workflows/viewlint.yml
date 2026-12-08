@@ -78,6 +78,20 @@ jobs:
           VIEWLINT_BENCHMARK_COMMIT: ${{ github.event.pull_request.head.sha || github.sha }}
         run: ./gradlew check viewlint
 
+      - name: Run M11 100-module Gradle task parallelism benchmark
+        env:
+          VIEWLINT_GRADLE_SCALE_BENCHMARK: '1'
+        run: ./gradlew :viewlint-gradle-plugin:test --tests com.viewlint.gradle.GradleTaskScaleBenchmarkTest --rerun-tasks
+
+      - name: Upload M11 Gradle task benchmark report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: m11-gradle-task-scale-jdk-${{ matrix['java-version'] }}
+          path: viewlint-gradle-plugin/build/reports/viewlint/m11-gradle-task-scale.json
+          if-no-files-found: ignore
+          retention-days: 30
+
       - name: Print M1 analyzer benchmark report
         if: always()
         run: |
