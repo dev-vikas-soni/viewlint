@@ -98,7 +98,10 @@ object SarifReportWriter {
             sb.append("                \"artifactLocation\": {\n")
             sb.append("                  \"uri\": \"${escapeJson(relativePath)}\"\n")
             sb.append("                },\n")
-            sb.append("                \"region\": { \"startLine\": ${finding.line.coerceAtLeast(1)} }\n")
+            sb.append("                \"region\": { \"startLine\": ${finding.line.coerceAtLeast(1)}, \"startColumn\": ${finding.column.coerceAtLeast(1)}")
+            finding.endLine?.let { sb.append(", \"endLine\": ${it.coerceAtLeast(finding.line)}") }
+            finding.endColumn?.let { sb.append(", \"endColumn\": ${it.coerceAtLeast(1)}") }
+            sb.append(" }\n")
             sb.append("              }\n")
             sb.append("            }\n")
             sb.append("          ]\n")
