@@ -45,6 +45,20 @@ class DimensionResourceIndexTest {
         } finally { root.deleteRecursively() }
     }
 
+
+    @Test fun `does not treat unsupported qualified overrides as default resources`() {
+        val root = Files.createTempDirectory("viewlint-dimens-unsupported-qualifier").toFile()
+        try {
+            write(root, "values/dimens.xml", """<resources><dimen name="panel">320dp</dimen></resources>""")
+            write(root, "values-night/dimens.xml", """<resources><dimen name="panel">480dp</dimen></resources>""")
+            val index = DimensionResourceIndex.fromFiles(
+                listOf(File(root, "values/dimens.xml"), File(root, "values-night/dimens.xml"))
+            )
+            assertEquals(DimensionResourceIndex.Status.UNSUPPORTED_VALUE, index.resolve("panel").status)
+            assertNull(index.resolve("panel").valueDp)
+        } finally { root.deleteRecursively() }
+    }
+
     private fun write(root: File, relative: String, content: String) {
         File(root, relative).apply { parentFile.mkdirs(); writeText(content) }
     }
