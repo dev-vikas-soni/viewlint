@@ -137,7 +137,7 @@ object ViewlintSuppressionProcessor {
     private fun parseKotlin(source: String): List<Directive> {
         val lines = source.lines()
         val result = mutableListOf<Directive>()
-        val fileAnnotations = Regex("@file:Suppress\s*\\(([^)]*)\\)")
+        val fileAnnotations = Regex("""@file:Suppress\s*\(([^)]*)\)""")
         fileAnnotations.findAll(source).forEach { match ->
             val ids = parseIds(match.groupValues[1])
             val annotationLine = source.substring(0, match.range.first).count { it == '\n' } + 1
@@ -146,7 +146,7 @@ object ViewlintSuppressionProcessor {
             if (ids.isNotEmpty()) result += Directive(1, lines.size.coerceAtLeast(1), ids, metadata.first, metadata.second)
         }
 
-        val annotation = Regex("^\s*@Suppress\s*\\(([^)]*)\\)")
+        val annotation = Regex("""^\s*@Suppress\s*\(([^)]*)\)""")
         lines.forEachIndexed { index, line ->
             val match = annotation.find(line) ?: return@forEachIndexed
             val ids = parseIds(match.groupValues[1])
