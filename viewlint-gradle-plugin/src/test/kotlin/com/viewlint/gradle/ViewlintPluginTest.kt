@@ -1022,6 +1022,25 @@ class ViewlintPluginTest {
                 """.trimIndent()
             )
 
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+                    xmlns:tools="http://schemas.android.com/tools"
+                    xmlns:viewlint="https://viewlint.dev/schema">
+                    <application>
+                        <activity
+                            android:name=".MainActivity"
+                            tools:ignore="FF001"
+                            viewlint:reason="Legacy orientation migration"
+                            viewlint:expires="2027-03-31"
+                            android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
             val result = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
@@ -1038,6 +1057,7 @@ class ViewlintPluginTest {
             assertTrue(html, html.contains("Suppression audit"))
             assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
             assertTrue(sarif, sarif.contains("FF004"))
+            assertTrue(sarif, sarif.contains("FF001"))
         } finally {
             projectDir.deleteRecursively()
         }
