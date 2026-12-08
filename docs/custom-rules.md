@@ -117,6 +117,27 @@ return listOf(
 
 Columns and end coordinates improve SARIF and Gradle Problems API locations. If a rule only knows the line, keep using the original constructor and omit the optional source metadata.
 
+
+### Verified SARIF fixes
+
+A custom rule may attach a verified single-file text edit. Coordinates are 1-based and the end position is exclusive:
+
+```kotlin
+finding.withFix(
+    ViewlintFix(
+        description = "Remove the fixed orientation declaration.",
+        file = "src/main/AndroidManifest.xml",
+        startLine = 18,
+        startColumn = 9,
+        endLine = 18,
+        endColumn = 43,
+        replacement = ""
+    )
+)
+```
+
+ViewLint serializes this as a SARIF 2.1.0 `fixes` entry. Only emit a fix when the exact replacement is safe and complete; do not infer edits from a diagnostic message.
+
 ## Security
 
 Custom rules are executable JVM code loaded into the Gradle build process. Only depend on trusted artifacts and repositories. Review third-party rule code as you would any other build plugin.
