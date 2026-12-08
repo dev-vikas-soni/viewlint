@@ -40,7 +40,7 @@ object ViewlintBaseline {
         )
         return baselineSignatures.any { signature ->
             val normalizedSignature = signature.replace('\\', '/')
-            legacySuffixes.any(normalizedSignature::endsWith)
+            legacySuffixes.any { suffix -> normalizedSignature.endsWith(suffix) }
         }
     }
 
