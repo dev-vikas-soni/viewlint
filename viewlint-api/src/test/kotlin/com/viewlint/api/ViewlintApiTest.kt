@@ -11,9 +11,11 @@ class ViewlintApiTest {
 
     @Test
     fun `ViewlintApiVersion checks version compatibility correctly`() {
+        assertTrue(ViewlintApiVersion.isCompatible("1.3.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.2.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.0.0"))
         assertTrue(ViewlintApiVersion.isCompatible("1.1"))
+        assertFalse(ViewlintApiVersion.isCompatible("1.4.0"))
         assertFalse(ViewlintApiVersion.isCompatible("2.0.0"))
         assertFalse(ViewlintApiVersion.isCompatible(""))
     }
