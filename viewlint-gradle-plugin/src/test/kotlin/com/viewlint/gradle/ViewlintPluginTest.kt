@@ -1054,6 +1054,7 @@ class ViewlintPluginTest {
             assertTrue(json, json.contains("\"suppressedCount\": 1"))
             assertTrue(json, json.contains("\"suppressedFindings\""))
             assertTrue(json, json.contains("Legacy child sizing pending redesign"))
+            assertTrue(json, json.contains("Legacy orientation migration"))
             assertTrue(html, html.contains("Suppression audit"))
             assertTrue(sarif, sarif.contains("\"status\": \"accepted\""))
             assertTrue(sarif, sarif.contains("FF004"))
