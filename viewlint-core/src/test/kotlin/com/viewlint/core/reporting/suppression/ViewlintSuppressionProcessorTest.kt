@@ -125,4 +125,29 @@ class ViewlintSuppressionProcessorTest {
             root.toFile().deleteRecursively()
         }
     }
+
+    @Test
+    fun `stale suppressions are reported even when the file has no findings`() {
+        val root = Files.createTempDirectory("viewlint-suppression")
+        try {
+            val source = root.resolve("Screen.kt")
+            Files.writeString(source, """
+                @Suppress("FF001")
+                fun Screen() {}
+            """.trimIndent())
+            val result = ViewlintSuppressionProcessor.apply(
+                findings = emptyList(),
+                projectRoot = root,
+                knownRuleIds = setOf("FF001"),
+                sourceFiles = listOf(source),
+                today = LocalDate.of(2026, 12, 8)
+            )
+            assertTrue(result.activeFindings.isEmpty())
+            assertTrue(result.suppressedFindings.isEmpty())
+            assertTrue(result.audit.any { it.ruleId == "FF001" && it.status == ViewlintSuppressionProcessor.Status.STALE })
+        } finally {
+            root.toFile().deleteRecursively()
+        }
+    }
+
 }
