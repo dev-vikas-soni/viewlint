@@ -309,8 +309,9 @@ object ViewlintSuppressionProcessor {
             } else {
                 val ids = Regex("""tools:ignore\s*=\s*["']([^"']+)["']""")
                     .find(attributes)?.groupValues?.get(1)?.let(::parseIds).orEmpty()
-                val reason = Regex("""viewlint:reason\s*=\s*["']([^"']*)["']""")
-                    .find(attributes)?.groupValues?.get(1)
+                val reasonMatch = Regex("""viewlint:reason\s*=\s*"([^"]*)"|viewlint:reason\s*=\s*'([^']*)'""")
+                    .find(attributes)
+                val reason = reasonMatch?.let { it.groupValues[1].ifEmpty { it.groupValues[2] } }
                 val expires = Regex("""viewlint:expires\s*=\s*["']([^"']*)["']""")
                     .find(attributes)?.groupValues?.get(1)
                 val open = OpenTag(name, line, ids, reason, expires)
