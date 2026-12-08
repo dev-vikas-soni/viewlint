@@ -129,7 +129,8 @@ object QualityGateInputAdapter {
             evidence = fObj.optString("evidence", ""),
             remediation = fObj.optString("remediation", ""),
             priority = prio,
-            line = fObj.optInt("line", 1),
+            line = fObj.optInt("line", 1)
+        ).withSourceLocation(
             column = fObj.optInt("column", 1),
             endLine = fObj.optInt("endLine", -1).takeIf { it > 0 },
             endColumn = fObj.optInt("endColumn", -1).takeIf { it > 0 }
