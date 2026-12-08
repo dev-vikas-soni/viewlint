@@ -192,7 +192,36 @@ abstract class ViewlintRuntimeTask : DefaultTask() {
                     "selectionScore" to scenario.requestedScenario.selectionScore,
                     "selectionReasons" to scenario.requestedScenario.selectionReasons,
                     "observations" to scenario.observations.map { mapOf("type" to it.type.name, "source" to it.source, "name" to it.name, "payload" to it.payload) },
-                    "primaryFailure" to scenario.primaryFailure)
+                    "primaryFailure" to scenario.primaryFailure,
+                    "diagnostics" to buildList {
+                        when (scenario.state) {
+                            ExecutionState.UNSUPPORTED -> add(mapOf(
+                                "code" to "SCENARIO_UNSUPPORTED",
+                                "severity" to "WARNING",
+                                "message" to (scenario.message ?: "No registered driver supports this scenario."),
+                                "remediation" to "Register a ScenarioDriver provider whose supportFor method accepts this scenario and target."
+                            ))
+                            ExecutionState.TIMED_OUT -> add(mapOf(
+                                "code" to "SCENARIO_TIMED_OUT",
+                                "severity" to "ERROR",
+                                "message" to (scenario.message ?: "The scenario exceeded its deadline."),
+                                "remediation" to "Inspect driver logs and reduce expensive operations or increase the scenario timeout."
+                            ))
+                            ExecutionState.CANCELLED -> add(mapOf(
+                                "code" to "SCENARIO_CANCELLED",
+                                "severity" to "INFO",
+                                "message" to (scenario.message ?: "Scenario execution was cancelled."),
+                                "remediation" to "Rerun the selected scenario set when cancellation is no longer requested."
+                            ))
+                            ExecutionState.FAILED -> add(mapOf(
+                                "code" to "SCENARIO_FAILED",
+                                "severity" to "ERROR",
+                                "message" to (scenario.message ?: "The scenario driver reported a failure."),
+                                "remediation" to "Inspect primaryFailure, driver logs, and recorded assertions for the first failing condition."
+                            ))
+                            else -> Unit
+                        }
+                    })
             },
             "cleanupDiagnostics" to cleanupDiagnostics.map { mapOf("command" to it.command, "message" to it.message) },
             "visualEvidence" to visualEvidenceSummaries,
