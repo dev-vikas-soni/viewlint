@@ -142,6 +142,24 @@ object JsonReportWriter {
         }
         sb.append("    }\n")
         sb.append("  },\n")
+        sb.append("  \"suppressionSummary\": {\n")
+        sb.append("    \"suppressedCount\": ${report.suppressedFindings.size},\n")
+        sb.append("    \"auditEntryCount\": ${report.suppressionAudit.size}\n")
+        sb.append("  },\n")
+        sb.append("  \"suppressedFindings\": [\n")
+        report.suppressedFindings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence })).forEachIndexed { index, finding ->
+            sb.append("    {\"ruleId\": \"${escapeJson(finding.ruleId)}\", \"file\": \"${escapeJson(finding.file)}\", \"line\": ${finding.line}, \"evidence\": \"${escapeJson(finding.evidence)}\"}")
+            if (index < report.suppressedFindings.size - 1) sb.append(",")
+            sb.append("\n")
+        }
+        sb.append("  ],\n")
+        sb.append("  \"suppressionAudit\": [\n")
+        report.suppressionAudit.forEachIndexed { index, entry ->
+            sb.append("    \"${escapeJson(entry)}\"")
+            if (index < report.suppressionAudit.size - 1) sb.append(",")
+            sb.append("\n")
+        }
+        sb.append("  ],\n")
         sb.append("  \"findings\": [\n")
         val sortedFindings = report.findings.sortedWith(compareBy({ it.ruleId }, { it.file }, { it.evidence }))
         sortedFindings.forEachIndexed { index, finding ->
