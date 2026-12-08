@@ -209,6 +209,9 @@ class CompatibilityMatrixIntegrationTest {
                 plugins {
                     id 'io.github.dev-vikas-soni.viewlint'
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
 
