@@ -935,4 +935,48 @@ class ViewlintPluginTest {
         }
     }
 
+
+    @Test
+    fun `falls back cleanly when Gradle Problems reporter accessor is unavailable`() {
+        val projectDir = Files.createTempDirectory("viewlint-problems-fallback").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-problems-fallback"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json", "sarif")
+                    problemsApiEnabled = true
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withGradleVersion("8.9")
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(result.output, result.output.contains("FF001"))
+            assertTrue(File(projectDir, "build/reports/viewlint/viewlint-report.sarif").isFile)
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
