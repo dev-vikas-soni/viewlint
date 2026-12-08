@@ -198,7 +198,11 @@ open class ViewlintExtension @Inject constructor(
 }
 
 @DisableCachingByDefault(because = "Audits project source files and manifests for adaptive risks.")
-abstract class ViewlintTask @Inject constructor(private val problems: Problems) : DefaultTask() {
+abstract class ViewlintTask : DefaultTask() {
+
+    /** Gradle injects this service at task execution without retaining it in configuration-cache state. */
+    @get:Inject
+    abstract val problems: Problems
 
     // The project root is used as a location for discovery and path relativization,
     // not as a Gradle input directory: declaring the whole project root would make
