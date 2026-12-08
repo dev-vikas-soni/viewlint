@@ -890,4 +890,49 @@ class ViewlintPluginTest {
         }
     }
 
+
+    @Test
+    fun `publishes structured source linked Gradle problems when reporter API is available`() {
+        val projectDir = Files.createTempDirectory("viewlint-problems-api").toFile()
+        try {
+            File(projectDir, "settings.gradle.kts").writeText("""rootProject.name = "viewlint-problems-api"""")
+            File(projectDir, "build.gradle.kts").writeText(
+                """
+                plugins {
+                    id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    reportFormats = listOf("json")
+                    problemsApiEnabled = true
+                }
+                """.trimIndent()
+            )
+            val manifest = File(projectDir, "src/main/AndroidManifest.xml")
+            manifest.parentFile.mkdirs()
+            manifest.writeText(
+                """
+                <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+                    <application>
+                        <activity android:name=".MainActivity" android:screenOrientation="portrait" />
+                    </application>
+                </manifest>
+                """.trimIndent()
+            )
+
+            val result = GradleRunner.create()
+                .withProjectDir(projectDir)
+                .withPluginClasspath()
+                .withArguments("viewlintReport", "--warning-mode=all", "--stacktrace")
+                .build()
+
+            assertTrue(result.output, result.output.contains("BUILD SUCCESSFUL"))
+            assertTrue(result.output, result.output.contains("FF001"))
+            val problemsReport = File(projectDir, "build/reports/problems/problems-report.html")
+            assertTrue("Gradle Problems report should contain the structured ViewLint finding", problemsReport.isFile)
+            assertTrue(problemsReport.readText().contains("FF001"))
+        } finally {
+            projectDir.deleteRecursively()
+        }
+    }
+
 }
