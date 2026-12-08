@@ -1024,7 +1024,11 @@ class ViewlintPlugin : Plugin<Project> {
             task.variantBuildType.convention("")
             task.variantProductFlavors.convention(emptyList())
             task.sourceManifestPaths.convention(emptyList())
-            task.baselineFiles.from(extension.baselineFileProperty)
+            task.baselineFiles.from(
+                extension.baselineFileProperty
+                    .map { baseline -> listOf(baseline.asFile) }
+                    .orElse(emptyList())
+            )
             task.ruleClasspath.from(viewlintRulesConfig)
             task.customRulesEnabled.set(extension.customRules.enabled)
             task.disabledRuleIds.set(extension.customRules.disabledRules)
