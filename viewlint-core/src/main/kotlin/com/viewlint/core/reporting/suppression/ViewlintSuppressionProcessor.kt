@@ -85,7 +85,7 @@ object ViewlintSuppressionProcessor {
         }
 
         fun relativePath(path: String): String =
-            root.relativize(Path.of(path)).toString().replace('\\\\', '/')
+            root.relativize(Path.of(path)).toString().replace('\\', '/')
 
         sourceCache.forEach { (path, directives) ->
             val file = relativePath(path)
