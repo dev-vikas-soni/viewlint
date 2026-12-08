@@ -23,11 +23,8 @@ class QualityGateInputAdapterTest {
         evidence = "android:screenOrientation=\"portrait\"",
         remediation = "Remove orientation restriction.",
         priority = Priority.HIGH,
-        line = 12,
-        column = 7,
-        endLine = 12,
-        endColumn = 42
-    )
+        line = 12
+    ).withSourceLocation(column = 7, endLine = 12, endColumn = 42)
 
     private val score = AdaptiveUiScore(
         overallScore = 85,
