@@ -643,7 +643,7 @@ class ViewlintPluginTest {
             )
 
             val baseline = File(projectDir, "config/viewlint-baseline.txt")
-            GradleRunner.create()
+            val reportResult = GradleRunner.create()
                 .withProjectDir(projectDir)
                 .withPluginClasspath()
                 .withArguments("viewlintReport", "--stacktrace")
@@ -653,6 +653,8 @@ class ViewlintPluginTest {
                 "A report-only run must not create or mutate the baseline",
                 !baseline.exists()
             )
+            val report = File(projectDir, "build/reports/viewlint/viewlint-report.json")
+            assertTrue("Expected report to include FF001. Output:\n${reportResult.output}", report.isFile && report.readText().contains("FF001"))
 
             val baselineResult = GradleRunner.create()
                 .withProjectDir(projectDir)
@@ -664,10 +666,9 @@ class ViewlintPluginTest {
                 "Expected explicit baseline task to execute:\\n${baselineResult.output}",
                 baseline.exists()
             )
-            assertTrue(
-                "Expected baseline to contain the FF001 finding",
-                baseline.readText().contains("FF001")
-            )
+            val baselineLines = baseline.readLines().filter { it.isNotBlank() }
+            assertTrue("Expected the version 2 baseline header", baselineLines.firstOrNull() == "# viewlint-baseline v2")
+            assertTrue("Expected a SHA-256 fingerprint for the FF001 report finding", baselineLines.drop(1).any { it.matches(Regex("[a-f0-9]{64}")) })
         } finally {
             projectDir.deleteRecursively()
         }
