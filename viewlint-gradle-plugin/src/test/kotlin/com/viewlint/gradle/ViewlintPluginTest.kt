@@ -23,6 +23,9 @@ class ViewlintPluginTest {
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
                 }
+                viewlint {
+                    problemsApiEnabled = false
+                }
                 """.trimIndent()
             )
 
@@ -564,6 +567,9 @@ class ViewlintPluginTest {
                 """
                 plugins {
                     id("io.github.dev-vikas-soni.viewlint")
+                }
+                viewlint {
+                    problemsApiEnabled = false
                 }
                 """.trimIndent()
             )
