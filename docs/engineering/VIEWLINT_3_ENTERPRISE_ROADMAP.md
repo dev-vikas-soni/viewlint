@@ -237,3 +237,19 @@ Not yet complete: real AGP application/library TestKit integration, complete inp
 6. M11-E: benchmark Worker API and adopt only if it wins or is needed for isolation.
 
 This order intentionally places correctness before caching and profiling before parallelism changes.
+
+
+## 9. M11 closeout work (PR #87)
+
+The follow-up closeout adds the following verification:
+
+- Real AGP 8.13.2 Android library configuration-cache reuse across four build variants.
+- Groovy DSL configuration-cache reuse, in addition to the existing Kotlin DSL coverage.
+- Forced re-execution comparison of the versioned quality-gate semantic artifact.
+- An opt-in 100-module TestKit benchmark comparing Gradle task-level execution with `--parallel` disabled and enabled; CI uploads its JSON result for JDK 17 and 21.
+
+The benchmark deliberately measures Gradle's existing project/task parallelism before introducing Worker API complexity. Worker API adoption remains conditional on profiling evidence of a single-task bottleneck and a separately tested custom-rule isolation strategy.
+
+**Cacheability remains deliberately disabled for the combined analysis/report task.** The current JSON/HTML/SARIF outputs include wall-clock `generatedAt` metadata. The quality-gate semantic artifact is tested for determinism and relocation, but the presentation outputs are not yet deterministic. Do not enable build-cache restoration until semantic analysis and timestamped report generation have separate, correctly declared task boundaries.
+
+PR #87 remains draft until its latest head passes the JDK 17/21 CI matrix and produces the 100-module benchmark artifact. The M11 closeout is not considered accepted solely because the code or unit tests compile.
