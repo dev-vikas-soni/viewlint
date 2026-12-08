@@ -77,7 +77,7 @@ object SarifReportWriter {
                 sb.append("            \"artifactChanges\": [{\n")
                 sb.append("              \"artifactLocation\": { \"uri\": \"${escapeJson(normalizePath(fix.file))}\" },\n")
                 sb.append("              \"replacements\": [{\n")
-                sb.append("                \"deletedRegion\": { \"startLine\": $startLine, \"startColumn\": $startColumn, \"endLine\": $endLine, \"endColumn\": $endColumn },\\n")
+                sb.append("                \"deletedRegion\": { \"startLine\": $startLine, \"startColumn\": $startColumn, \"endLine\": $endLine, \"endColumn\": $endColumn },\n")
                 sb.append("                \"insertedContent\": { \"text\": \"${escapeJson(fix.replacement)}\" }\n")
                 sb.append("              }]\n")
                 sb.append("            }]\n")
