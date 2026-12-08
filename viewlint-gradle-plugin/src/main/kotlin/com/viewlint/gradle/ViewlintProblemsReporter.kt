@@ -86,7 +86,7 @@ internal class ViewlintProblemsReporter(problems: Problems) {
         } ?: error("Gradle legacy ProblemReporter.reporting(Action) is unavailable")
         val legacyAction = Action<ProblemSpec> { spec ->
             spec.id(
-                "viewlint-${finding.ruleId.lowercase().replace('_', '-')}",
+                problemName(finding.ruleId),
                 "${finding.ruleId}: ${finding.title}"
             )
             action.execute(spec)
