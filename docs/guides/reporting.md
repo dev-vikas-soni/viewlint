@@ -86,7 +86,7 @@ Use Android lint's `tools:ignore` attribute on the element to suppress findings 
 
 ### Gradle Problems API
 
-On Gradle versions exposing the Problems reporter accessor (Gradle 8.11 and newer), ViewLint can publish source-linked structured diagnostics to Gradle and IDE tooling. The adapter is capability-detected; older supported Gradle versions retain console and SARIF reporting. Disable the integration with:
+On Gradle versions exposing the Problems reporter accessor (Gradle 8.11 and newer), ViewLint can publish source-linked structured diagnostics to Gradle and IDE tooling. Gradle 8.11–8.12 use the incubating `reporting(Action)` form; Gradle 8.13 and newer use the `ProblemId`-based `report(ProblemId, Action)` API. The adapter detects the available API at runtime; older supported Gradle versions retain console and SARIF reporting. Disable the integration with:
 
 ```kotlin
 viewlint {
@@ -94,5 +94,5 @@ viewlint {
 }
 ```
 
-SARIF remains the portable CI/code-scanning contract. Upload `build/reports/viewlint/viewlint-report.sarif` with the GitHub Code Scanning SARIF upload action or your supported SARIF consumer.
+SARIF remains the portable CI/code-scanning contract. The repository CI uploads `build/reports/viewlint/viewlint-report.sarif` to GitHub Code Scanning for same-repository pull requests; other consumers can use the same file with their supported SARIF upload action.
 
