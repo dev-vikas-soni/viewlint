@@ -139,11 +139,12 @@ tasks.register("viewlint") {
 
         // ViewlintReport has three additive M9 inputs (configuration evidence,
         // potential configurations, and optional baseline findings).
-        val constructor = reportClass.constructors.first { it.parameterCount == 11 }
+        val constructor = reportClass.constructors.first { it.parameterCount == 13 }
         val report = constructor.newInstance(
             metadata, summary, findings,
             null, null, null, null, null,
-            emptyList<Any>(), emptyList<String>(), null
+            emptyList<Any>(), emptyList<String>(), null,
+            emptyList<Any>(), emptyList<String>()
         )
 
         buildReportsDir.mkdirs()
