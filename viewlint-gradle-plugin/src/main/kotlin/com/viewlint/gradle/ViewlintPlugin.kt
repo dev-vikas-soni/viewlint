@@ -838,6 +838,56 @@ abstract class ViewlintBaselineTask : DefaultTask() {
 }
 
 
+@DisableCachingByDefault(because = "Reports baseline differences and may fail according to the selected verification mode.")
+abstract class ViewlintBaselineDiffTask : DefaultTask() {
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val qualityGateInputFile: RegularFileProperty
+
+    @get:Optional
+    @get:InputFile
+    @get:PathSensitive(RELATIVE)
+    abstract val baselineFile: RegularFileProperty
+
+    @get:Input
+    abstract val variantName: Property<String>
+
+    @get:Input
+    abstract val failOnNewFindings: Property<Boolean>
+
+    @TaskAction
+    fun compare() {
+        val inputFile = qualityGateInputFile.get().asFile
+        if (!inputFile.isFile) {
+            throw GradleException("Viewlint analysis input is missing: ${inputFile.absolutePath}")
+        }
+        val baseline = baselineFile.orNull?.asFile
+            ?: throw GradleException("No ViewLint baseline is configured. Set viewlint.baselineFile and run viewlintBaseline first.")
+        if (!baseline.isFile) {
+            throw GradleException("ViewLint baseline does not exist: ${baseline.absolutePath}. Run viewlintBaseline first.")
+        }
+        val input = try {
+            QualityGateInputAdapter.fromJson(inputFile.readText())
+        } catch (exception: Exception) {
+            throw GradleException("Cannot compare malformed ViewLint analysis input: ${exception.message}", exception)
+        }
+        val comparison = RegressionAnalyzer.compare(input.findings, ViewlintBaseline.loadBaseline(baseline))
+        println("ViewLint baseline diff [${variantName.get()}]")
+        println("  Existing: ${comparison.unchangedCount}")
+        println("  New:      ${comparison.newCount}")
+        println("  Resolved: ${comparison.resolvedCount}")
+        comparison.newFindings.forEach { finding ->
+            println("  NEW ${finding.ruleId} ${finding.file}:${finding.line} — ${finding.title}")
+        }
+        if (failOnNewFindings.get() && comparison.newCount > 0) {
+            throw GradleException(
+                "ViewLint baseline verification failed for '${variantName.get()}': ${comparison.newCount} new finding(s). Review viewlintBaselineDiff and update the baseline only after reviewing the changes."
+            )
+        }
+    }
+}
+
+
 @CacheableTask
 abstract class ViewlintQualityGateTask : DefaultTask() {
 
