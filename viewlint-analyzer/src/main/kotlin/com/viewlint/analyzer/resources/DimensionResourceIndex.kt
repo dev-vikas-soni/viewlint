@@ -87,7 +87,7 @@ class DimensionResourceIndex private constructor(
             return resolved.copy(
                 resourceName = name,
                 selectedQualifier = best.qualifier.raw.ifBlank { null },
-                chain = listOf(name) + resolved.chain
+                chain = resolved.chain
             )
         }
         val dp = DP_VALUE.matchEntire(value)?.groupValues?.get(1)?.toDoubleOrNull()
