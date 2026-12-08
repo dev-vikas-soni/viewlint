@@ -2,7 +2,7 @@
 
 **Current published release: 2.0.0.** This hub documents the published plugin and clearly identifies optional workflows that require developer-controlled emulator infrastructure. See the [changelog](../CHANGELOG.md) and [product roadmap](../ROADMAP.md) for release history and future priorities.
 
-## Start here
+## Start here\n- [Published consumer smoke test](../samples/consumer-smoke/README.md) — verify plugin resolution and reports from a clean Gradle consumer.
 - [Complete user manual](getting-started/USER_MANUAL.md) — end-to-end guide, from installation through CI and troubleshooting.
 - [Install ViewLint 2.0.0](getting-started/installation.md)
 - [Run your first static analysis](getting-started/quickstart.md)
