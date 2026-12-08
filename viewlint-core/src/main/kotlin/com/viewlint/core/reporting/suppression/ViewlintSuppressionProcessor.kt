@@ -95,12 +95,14 @@ object ViewlintSuppressionProcessor {
                 }
                 val fileFindings = findingsByPath[path].orEmpty()
                 directive.ruleIds.filter { ruleId ->
-                    ruleId != "ALL" &&
-                        ruleId in normalizedKnownRuleIds &&
-                        fileFindings.none { finding ->
+                    if (ruleId == "ALL") {
+                        fileFindings.none { finding -> finding.line in directive.line..directive.endLine }
+                    } else {
+                        ruleId in normalizedKnownRuleIds && fileFindings.none { finding ->
                             finding.line in directive.line..directive.endLine &&
                                 finding.ruleId.uppercase() == ruleId
                         }
+                    }
                 }.forEach { staleId ->
                     audit += AuditEntry(file, directive.line, staleId, Status.STALE, directive.reason, directive.expiresOn)
                 }
