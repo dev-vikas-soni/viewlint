@@ -49,7 +49,7 @@ class DimensionResourceIndex private constructor(
 
     fun resolve(reference: String, configuration: Configuration = Configuration()): Resolution {
         val name = reference.removePrefix("@dimen/").removePrefix("@+dimen/")
-        if (name.isBlank() || name == reference && !reference.startsWith("@dimen/")) {
+        if (name.isBlank()) {
             return Resolution(null, Status.NOT_FOUND, name)
         }
         return resolveName(name, configuration, linkedSetOf())
