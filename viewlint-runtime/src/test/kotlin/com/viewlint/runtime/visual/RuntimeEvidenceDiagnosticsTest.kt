@@ -24,6 +24,14 @@ class RuntimeEvidenceDiagnosticsTest {
         assertTrue(diagnostics.any { it.code == "SOURCE_CORRELATION_MEDIUM_CONFIDENCE" })
     }
 
+    @Test fun dimensionMismatchAndCaptureFailureAreErrors() {
+        val mismatch = RuntimeEvidenceDiagnostics.evaluate(4, VisualComparisonStatus.DIMENSION_MISMATCH, emptyList())
+        assertEquals(EvidenceDiagnosticSeverity.ERROR, mismatch.single().severity)
+        assertEquals("VISUAL_DIMENSION_MISMATCH", mismatch.single().code)
+        val capture = RuntimeEvidenceDiagnostics.evaluate(4, VisualComparisonStatus.CAPTURE_FAILED, emptyList())
+        assertEquals("VISUAL_CAPTURE_FAILED", capture.single().code)
+    }
+
     @Test fun matchingEvidenceDoesNotProduceNoise() {
         assertTrue(RuntimeEvidenceDiagnostics.evaluate(
             8, VisualComparisonStatus.MATCHED, listOf("HIGH", "EXACT")
