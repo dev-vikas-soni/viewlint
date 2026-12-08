@@ -138,7 +138,7 @@ object ViewlintSuppressionProcessor {
     }
 
     private val declarationPattern = Regex(
-        "^\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\s+)*(?:fun|class|object|interface|val|var)\\b"
+        """^\s*(?:(?:public|private|internal|protected|inline|suspend|override|open|final|abstract|tailrec|operator|infix|external|expect|actual|data|sealed)\s+)*(?:fun|class|object|interface|val|var)\b"""
     )
 
     private fun declarationEnd(lines: List<String>, start: Int): Int {
