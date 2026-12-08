@@ -43,6 +43,8 @@ Install instructions and the authoritative release history are in the [README](R
 | **M11** | **Gradle execution foundation** | **Merged — PR #87** | Provider-backed configuration, declared source inputs, explicit baseline ownership, deterministic gate artifacts, multi-project task execution and scale benchmark |
 | **M12** | **Syntax-aware and resource-aware analysis** | **Merged — PR #88** | Compose source coordinates, XML source locations, secure dimension-resource indexing, semantic projection and adaptive API evidence |
 | **M13** | **Developer workflow and diagnostics** | **Complete — PR #89 merged** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
+| **M14** | **Runtime workflow and evidence diagnostics** | **Complete — PR #90 merged** | Kotlin scenario-driver DSL, structured checkpoints/assertions/logs, and actionable runtime evidence diagnostics |
+| **M15** | **Distribution, benchmarks, and Maven Central readiness** | **In progress — PR #91** | Maven library staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
