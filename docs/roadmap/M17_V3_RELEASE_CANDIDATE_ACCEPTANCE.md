@@ -16,7 +16,7 @@ Close the remaining release-critical validation gaps after M16 and establish one
 
 ## Acceptance gates
 
-- [ ] M16 clean published-plugin consumer workflow passes on JDK 17 and 21.
+- [x] M16 clean published-plugin consumer workflow passes on JDK 17 and 21 (PR #92).
 - [ ] Main static/TestKit CI passes on JDK 17 and 21.
 - [ ] API 35 hosted emulator job passes from a clean runner.
 - [ ] Runtime result reports exactly one expected smoke scenario as PASSED.
