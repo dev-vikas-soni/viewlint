@@ -44,7 +44,9 @@ Install instructions and the authoritative release history are in the [README](R
 | **M12** | **Syntax-aware and resource-aware analysis** | **Merged — PR #88** | Compose source coordinates, XML source locations, secure dimension-resource indexing, semantic projection and adaptive API evidence |
 | **M13** | **Developer workflow and diagnostics** | **Complete — PR #89 merged** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
 | **M14** | **Runtime workflow and evidence diagnostics** | **Complete — PR #90 merged** | Kotlin scenario-driver DSL, structured checkpoints/assertions/logs, and actionable runtime evidence diagnostics |
-| **M15** | **Distribution, benchmarks, and Maven Central readiness** | **Complete — PR #91 merged** | Maven library staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance; remote publication remains gated |\n| **M16** | **External consumer acceptance** | **In progress — consolidated PR** | Clean Gradle user-home resolution of published 2.0.0 plugin, standalone consumer smoke test, report validation, and JDK 17/21 CI evidence |
+| **M15** | **Distribution, benchmarks, and Maven Central readiness** | **Complete — PR #91 merged** | Local Maven staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance; remote library publication remains separately gated |
+| **M16** | **External consumer acceptance** | **Complete — PR #92 merged** | Published 2.0.0 plugin resolves from a clean Gradle user home; report-only consumer smoke and JSON/HTML/SARIF checks pass on JDK 17 and 21 |
+| **M17** | **3.0 release-candidate acceptance** | **In progress — consolidated PR** | Hosted API 35 emulator acceptance, screenshot/hierarchy/source-correlation verification, release documentation and candidate gates |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
@@ -56,7 +58,19 @@ Milestone completion refers to the documented scope. Environment-dependent emula
 
 **Complete — PR #91 merged.** M15 adds Maven publication metadata and local staging for reusable API/core/runtime/analyzer libraries, optional in-memory PGP signing, plugin validation, and reproducible analyzer/Gradle-scale benchmark evidence on JDK 17 and 21. It does not perform a remote Maven Central upload. See [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
 
-## M16 — External consumer acceptance\n\n**In progress — one consolidated implementation PR.** M16 adds a standalone consumer that resolves the published 2.0.0 plugin marker from the Gradle Plugin Portal using a fresh Gradle user home, runs report-only analysis, and validates JSON, HTML, and SARIF output on JDK 17 and 21. This generic consumer smoke test does not replace the AGP TestKit matrix or emulator-backed acceptance. See [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md).\n\n## M16 — External consumer acceptance
+## M16 — External consumer acceptance
+
+**In progress — one consolidated implementation PR.** M16 adds a standalone consumer that resolves the published 2.0.0 plugin marker from the Gradle Plugin Portal using a fresh Gradle user home, runs report-only analysis, and validates JSON, HTML, and SARIF output on JDK 17 and 21. This generic consumer smoke test does not replace the AGP TestKit matrix or emulator-backed acceptance. See [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md).
+
+## M16 — External consumer acceptance
+
+**Complete — PR #92 merged.** The published 2.0.0 plugin resolves from the Gradle Plugin Portal in a fresh Gradle user home and the standalone consumer runs report-only analysis. The JDK 17 and 21 jobs both passed and retained JSON, HTML, and SARIF report artifacts. This generic Gradle consumer does not replace Android variant or emulator acceptance.
+
+## M17 — 3.0 release-candidate acceptance
+
+**In progress.** M17 provisions an API 35 Google APIs emulator in hosted CI and validates the runtime smoke scenario, screenshot digest, UIAutomator hierarchy, source/runtime correlation, and cleanup evidence. It also aligns the roadmap and release documentation with the actual acceptance state. See [M17 release-candidate acceptance](docs/roadmap/M17_V3_RELEASE_CANDIDATE_ACCEPTANCE.md).
+
+## M16 — External consumer acceptance
 
 **Complete — PR #92 merged.** The published 2.0.0 plugin resolves from the Gradle Plugin Portal in a fresh Gradle user home and the standalone consumer runs report-only analysis. The JDK 17 and 21 jobs both passed and retained JSON, HTML, and SARIF report artifacts. This generic Gradle consumer does not replace Android variant or emulator acceptance.
 
