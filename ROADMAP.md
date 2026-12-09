@@ -20,8 +20,9 @@ The product is built around four principles:
 | 0.7.x–1.0.0 | Published | Initial plugin, static rule set, reports, and adoption workflow |
 | 1.1.1 | Published | Runtime/dependency stability and consumer integration coverage |
 | **2.0.0** | **Published — Dec 2, 2026** | Gradle production readiness, isolated quality-gate evaluation, deterministic gate artifacts, report-only execution, and release validation |
+| **3.0.0** | **Published** | M11–M17 major release: source location tracking, suppressions, Kotlin Scenario Driver DSL, runtime diagnostics, Maven Central readiness, external consumer acceptance |
 
-**Current plugin coordinate:** `io.github.dev-vikas-soni.viewlint:2.0.0`
+**Current plugin coordinate:** `io.github.dev-vikas-soni.viewlint:3.0.0`
 
 Install instructions and the authoritative release history are in the [README](README.md), [installation guide](docs/getting-started/installation.md), and [changelog](CHANGELOG.md).
 
@@ -46,7 +47,7 @@ Install instructions and the authoritative release history are in the [README](R
 | **M14** | **Runtime workflow and evidence diagnostics** | **Complete — PR #90 merged** | Kotlin scenario-driver DSL, structured checkpoints/assertions/logs, and actionable runtime evidence diagnostics |
 | **M15** | **Distribution, benchmarks, and Maven Central readiness** | **Complete — PR #91 merged** | Local Maven staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance; remote library publication remains separately gated |
 | **M16** | **External consumer acceptance** | **Complete — PR #92 merged** | Published 2.0.0 plugin resolves from a clean Gradle user home; report-only consumer smoke and JSON/HTML/SARIF checks pass on JDK 17 and 21 |
-| **M17** | **3.0 release-candidate acceptance** | **In progress — consolidated PR** | Hosted API 35 emulator acceptance, screenshot/hierarchy/source-correlation verification, release documentation and candidate gates |
+| **M17** | **3.0 release-candidate acceptance** | **Complete; 3.0.0 published** | Hosted API 35 emulator acceptance, screenshot/hierarchy/source-correlation verification, release documentation and candidate gates |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
