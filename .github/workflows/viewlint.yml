@@ -231,8 +231,8 @@ jobs:
           artifact_name: viewlint-m17-runtime-evidence-${{ github.run_id }}
           artifact_paths: |
             samples/runtime-smoke/app/build/reports/viewlint
-            evidence-manifest.sha256
-            evidence-metadata.txt
+            build/reports/viewlint/evidence-manifest.sha256
+            build/reports/viewlint/evidence-metadata.txt
 
       - name: Verify runtime, screenshot, hierarchy, and correlation evidence
         if: success()
