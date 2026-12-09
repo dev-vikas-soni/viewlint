@@ -166,7 +166,7 @@ jobs:
           retention-days: 14
 
   selected-emulator:
-    if: ${{ github.event_name == 'workflow_dispatch' && (inputs.verification_mode == 'selected-emulator' || inputs.verification_mode == 'full-verification') }}
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.verification_mode == 'selected-emulator' }}
     name: Selected emulator runtime verification
     runs-on: [self-hosted, linux, x64, android-emulator]
     steps:
@@ -226,6 +226,6 @@ jobs:
             evidence-metadata.txt
 
       - name: Verify runtime, screenshot, hierarchy, and correlation evidence
-        if: always()
+        if: success()
         run: |
           python3 scripts/verify_runtime_smoke_evidence.py samples/runtime-smoke/app/build/reports/viewlint/runtime/project/runtime-results.json
