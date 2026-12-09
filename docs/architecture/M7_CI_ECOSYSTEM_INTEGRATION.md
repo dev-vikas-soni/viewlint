@@ -11,10 +11,11 @@ ViewLint keeps static analysis as the default CI path and makes device execution
 | Profile | Trigger | Runner | Work performed |
 |---|---|---|---|
 | Static-only | Push, pull request, schedule, or manual dispatch | GitHub-hosted Ubuntu | JDK 17/21 build, tests, static audit, benchmark reports |
+| Hosted runtime acceptance | Pull request, push to main, or full-verification dispatch | GitHub-hosted Ubuntu with a provisioned API 35 Google APIs emulator | Builds the runtime smoke consumer, executes one registered scenario, captures screenshot/hierarchy, and verifies checksums, source correlation, and cleanup |
 | Selected-emulator | Manual dispatch | Self-hosted Linux runner labelled `android-emulator` | Caller-selected Gradle runtime task against one explicitly selected online emulator |
-| Full-verification | Manual dispatch | Hosted static matrix + self-hosted emulator | Static matrix plus the selected-emulator runtime task |
+| Full-verification | Manual dispatch | Hosted static matrix + hosted API 35 emulator | JDK 17/21 static matrix plus the reproducible hosted runtime acceptance job |
 
-The self-hosted profile is intended for teams with a persistent emulator. The workflow does not provision an Android emulator on GitHub-hosted runners. Full-verification requires a configured self-hosted runner labelled `android-emulator`; use static-only when that infrastructure is unavailable.
+The hosted runtime profile provisions a controlled API 35 emulator for the repository's smoke consumer, so release acceptance no longer depends on an unavailable self-hosted runner. The separate self-hosted profile remains available for consumer-specific runtime tasks and persistent emulator fleets.
 
 ## Runtime configuration adapter
 
@@ -40,7 +41,7 @@ Use `.github/actions/viewlint-runtime` from a workflow after checkout. Inputs in
 - With `provision_emulator: false` (default), the action validates an already-online adb target and runs the configured task.
 - With `provision_emulator: true`, the action can use `reactivecircus/android-emulator-runner` to provision an emulator in a consumer-owned workflow. This mode is not part of the repository's default CI or release gate.
 
-The `samples/runtime-smoke` app is a controlled integration fixture for manual emulator testing. Its presence does not mean that the repository CI has executed or accepted an emulator-backed run.
+The `samples/runtime-smoke` app is a controlled integration fixture exercised by the hosted API 35 runtime acceptance job. A green job proves only the checked-in scenario and evidence pipeline; it does not imply broad device or application compatibility.
 
 The action does not provision signing credentials or modify app data beyond the configured ViewLint runtime task. App uninstall remains opt-in in the runtime extension.
 
@@ -61,4 +62,4 @@ The manifest is integrity metadata, not a signature or attestation. Artifact ret
 - Static SARIF findings remain distinct from scenario outcomes and visual evidence.
 - Missing runtime artifacts are not reported as successful verification.
 - M7 CI integration covers the static matrix, evidence packaging, workflow contract, and reusable runtime action wiring.
-- M5/M6 emulator-backed execution and visual evidence remain a separate validation task; the static CI checks do not claim to satisfy those gates.
+- The hosted API 35 runtime acceptance job exercises the M5 execution path, M6 screenshot/hierarchy capture, and M7 reusable action/evidence packaging. Static CI success remains separate from this runtime evidence.
