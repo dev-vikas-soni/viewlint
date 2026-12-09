@@ -34,10 +34,10 @@ Install instructions and the authoritative release history are in the [README](R
 | M2 | Semantic UI model | Complete | Internal semantic model with independent XML/Compose projections; Compose FF007 migration |
 | M3 | Platform and variant intelligence | Complete | AGP variant tasks, merged-manifest context, variant-scoped source discovery, isolated baselines and aggregate gates |
 | M4 | Risk-driven scenario planning | Complete | Deterministic bounded scenario selection; plans remain distinct from execution evidence |
-| M5 | Opt-in runtime verification | Implementation merged; device acceptance environment-dependent | Local ADB adapter, explicit scenario drivers, install/launch/cleanup, opt-in Gradle tasks |
-| M6 | Visual and hierarchy evidence | Implementation merged; device acceptance environment-dependent | Screenshots, UIAutomator hierarchy XML, deterministic pixel comparison, provenance and source/runtime correlation |
-| M7 | CI and evidence packaging | Implementation merged; runtime runner validation environment-dependent | Static/emulator profiles, reusable runtime action, checksummed evidence packaging |
-| M8 | Screenshot ecosystem import | Not merged | Paparazzi/Roborazzi import proposal was closed; no adapter support is claimed |
+| M5 | Opt-in runtime verification | Implementation merged; API 35 hosted acceptance pending M17 | Local ADB adapter, explicit scenario drivers, install/launch/cleanup, opt-in Gradle tasks |
+| M6 | Visual and hierarchy evidence | Implementation merged; API 35 evidence acceptance pending M17 | Screenshots, UIAutomator hierarchy XML, deterministic pixel comparison, provenance and source/runtime correlation |
+| M7 | CI and evidence packaging | Implementation merged; hosted action acceptance pending M17 | Static/emulator profiles, reusable runtime action, checksummed evidence packaging |
+| M8 | Screenshot ecosystem import | Deferred; not part of 3.0.0 | Paparazzi/Roborazzi proposal closed without an importer; native M6 screenshot/hierarchy evidence remains supported |
 | M9 | Actionable report intelligence | Implemented and merged | Root-cause groups, evidence-aware configuration states, risk deltas, cross-format report integration, golden/structural validation and review record |
 | **M10** | **Gradle production readiness** | **Complete; 2.0.0 published** | Task ownership and gate isolation, deterministic gate-input/result artifacts, report-only behavior, Gradle reliability, compatibility and rule-review evidence, release documentation |
 | **M11** | **Gradle execution foundation** | **Merged — PR #87** | Provider-backed configuration, declared source inputs, explicit baseline ownership, deterministic gate artifacts, multi-project task execution and scale benchmark |
@@ -90,7 +90,7 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 ## Post-release priorities
 
-The 3.0 engineering programme is now proceeding through M11–M16. M11–M15 are merged; M16 external consumer acceptance is in progress in one consolidated PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
+The 3.0 engineering programme has completed M11–M16. M17 is the active release-candidate gate. M11–M17 work is not part of the published 2.0.0 release and will be included in 3.0.0 only after the dedicated candidate passes its release gates.
 
 ### P1 — 3.0 release-candidate acceptance
 
