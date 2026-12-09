@@ -201,10 +201,14 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
+      - name: Set up Gradle 8.13 for AGP 8.13.2 runtime consumer
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.13'
+
       - name: Build the ViewLint plugin used by the runtime fixture
         run: |
-          chmod +x gradlew
-          ./gradlew :viewlint-gradle-plugin:shadowJar
+          gradle :viewlint-gradle-plugin:shadowJar
           mkdir -p build/runtime-smoke
           cp viewlint-gradle-plugin/build/libs/viewlint-gradle-plugin-*.jar build/runtime-smoke/viewlint-gradle-plugin.jar
 
@@ -213,7 +217,7 @@ jobs:
         with:
           runtime_task: ':app:viewlintRuntime'
           working_directory: samples/runtime-smoke
-          gradle_executable: ../../gradlew
+          gradle_executable: gradle
           provision_emulator: 'true'
           api_level: '35'
           emulator_target: google_apis
