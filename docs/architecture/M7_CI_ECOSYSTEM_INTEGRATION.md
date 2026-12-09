@@ -39,7 +39,7 @@ The selected plan and runtime driver providers remain project-owned. Pass the ta
 Use `.github/actions/viewlint-runtime` from a workflow after checkout. Inputs include the Gradle task, JDK version, optional emulator serial, optional emulator provisioning, consumer working directory, Gradle executable, artifact name, and artifact paths.
 
 - With `provision_emulator: false` (default), the action validates an already-online adb target and runs the configured task.
-- With `provision_emulator: true`, the action can use `reactivecircus/android-emulator-runner` to provision an emulator in a consumer-owned workflow. This mode is not part of the repository's default CI or release gate.
+- With `provision_emulator: true`, the action uses `reactivecircus/android-emulator-runner` to provision an emulator. M17 enables this mode for the repository's controlled API 35 runtime smoke on pull requests, pushes to main, and full-verification dispatches.
 
 The `samples/runtime-smoke` app is a controlled integration fixture exercised by the hosted API 35 runtime acceptance job. A green job proves only the checked-in scenario and evidence pipeline; it does not imply broad device or application compatibility.
 
@@ -57,9 +57,9 @@ The manifest is integrity metadata, not a signature or attestation. Artifact ret
 
 ## Boundaries and acceptance
 
-- Pull requests and pushes run static checks only; no emulator is required to contribute.
-- Runtime CI is opt-in and uses an explicitly selected online emulator on a configured self-hosted runner.
+- Pull requests and pushes run the static JDK 17/21 matrix and a separate controlled API 35 runtime smoke; the ordinary `check` task remains emulator-free.
+- Downstream application runtime verification remains opt-in and uses an explicitly selected emulator.
+- The optional selected-emulator profile remains available on a configured self-hosted runner.
 - Static SARIF findings remain distinct from scenario outcomes and visual evidence.
-- Missing runtime artifacts are not reported as successful verification.
-- M7 CI integration covers the static matrix, evidence packaging, workflow contract, and reusable runtime action wiring.
-- The hosted API 35 runtime acceptance job exercises the M5 execution path, M6 screenshot/hierarchy capture, and M7 reusable action/evidence packaging. Static CI success remains separate from this runtime evidence.
+- Missing, skipped, or cancelled runtime artifacts are not reported as successful verification.
+- M7 acceptance requires both the static/evidence-packaging checks and the hosted API 35 runtime smoke; the two results are reported separately.
