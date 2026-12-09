@@ -143,7 +143,7 @@ The plugin targets Java 17 bytecode. The checked-in consumer suite explicitly ve
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md). The [M15 distribution and release-readiness record](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md) documents the separate local Maven staging workflow.
+See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M17 3.0 release-candidate acceptance](docs/roadmap/M17_V3_RELEASE_CANDIDATE_ACCEPTANCE.md). The [M15 distribution and release-readiness record](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md) documents the separate local Maven staging workflow.
 
 ## Contribute
 
