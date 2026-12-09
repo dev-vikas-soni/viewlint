@@ -1,6 +1,6 @@
 # ViewLint Roadmap
 
-> **Current release: 2.0.0 — published December 2, 2026.** This roadmap separates shipped release capabilities, merged implementation, environment-dependent validation, and future product direction.
+> **Current published release: 2.0.0 — December 2, 2026. ViewLint 3.0.0 is in release-candidate hardening.** This roadmap separates shipped capabilities, merged implementation, verified acceptance evidence, and deferred proposals.
 
 ## Product direction
 
@@ -54,9 +54,17 @@ Milestone completion refers to the documented scope. Environment-dependent emula
 
 ## M15 — Distribution, benchmarks, and Maven Central readiness
 
-**In progress — one consolidated implementation PR.** M15 adds Maven publication metadata and local staging for the reusable API/core/runtime/analyzer libraries, optional in-memory PGP signing, plugin validation, and reproducible analyzer/Gradle-scale benchmark evidence on JDK 17 and 21. It does not perform a remote Maven Central upload or publish a new plugin version. See [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
+**Complete — PR #91 merged.** M15 adds Maven publication metadata and local staging for reusable API/core/runtime/analyzer libraries, optional in-memory PGP signing, plugin validation, and reproducible analyzer/Gradle-scale benchmark evidence on JDK 17 and 21. It does not perform a remote Maven Central upload. See [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
 
-## M16 — External consumer acceptance\n\n**In progress — one consolidated implementation PR.** M16 adds a standalone consumer that resolves the published 2.0.0 plugin marker from the Gradle Plugin Portal using a fresh Gradle user home, runs report-only analysis, and validates JSON, HTML, and SARIF output on JDK 17 and 21. This generic consumer smoke test does not replace the AGP TestKit matrix or emulator-backed acceptance. See [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md).\n\n## What shipped in 2.0.0
+## M16 — External consumer acceptance\n\n**In progress — one consolidated implementation PR.** M16 adds a standalone consumer that resolves the published 2.0.0 plugin marker from the Gradle Plugin Portal using a fresh Gradle user home, runs report-only analysis, and validates JSON, HTML, and SARIF output on JDK 17 and 21. This generic consumer smoke test does not replace the AGP TestKit matrix or emulator-backed acceptance. See [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md).\n\n## M16 — External consumer acceptance
+
+**Complete — PR #92 merged.** The published 2.0.0 plugin resolves from the Gradle Plugin Portal in a fresh Gradle user home and the standalone consumer runs report-only analysis. The JDK 17 and 21 jobs both passed and retained JSON, HTML, and SARIF report artifacts. This generic Gradle consumer does not replace Android variant or emulator acceptance.
+
+## M17 — 3.0 release-candidate acceptance
+
+**In progress.** M17 provisions an API 35 Google APIs emulator in hosted CI and validates the runtime smoke scenario, screenshot digest, UIAutomator hierarchy, source/runtime correlation, and cleanup evidence. It also aligns the roadmap and release documentation with the actual acceptance state. See [M17 release-candidate acceptance](docs/roadmap/M17_V3_RELEASE_CANDIDATE_ACCEPTANCE.md).
+
+## What shipped in 2.0.0
 
 ### Gradle task and quality-gate architecture
 
@@ -82,21 +90,15 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 The 3.0 engineering programme is now proceeding through M11–M16. M11–M15 are merged; M16 external consumer acceptance is in progress in one consolidated PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
-### P1 — External consumer validation
+### P1 — 3.0 release-candidate acceptance
 
-- [ ] Validate plugin resolution and application from a clean consumer project using the published 2.0.0 coordinate.
-- [ ] Exercise `viewlint`, `viewlintReport`, and `viewlintQualityGate` in a representative multi-module Android consumer.
-- [ ] Verify report locations, variant isolation, baseline behavior, and quality-gate failure semantics from the consumer's perspective.
-- [ ] Publish a reproducible sample repository or copy-pasteable minimal consumer fixture.
-- [ ] Record Gradle, AGP, JDK, and Kotlin Gradle Plugin versions for every verified combination.
-
-### P1 — Runtime acceptance evidence
-
-- [ ] Run the runtime smoke consumer on a developer-controlled Android API 35 emulator.
-- [ ] Verify APK install/launch, registered driver execution, result JSON, screenshot, hierarchy XML, and cleanup.
-- [ ] Exercise failure and timeout cleanup paths.
-- [ ] Run the reusable CI runtime action on an online self-hosted runner labelled `android-emulator`.
-- [ ] Attach reproducible runtime evidence; skipped jobs must remain marked as skipped, never passed.
+- [x] Resolve the published 2.0.0 plugin from a clean consumer on JDK 17 and 21 (M16).
+- [ ] Run the API 35 hosted emulator smoke on the final M17 PR head.
+- [ ] Verify install/launch, registered driver execution, result JSON, screenshot, hierarchy XML, source correlation, and cleanup evidence.
+- [ ] Retain and inspect the runtime evidence artifact; skipped jobs remain skipped, never passed.
+- [ ] Run the full JDK 17/21 static and AGP TestKit matrix on the exact release candidate.
+- [ ] Review compatibility, migration, release notes, and changelog for 3.0.0.
+- [ ] Verify a fresh external consumer against the exact 3.0.0 coordinate after publication.
 
 Runtime verification remains optional and is not a prerequisite for ordinary static analysis.
 
@@ -114,16 +116,15 @@ Runtime verification remains optional and is not a prerequisite for ordinary sta
 - [ ] Add a lightweight issue template for rule-quality and consumer-integration reports.
 - [ ] Prioritize fixes based on reproducibility and user impact, not rule-count growth.
 
+## Deferred proposal: M8 screenshot ecosystem import
+
+The earlier Paparazzi/Roborazzi import proposal was closed and no importer is implemented. It is deliberately not represented as complete in the 3.0 release candidate. Reopen it only with concrete consumer demand, versioned artifact fixtures for both ecosystems, provenance and baseline semantics, and a separate compatibility/maintenance plan. M6's native ADB screenshot and hierarchy evidence remains the supported visual workflow.
+
 ## Longer-term exploration
 
-These directions require separate design proposals and acceptance criteria; none should be represented as committed functionality until implemented and validated.
+Future directions require separate design proposals and acceptance criteria; none should be represented as committed functionality until implemented and validated.
 
-- **M11 — Consumer confidence:** published-artifact smoke tests, compatibility automation, reproducible integration fixtures, and release regression checks.
-- **M12 — Report experience:** clearer finding navigation, actionable evidence presentation, and better large-project report ergonomics.
-- **M13 — Rule ecosystem:** stable custom-rule authoring guidance, rule metadata contracts, and broader XML/Compose coverage where evidence supports it.
-- **M14 — Runtime workflow:** complete — scenario-driver ergonomics and evidence diagnostics without making emulator execution mandatory. See [M14 runtime workflow](docs/architecture/M14_RUNTIME_WORKFLOW.md).
-- **M15 — Distribution and release readiness:** in progress — Maven library staging, signing preflight, and benchmark provenance. See [M15 release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
-- **Future — Ecosystem interoperability:** evaluate explicit adapters for screenshot testing ecosystems only after a separately scoped proposal and robust fixture strategy.
+- **Ecosystem interoperability:** revisit Paparazzi/Roborazzi evidence import only after the M8 proposal is re-scoped and validated with real consumer fixtures.
 
 ## Compatibility and evidence boundaries
 
