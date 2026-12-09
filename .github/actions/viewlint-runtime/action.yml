@@ -124,7 +124,9 @@ runs:
         disable-animations: true
         emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim
         script: |
-          set -euo pipefail
+          # android-emulator-runner invokes this script via /usr/bin/sh.
+          # Enter Bash explicitly because validation and adb selection use Bash features.
+          bash -euo pipefail <<'VIEWLINT_RUNTIME_SCRIPT'
           RUNTIME_TASK="${{ inputs.runtime_task }}"
           WORKING_DIRECTORY="${{ inputs.working_directory }}"
           GRADLE_EXECUTABLE="${{ inputs.gradle_executable }}"
@@ -140,6 +142,7 @@ runs:
           cd "$GITHUB_WORKSPACE/$WORKING_DIRECTORY"
           chmod +x "$GRADLE_EXECUTABLE" 2>/dev/null || true
           ANDROID_SERIAL="${emulators[0]}" "$GRADLE_EXECUTABLE" "$RUNTIME_TASK" --stacktrace
+          VIEWLINT_RUNTIME_SCRIPT
 
     - name: Create evidence checksums
       if: always()
