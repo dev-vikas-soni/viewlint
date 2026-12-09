@@ -1,6 +1,6 @@
 # Configuration reference
 
-This page documents the repository's main-branch configuration. The published 1.1.1 artifact may not include configuration added after that release; see the [roadmap](../ROADMAP.md).
+This page documents the repository's main-branch configuration. The published 2.0.0 artifact is the supported plugin coordinate documented here. Features in the 3.0 engineering programme are not part of 2.0.0 unless explicitly released; see the [roadmap](../ROADMAP.md).
 
 ## Static analysis extension
 
@@ -19,7 +19,7 @@ Apply the plugin before configuring its viewlint extension. Top-level values are
 
 ~~~kotlin
 plugins {
-    id("io.github.dev-vikas-soni.viewlint") version "1.1.1"
+    id("io.github.dev-vikas-soni.viewlint") version "2.0.0"
 }
 
 viewlint {
@@ -32,7 +32,7 @@ viewlint {
 }
 ~~~
 
-The version shown is the published release coordinate. For main-branch development, use the plugin-under-test or a locally published snapshot rather than assuming the portal artifact contains current branch changes.
+The example uses the published 2.0.0 release coordinate. Unreleased engineering-programme work is validated separately and must not be assumed to exist in the published artifact.
 
 ## Source-set inclusion
 

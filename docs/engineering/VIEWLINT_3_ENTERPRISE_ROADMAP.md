@@ -1,7 +1,7 @@
 # ViewLint 3.0 — Enterprise Engineering Programme
 
-> Status: active engineering programme; M11–M14 are merged. M15 distribution and release-readiness work is in progress.
-> Current milestone branch: `feat/m15-distribution-benchmarks-maven-central`
+> Status: active engineering programme; M11–M15 are merged. M16 external consumer acceptance is in progress.
+> Current milestone branch: `feat/m16-external-consumer-acceptance`
 > Release policy: no 3.0.0 release until the acceptance gates in this document are met.
 
 ## 1. Product and engineering objective
@@ -284,3 +284,21 @@ M15 establishes a reproducible publication rehearsal for the reusable API, core,
 The M15 CI profile runs analyzer and 100-module Gradle-scale benchmarks on JDK 17 and 21 and uploads the benchmark reports with commit and environment provenance. These measurements are tied to the exact benchmark harness and runner; they are not universal throughput or production-accuracy guarantees.
 
 Remote Maven Central publication remains intentionally gated until namespace ownership, publisher verification, credentials, signing-key custody, and a separately reviewed release workflow are confirmed. M15 staging and CI do not upload artifacts to a remote repository. See [M15 distribution and release readiness](../roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
+
+
+## 11. M16 — External consumer acceptance
+
+M16 adds a standalone Gradle consumer that resolves the published 2.0.0 plugin marker
+from the Gradle Plugin Portal with a fresh Gradle user home. It applies the plugin
+without TestKit, composite builds, local Maven staging, or repository module
+dependencies; runs report-only analysis over representative manifest, XML, and Kotlin
+inputs; and validates JSON, HTML, and SARIF output.
+
+The CI matrix runs on JDK 17 and 21 and retains the generated reports. This is a
+published-artifact smoke test for the generic Gradle project path. It does not replace
+the explicit AGP/Gradle TestKit compatibility points, Android APK builds, or
+developer-controlled emulator acceptance. Runtime jobs that are skipped or lack an
+online emulator remain unvalidated, not passed.
+
+See [M16 external consumer acceptance](../roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md)
+and [the standalone consumer sample](../../samples/consumer-smoke/README.md).

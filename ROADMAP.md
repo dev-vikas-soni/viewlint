@@ -44,7 +44,7 @@ Install instructions and the authoritative release history are in the [README](R
 | **M12** | **Syntax-aware and resource-aware analysis** | **Merged — PR #88** | Compose source coordinates, XML source locations, secure dimension-resource indexing, semantic projection and adaptive API evidence |
 | **M13** | **Developer workflow and diagnostics** | **Complete — PR #89 merged** | Kotlin/XML suppressions, auditable baselines, SARIF annotations, and optional Gradle Problems API integration |
 | **M14** | **Runtime workflow and evidence diagnostics** | **Complete — PR #90 merged** | Kotlin scenario-driver DSL, structured checkpoints/assertions/logs, and actionable runtime evidence diagnostics |
-| **M15** | **Distribution, benchmarks, and Maven Central readiness** | **In progress — PR #91** | Maven library staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance |
+| **M15** | **Distribution, benchmarks, and Maven Central readiness** | **Complete — PR #91 merged** | Maven library staging, optional signing, artifact verification, and JDK 17/21 benchmark provenance; remote publication remains gated |\n| **M16** | **External consumer acceptance** | **In progress — consolidated PR** | Clean Gradle user-home resolution of published 2.0.0 plugin, standalone consumer smoke test, report validation, and JDK 17/21 CI evidence |
 
 Milestone completion refers to the documented scope. Environment-dependent emulator execution is not implied by merged implementation or a green static CI run.
 
@@ -56,7 +56,7 @@ Milestone completion refers to the documented scope. Environment-dependent emula
 
 **In progress — one consolidated implementation PR.** M15 adds Maven publication metadata and local staging for the reusable API/core/runtime/analyzer libraries, optional in-memory PGP signing, plugin validation, and reproducible analyzer/Gradle-scale benchmark evidence on JDK 17 and 21. It does not perform a remote Maven Central upload or publish a new plugin version. See [M15 distribution and release readiness](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md).
 
-## What shipped in 2.0.0
+## M16 — External consumer acceptance\n\n**In progress — one consolidated implementation PR.** M16 adds a standalone consumer that resolves the published 2.0.0 plugin marker from the Gradle Plugin Portal using a fresh Gradle user home, runs report-only analysis, and validates JSON, HTML, and SARIF output on JDK 17 and 21. This generic consumer smoke test does not replace the AGP TestKit matrix or emulator-backed acceptance. See [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md).\n\n## What shipped in 2.0.0
 
 ### Gradle task and quality-gate architecture
 
@@ -80,7 +80,7 @@ See [2.0.0 release notes](docs/release/V2.0.0_RELEASE_NOTES.md), [M10 closeout c
 
 ## Post-release priorities
 
-The 3.0 engineering programme is now proceeding through M11–M15. M11–M14 are merged; M15 is in progress in one consolidated distribution and release-readiness PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
+The 3.0 engineering programme is now proceeding through M11–M16. M11–M15 are merged; M16 external consumer acceptance is in progress in one consolidated PR. These milestones are not part of the published 2.0.0 release until a future release is cut. The next work should improve confidence and adoption before expanding the feature surface. These are priorities, not committed release dates.
 
 ### P1 — External consumer validation
 
