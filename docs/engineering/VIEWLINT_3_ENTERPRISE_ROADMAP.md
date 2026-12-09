@@ -185,6 +185,8 @@ Acceptance gates:
 
 ### M15 — Enterprise validation and distribution
 
+**Status: merged — PR #91.** Local Maven staging, optional signing, plugin validation, and JDK 17/21 benchmark provenance are implemented. Remote Maven Central publication of reusable libraries remains separately gated and is not required to distribute the Gradle plugin through the Plugin Portal.
+
 **Goal:** publish defensible compatibility and scale claims.
 
 Work packages:
@@ -302,3 +304,14 @@ online emulator remain unvalidated, not passed.
 
 See [M16 external consumer acceptance](../roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md)
 and [the standalone consumer sample](../../samples/consumer-smoke/README.md).
+
+
+## 11. M16 closeout — external consumer acceptance
+
+**Merged — PR #92.** A standalone consumer resolves the published 2.0.0 plugin from a fresh Gradle user home and runs `viewlintReport`. JSON, HTML, and SARIF outputs are validated on JDK 17 and JDK 21, with report artifacts retained. This proves the generic Gradle consumer path only; it does not substitute for Android variant integration or emulator-backed runtime acceptance.
+
+## 12. M17 — 3.0 release-candidate acceptance
+
+**In progress — `feat/m17-v3-release-candidate`.** The release-candidate work provisions an API 35 Google APIs emulator in hosted CI and validates the runtime smoke scenario, screenshot SHA-256, UIAutomator hierarchy, source/runtime correlation, cleanup diagnostics, and evidence artifact retention. The exact release gates and boundaries are tracked in [M17 acceptance](../roadmap/M17_V3_RELEASE_CANDIDATE_ACCEPTANCE.md).
+
+The Paparazzi/Roborazzi import proposal (M8) remains deferred and is not part of 3.0.0 scope unless a separately approved implementation proposal is created. The native M6 ADB screenshot and hierarchy workflow remains the supported visual-evidence path.
