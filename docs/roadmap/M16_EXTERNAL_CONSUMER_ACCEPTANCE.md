@@ -22,13 +22,13 @@ coverage and a real plugin-marker / implementation-artifact resolution path.
 
 ## Acceptance criteria
 
-- [ ] Published plugin marker and implementation resolve from the Gradle Plugin Portal
+- [x] Published plugin marker and implementation resolve from the Gradle Plugin Portal
   using a clean Gradle user home.
-- [ ] Plugin applies successfully to a standalone non-Android Gradle project.
-- [ ] viewlintReport completes successfully without an Android SDK or emulator.
-- [ ] JSON, HTML, and SARIF 2.1.0 reports are non-empty and structurally valid.
-- [ ] JDK 17 and JDK 21 jobs pass and upload report artifacts.
-- [ ] Documentation distinguishes this result from AGP variant and emulator acceptance.
+- [x] Plugin applies successfully to a standalone non-Android Gradle project.
+- [x] viewlintReport completes successfully without an Android SDK or emulator.
+- [x] JSON, HTML, and SARIF 2.1.0 reports are non-empty and structurally valid.
+- [x] JDK 17 and JDK 21 jobs pass and upload report artifacts.
+- [x] Documentation distinguishes this result from AGP variant and emulator acceptance.
 
 ## Deliberate boundaries
 
@@ -40,3 +40,8 @@ environment-dependent gate.
 
 M16 does not publish a new plugin version, upload Maven artifacts, or change the 2.0.0
 consumer contract.
+
+
+## Closeout
+
+Merged in PR #92. The published-consumer workflow passed on JDK 17 and JDK 21; both jobs resolved the 2.0.0 plugin from isolated Gradle user homes, ran `viewlintReport`, validated JSON/HTML/SARIF output, and uploaded report artifacts. This closes the M16 generic Gradle consumer acceptance scope only.

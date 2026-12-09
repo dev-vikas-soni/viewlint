@@ -42,4 +42,4 @@ Optional source anchors are a JSON array. Each item requires `findingId` and `so
 
 ## Acceptance gates
 
-M6 is complete only when the full JVM/Gradle TestKit matrix passes, visual comparator and parser tests are green, and at least one developer-controlled emulator run records screenshot + hierarchy artifacts for multiple selected scenarios. Hosted CI without an emulator must report that emulator validation is unavailable rather than claiming it passed.
+M6 release acceptance is exercised by the `hosted-runtime-acceptance` job in `.github/workflows/viewlint.yml`. It provisions an Android API 35 Google APIs x86_64 emulator, runs the checked-in runtime smoke consumer, and verifies a passing scenario, PNG dimensions and SHA-256, hierarchy contents, source/runtime correlation, and empty cleanup diagnostics. The evidence artifact is retained per workflow run. This is a controlled integration smoke test, not broad device coverage; additional API levels, physical devices, foldables, and OEM-specific behavior remain outside this gate. A skipped or cancelled emulator job is not a pass.

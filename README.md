@@ -80,7 +80,7 @@ See the [2.0.0 migration guide](docs/release/M10_MIGRATION.md) for task behavior
 
 Runtime execution is explicitly requested and requires a configured local Android emulator, an APK, a selected scenario plan, and a developer-authored `ScenarioDriver` provider. It is not automatically attached to `check` or `assemble`.
 
-Runtime and visual verification are separate from the static analysis path. Emulator-backed smoke validation remains environment-dependent; do not interpret a skipped emulator job as a passing runtime test. See [runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), [M14 runtime workflow and evidence diagnostics](docs/architecture/M14_RUNTIME_WORKFLOW.md), and [runtime smoke instructions](samples/runtime-smoke/README.md).
+Runtime and visual verification are separate from the static analysis path. The repository's API 35 hosted emulator smoke is part of the 3.0 release-candidate gate; additional devices and downstream consumer environments remain separate validation. A skipped emulator job is never a passing runtime test. See [runtime contract](docs/architecture/M5_RUNTIME_CONTRACT.md), [visual verification](docs/architecture/M6_VISUAL_VERIFICATION.md), [M14 runtime workflow and evidence diagnostics](docs/architecture/M14_RUNTIME_WORKFLOW.md), and [runtime smoke instructions](samples/runtime-smoke/README.md).
 
 ## Configure static analysis
 
@@ -143,7 +143,7 @@ The plugin targets Java 17 bytecode. The checked-in consumer suite explicitly ve
 
 ## Roadmap
 
-See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M16 external consumer acceptance](docs/roadmap/M16_EXTERNAL_CONSUMER_ACCEPTANCE.md). The [M15 distribution and release-readiness record](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md) documents the separate local Maven staging workflow.
+See [ROADMAP.md](ROADMAP.md) for completed milestones, post-2.0.0 priorities, validation boundaries, and the longer-term product direction. Current engineering work: [M17 3.0 release-candidate acceptance](docs/roadmap/M17_V3_RELEASE_CANDIDATE_ACCEPTANCE.md). The [M15 distribution and release-readiness record](docs/roadmap/M15_DISTRIBUTION_AND_RELEASE_READINESS.md) documents the separate local Maven staging workflow.
 
 ## Contribute
 
