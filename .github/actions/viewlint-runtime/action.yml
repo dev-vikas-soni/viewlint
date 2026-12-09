@@ -110,7 +110,13 @@ runs:
     - name: Run ViewLint runtime task on a provisioned emulator
       if: ${{ inputs.provision_emulator == 'true' }}
       uses: reactivecircus/android-emulator-runner@v2
+      env:
+        # Current hosted Ubuntu images may not expose /dev/kvm. The runner
+        # then starts the emulator with -accel off; recent emulator builds
+        # require explicit opt-in to the TCG software CPU backend.
+        ANDROID_I_WANT_MY_TCG: 'yes'
       with:
+        emulator-boot-timeout: 900
         api-level: ${{ inputs.api_level }}
         target: ${{ inputs.emulator_target }}
         arch: ${{ inputs.emulator_arch }}
