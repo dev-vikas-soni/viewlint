@@ -201,12 +201,12 @@ jobs:
         with:
           packages: platform-tools platforms;android-35 build-tools;35.0.0
 
-      - name: Set up Gradle 9.5 for ViewLint plugin build
+      - name: Set up Gradle 9.5.0 for ViewLint plugin build
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '9.5'
+          gradle-version: '9.5.0'
 
-      - name: Build the ViewLint plugin used by the runtime fixture (Gradle 9.5)
+      - name: Build the ViewLint plugin used by the runtime fixture (Gradle 9.5.0)
         run: |
           gradle :viewlint-gradle-plugin:shadowJar
           mkdir -p build/runtime-smoke
